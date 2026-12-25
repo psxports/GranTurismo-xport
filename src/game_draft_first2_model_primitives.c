@@ -316,8 +316,12 @@ quad_children:
     return first << 8;
 }
 
-/* Original: GTMAIN.EXE:sub_80072548. */ uint32 gtmain_model_primitives_draw(uint32 model, uint32 context)
+uint32 gtmain_model_primitives_draw(uint32 model, uint32 context)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x80072548
+     * GTMENU.EXE:0x80037958
+     */
     static const uint8 strides[8] = { 16, 16, 24, 28, 28, 28, 36, 40 };
     uint32 result = r_u32(model + 8u), group;
     w_u32(context + 992u, result);

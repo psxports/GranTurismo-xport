@@ -1,7 +1,11 @@
 #include "game_first2_registry.h"
 
-/* Original: GTMAIN.EXE:sub_8003AB60. */ uint32 gtmain_menu_wave_select(uint32 guest_text)
+uint32 gtmain_menu_wave_select(uint32 guest_text)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x8003AB60
+     * GTOS.EXE:0x8001E30C
+     */
     uint32 first = r_u8(guest_text);
     sint32 second = (sint8)r_u8(guest_text + 1u);
     return (first - 48u < 10u) & (second == 45);

@@ -16,8 +16,12 @@ static uint32 palette_component(uint32 product)
     uint32 blue_product = (uint32)intensity * r_u8(address + 2u);
     return red | (green << 8) | (palette_component(blue_product) << 16);
 }
-/* Original: GTMAIN.EXE:sub_80035458. */ uint32 gtmain_menu_gray(uint8 intensity)
+uint32 gtmain_menu_gray(uint8 intensity)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x80035458
+     * GTOS.EXE:0x80013D7C
+     */
     return (uint32)intensity | ((uint32)intensity << 8) | ((uint32)intensity << 16);
 }
 /* Original: GTMAIN.EXE:sub_8003A8AC. */ uint32 gtmain_menu_text_draw(uint32 ordering, sint32 x, sint32 y, uint32 guest_text, sint32 spacing)

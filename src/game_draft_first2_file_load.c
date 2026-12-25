@@ -31,9 +31,16 @@ static uint32 lz_source_word(const uint8 *source, uint32 capacity, uintptr_t add
 }
 
 /* GTMAIN.EXE 80071698 */
-/* Original: GTMAIN.EXE:sub_80071698. */ uint8 *gtmain_lz_decode(uint8 *destination, uint32 destination_capacity,
+uint8 *gtmain_lz_decode(uint8 *destination, uint32 destination_capacity,
     const uint8 *source, uint32 source_capacity, sint32 output_bytes)
 {
+    /* original occurrences
+     * GTEND.EXE:0x80015550
+     * GTMAIN.EXE:0x80071698
+     * GTMENU.EXE:0x80035064
+     * GTOS.EXE:0x8002BFE8
+     * SCUS_941.94:0x80011A5C
+     */
     uint32 produced = 0, cursor = 0, flags = 0, bit = 0;
     sint32 remaining = output_bytes;
     if (remaining <= 0) return destination;

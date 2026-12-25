@@ -1,4 +1,4 @@
-#include "game_draft_registry.h"
+#include "batch.h"
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -210,20 +210,19 @@ uint32 gtos_cd_dispatch(void)
     return state;
 }
 
-void gtos_cd_mode(uint8 mode)
+uint32 sub_8002AE2C(uint32 mode)
 {
-    uint32 changed = (r_u8(0x8004F6ACu) ^ mode) & 0x80u;
-    w_u8(0x8004F6ACu, mode);
-    if (changed) {
-        uint8 response[8] = { 0 };
-        if (!CdControl(14u, &mode, response))
-            gt_draft_unresolved_call(0x8002AE2Cu, mode, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
-        VSync(0);
-        VSync(3);
-    }
+    uint32 changed;
+    FUNCTION_MARKER(0x8002AE2C, "GTOS.EXE");
+    changed = (r_u8(0x8004F6AC) ^ mode) & 0x80;
+    w_u8(0x8004F6AC, mode);
+    if (!changed) return 0;
+    CdControlBPSX(CdlSetmode, (uint8 *)psx_addr(0x8004F6AC, 1), NULL);
+    VSync(0);
+    return (uint32)VSync(3);
 }
 
 void gtos_cd_movie_mode(void)
 {
-    gtos_cd_mode(0x80u);
+    sub_8002AE2C(0x80);
 }

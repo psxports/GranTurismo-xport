@@ -1,5 +1,6 @@
 #include "game_first2_registry.h"
 #include "game_draft_registry.h"
+#include "batch.h"
 #include <stdio.h>
 
 static sint32 record_add(sint32 a, sint32 b)
@@ -8,35 +9,19 @@ static sint32 record_add(sint32 a, sint32 b)
 }
 static void record_one_line(uint32 ordering, sint32 x, sint32 y, uint32 text, sint32 intensity)
 {
-    /* TODO Bind unrecorded original single-line caption */
-    (void)gt_draft_unresolved_call(0x8003D968u, ordering, x, y, text, intensity, 0, 0, 0);
+    (void)gtmain_menu_one_line_caption_draw(ordering, x, y, text, intensity);
 }
 static sint32 record_conditional_width(uint32 text)
 {
-    /* TODO Bind unrecorded original conditional width */
-    gt_draft_failure("Record screen conditional width", 0x80035F7Cu);
+    return (sint32)gtmain_menu_caption_width(text);
 }
 static void record_conditional_draw(uint32 ordering, sint32 x, sint32 y, uint32 text)
 {
-    /* TODO Bind unrecorded original conditional text draw */
-    (void)gt_draft_unresolved_call(0x80035E40u, ordering, x, y, text, 0, 0, 0, 0);
+    (void)gtmain_menu_caption_plain_draw(ordering, x, y, text);
 }
-static sint32 record_native_width(sint32 font, const char *text, sint32 spacing)
-{
-    /* TODO Bind native proportional string width with original spacing */
-    gt_draft_failure("Record screen native string width", 0x8003A8F4u);
-}
-static void record_native_draw(uint32 ordering, sint32 x, sint32 y, const char *text, sint32 spacing)
-{
-    /* TODO Bind native string drawing with original spacing */
-    gt_draft_failure("Record screen native string draw", 0x8003A8ACu);
-}
-static void record_background(uint32 ordering, sint32 x, sint32 y, sint32 width, sint32 height,
-    sint32 intensity, uint32 first, uint32 second, uint32 third, uint32 red, uint32 green, uint32 blue)
-{
-    /* TODO Bind original twelve-argument background draw */
-    gt_draft_failure("Record screen background 320x240", 0x8003B784u);
-}
+
+
+
 
 static void record_owner_panel(uint32 owner, uint32 ordering, sint32 x, sint32 y, uint32 carried_argument, sint32 intensity)
 {
@@ -46,7 +31,11 @@ static void record_owner_panel(uint32 owner, uint32 ordering, sint32 x, sint32 y
 
 static void record_panel(uint32 address, uint32 ordering, sint32 x, sint32 y, uint32 carried_argument, sint32 intensity)
 {
-    /* TODO Bind unselected five-argument panels 80047B24, 800499C0 and 8004A1C0 */
+    if (address == 0x80047B24) {
+        sub_80047B24(ordering, x, y, carried_argument, intensity);
+        return;
+    }
+    /* TODO translate remaining panel 8004A1C0 */
     (void)gt_draft_unresolved_call(address, ordering, (uint32)x, (uint32)y,
         carried_argument, (uint32)intensity, 0u, 0u, 0u);
 }
@@ -74,7 +63,7 @@ static void record_callback(uint32 callback, uint32 ordering, sint32 x, sint32 y
     uint32 first = 0, second = 0, descriptor = 0, pulse = 0, show_header = 1;
     uint32 text, red = 63, green = 12, blue = 0;
     sint16 corners[4];
-    char saved_text[256];
+    GT_LOCAL_STACK_FRAME saved_text;
     switch (mode) {
     case 0:
         first = 0x800BC3D6u; descriptor = 0x8009228Cu; publish = 1; show_header = 0;
@@ -131,7 +120,7 @@ static void record_callback(uint32 callback, uint32 ordering, sint32 x, sint32 y
         break;
     case 36: first = 0x800BC77Cu; descriptor = 0x800922A4u; publish = 1; break;
     case 37:
-        record_panel(0x800499C0u, ordering + 4u, x, y, carried_argument, intensity);
+        sub_800499C0(ordering + 4u, x, y, carried_argument, intensity);
         break;
     case 38:
         header_y = -32;
@@ -151,10 +140,12 @@ static void record_callback(uint32 callback, uint32 ordering, sint32 x, sint32 y
         if (replay != 1 && replay != 2 && (sint16)r_u16(0x801F2030u) >= 0) {
             (void)gtmain_text_color(gtmain_menu_gray((uint8)(intensity >> 1)));
             (void)gtmain_text_font(1); gtmain_text_flags(0);
-            kind = (sint16)r_u16(0x801F2030u);
-            (void)sprintf_s(saved_text, sizeof(saved_text), "%d sector saved.\n", kind + 1);
-            width = record_native_width(1, saved_text, 0);
-            record_native_draw(ordering, record_add(x, 160 - (width >> 1)), record_add(y, 194), saved_text, 0);
+            saved_text = gt_local_stack_push(256, 0x8003F6A4);
+            kind = r_s16(0x801F2030);
+            snprintf(psx_addr(saved_text.address, 256), 256, "%d sector saved.\n", kind + 1);
+            width = gtmain_menu_text_width(1, saved_text.address, 0);
+            gtmain_menu_text_draw(ordering, record_add(x, 160 - (width >> 1)), record_add(y, 194), saved_text.address, 0);
+            gt_local_stack_pop(saved_text);
         }
         break;
     case 44: first = 0x800BC895u; second = 0x800BC8B0u; descriptor = 0x800922BCu; break;
@@ -198,6 +189,6 @@ static void record_callback(uint32 callback, uint32 ordering, sint32 x, sint32 y
     }
     record_callback(r_u32(0x801F2488u), ordering + 16u, x, y, intensity);
     if ((sint8)r_u8(0x801F1FE5u) == 1) { red = 0; green = 36; blue = 95; }
-    record_background(ordering + 16000u, x, y, 320, 240, intensity, 0u, 0u, 0u, red, green, blue);
+    gtmain_menu_gradient_draw(ordering + 16000u, x, y, 320, 240, intensity, 0, 0, 0, red, green, blue);
     return 0u;
 }

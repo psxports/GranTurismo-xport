@@ -3,8 +3,12 @@
 #include <stdio.h>
 
 /* GTMAIN.EXE:80082A88 */
-/* Original: GTMAIN.EXE:sub_80082A88. */ uint64 gtmain_negate64(uint64 value)
+uint64 gtmain_negate64(uint64 value)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x80082A88
+     * GTMENU.EXE:0x80044AFC
+     */
     return (uint64)0 - value;
 }
 

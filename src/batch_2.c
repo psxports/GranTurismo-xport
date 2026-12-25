@@ -190,8 +190,11 @@ uint32 gtmain_parts_count_at(uint32 offset)
 
 uint32 gtmain_parts_record(uint32 category, uint32 selection, uint32 archive)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x8006C020
+     * GTOS.EXE:0x8002EFD4
+     */
     uint32 table, size;
-    FUNCTION_MARKER(0x8006C020, "GTMAIN.EXE");
     table = archive + r_u32(archive + category * 12 + 16);
     size = r_u32(table + 20);
     return table + (selection - 1) * size + 24;

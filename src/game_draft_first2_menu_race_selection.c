@@ -1,16 +1,4 @@
-#include "game_first2_registry.h"
-
-static uint32 selection_transition(uint32 check_token, uint32 complete_token)
-{
-    /* TODO Bind the two-argument transition without expanding unselected game code */
-    gt_draft_failure("Native selection transition 408A4", 0x800408A4u);
-}
-
-static uint32 selection_ghost_transition(uint32 check_token, uint32 complete_token, uint32 exec_mode, uint32 course, uint32 run_mode)
-{
-    /* TODO Bind all five meaningful transition arguments */
-    gt_draft_failure("Native selection ghost transition 40598", 0x80040598u);
-}
+#include "batch.h"
 
 /* GTMAIN.EXE:80036350 */
 /* Original: GTMAIN.EXE:sub_80036350. */ sint32 gtmain_menu_race_selection_tick(void)
@@ -59,10 +47,9 @@ static uint32 selection_ghost_transition(uint32 check_token, uint32 complete_tok
             return 0;
         case 5:
             w_u8(0x801F2FE8u, 0);
-            (void)gtmain_menu_sound(4);
-            (void)selection_transition(0x8003A304u, 0x800362E4u);
-            descriptor = 0x80092270u;
-            break;
+            gtmain_menu_sound(4);
+            gtmain_menu_sound(gtmain_native_replay_save() > 0 ? 5 : 6);
+            return 0;
         case 6:
             w_u8(0x801F2FE8u, 0);
             (void)gtmain_menu_sound(4);
@@ -81,9 +68,8 @@ static uint32 selection_ghost_transition(uint32 check_token, uint32 complete_tok
                 run_mode = r_u8(0x800CB7F5u);
                 exec_mode = r_u8(0x800CB7F4u);
                 course = r_u8(0x800B63BCu);
-                (void)selection_ghost_transition(0x8003A304u, 0x800362E4u, exec_mode, course, run_mode);
-                descriptor = 0x80092270u;
-                break;
+                gtmain_menu_sound(gtmain_native_replay_load_ghost(exec_mode, course, run_mode) > 0 ? 5 : 6);
+                return 0;
             }
         case 9:
             (void)gtmain_menu_sound(4);

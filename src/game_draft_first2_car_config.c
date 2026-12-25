@@ -194,8 +194,13 @@
     return result;
 }
 
-/* Original: GTMAIN.EXE:sub_8006C31C. */ uint32 gtmain_random_step(uint32 state)
+uint32 gtmain_random_step(uint32 state)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x8006C31C
+     * GTOS.EXE:0x8002A72C
+     * SCUS_941.94:0x80011E48
+     */
     uint32 result = r_u32(state) * 17u + 17u;
     w_u32(state, result);
     return result;

@@ -1,20 +1,27 @@
 #include "game_first2_registry.h"
 #include "game_draft_registry.h"
+#include <stdio.h>
 
 static void name_log_string(uint32 format, uint32 text)
 {
-    /* TODO Bind guest format and guest string diagnostic output */
-    gt_draft_failure("Name commit string log adapter", 0x8008B7D8u);
+    uint32 format_bytes = gtmain_string_length(format) + 1;
+    uint32 text_bytes = gtmain_string_length(text) + 1;
+    printf((const char *)psx_addr(format, format_bytes),
+        (const char *)psx_addr(text, text_bytes));
 }
 static void name_log_record(uint32 format, sint32 index, uint32 source, uint32 destination)
 {
-    /* TODO Bind signed index and two guest strings to diagnostic output */
-    gt_draft_failure("Name commit record log adapter", 0x8008B7D8u);
+    uint32 format_bytes = gtmain_string_length(format) + 1;
+    uint32 source_bytes = gtmain_string_length(source) + 1;
+    uint32 destination_bytes = gtmain_string_length(destination) + 1;
+    printf((const char *)psx_addr(format, format_bytes), index,
+        (const char *)psx_addr(source, source_bytes),
+        (const char *)psx_addr(destination, destination_bytes));
 }
 static void name_log_message(uint32 format)
 {
-    /* TODO Bind diagnostic output without fabricated arguments */
-    gt_draft_failure("Name commit message log adapter", 0x8008B7D8u);
+    uint32 bytes = gtmain_string_length(format) + 1;
+    printf((const char *)psx_addr(format, bytes));
 }
 
 /* GTMAIN.EXE:800336D8 */

@@ -3,7 +3,7 @@
 /* Shared zero-result callbacks */
 sint32 gtmain_menu_default_callback(void)
 {
-    /* Original occurrences
+    /* original occurrences
      * GTMAIN.EXE:0x80035D88
      * GTMAIN.EXE:0x8003A3AC
      * GTMAIN.EXE:0x8003A41C
@@ -11,6 +11,12 @@ sint32 gtmain_menu_default_callback(void)
      * GTMAIN.EXE:0x8004A990
      * GTMENU.EXE:0x800185F0
      * GTMENU.EXE:0x800185F8
+     * GTOS.EXE:0x80010590
+     * GTOS.EXE:0x80010598
+     * GTOS.EXE:0x800146AC
+     * GTOS.EXE:0x80017CC4
+     * GTOS.EXE:0x80017D34
+     * GTOS.EXE:0x800229E4
      */
     return 0;
 }

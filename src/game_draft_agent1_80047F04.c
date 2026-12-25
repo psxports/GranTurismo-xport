@@ -1,16 +1,11 @@
 #include "game_first2_registry.h"
 #include "game_draft_registry.h"
+#include "batch.h"
 #include <stdio.h>
 
 static void saved_entry_log(uint32 format, sint32 value)
 {
-    printf((const char *)psx_addr(format, 1u), (int)value);
-}
-
-static void saved_entry_refresh(uint32 owner)
-{
-    /* TODO Bind unselected saved entry list refresh 80047CA0 */
-    (void)gt_draft_unresolved_call(0x80047CA0u, owner, 0, 0, 0, 0, 0, 0, 0);
+    printf((const char *)psx_addr(format, gtmain_string_length(format) + 1), (int)value);
 }
 
 /* GTMAIN.EXE 80047F04 */
@@ -29,7 +24,7 @@ static void saved_entry_refresh(uint32 owner)
             saved_entry_log(0x8008DBC0u, selected);
             selected = (sint8)r_u8(0x80092E9Du);
             gtmain_menu_saved_entry_delete(owner, selected);
-            saved_entry_refresh(owner);
+            sub_80047CA0(owner);
             w_u8(0x800B538Du, 1);
         }
         return -3;

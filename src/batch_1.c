@@ -1,4 +1,5 @@
 #include "game_gtend_registry.h"
+#include "batch.h"
 #include "psx_spu.h"
 
 uint32 gtend_main(void)
@@ -18,7 +19,6 @@ uint32 gtend_main(void)
     gtend_80011a84(0x8004D4A0u);
     if (!r_u8(0x80054094u)) gtend_return_to_menu();
     gtend_80011b20(0x80023840u, 0x80059840u, 0x4000u);
-    gtend_80011c80();
     gtend_sound_resources_initialize();
     gtend_80011d00();
     gtend_80015f08(1u);
@@ -164,7 +164,11 @@ uint32 gtend_controller_state_update(uint32 state, uint32 packet)
 
 void gtend_controller_buttons_clear(uint32 state)
 {
-    FUNCTION_MARKER(0x80016530u, "GTEND.EXE");
+    /* original occurrences
+     * GTEND.EXE:0x80016530
+     * GTOS.EXE:0x8003BA80
+     * SCUS_941.94:0x8001341C
+     */
     w_u16(state, 0u);
     w_u16(state + 2u, 0u);
     w_u16(state + 4u, 0u);
@@ -173,8 +177,13 @@ void gtend_controller_buttons_clear(uint32 state)
 
 uint32 gtend_controller_buttons_update(uint32 state, uint32 buttons)
 {
+    /* original occurrences
+     * GTEND.EXE:0x80016544
+     * GTMENU.EXE:0x800419BC
+     * GTOS.EXE:0x8003BA94
+     * SCUS_941.94:0x80013430
+     */
     uint32 valid, previous, changed, released;
-    FUNCTION_MARKER(0x80016544u, "GTEND.EXE");
     valid = r_u16(state);
     previous = r_u16(state + 2u);
     w_u16(state, 0xFFFFu);
@@ -188,9 +197,14 @@ uint32 gtend_controller_buttons_update(uint32 state, uint32 buttons)
 
 sint32 gtend_controller_repeat(uint32 state, uint32 pressed)
 {
+    /* original occurrences
+     * GTEND.EXE:0x80016578
+     * GTMENU.EXE:0x800419F0
+     * GTOS.EXE:0x8003BAC8
+     * SCUS_941.94:0x80013464
+     */
     uint32 interval, count, delay;
     sint32 result = 0;
-    FUNCTION_MARKER(0x80016578u, "GTEND.EXE");
     if (!pressed) {
         w_u16(state + 2u, 0u);
         return 0;
@@ -207,20 +221,6 @@ sint32 gtend_controller_repeat(uint32 state, uint32 pressed)
     return result;
 }
 
-uint32 gtend_render_initialize(void)
-{
-    uint32 context, first;
-    FUNCTION_MARKER(0x800103F8u, "GTEND.EXE");
-    w_u8(0x800589FCu, 0u);
-    gtend_80012124(0x800589A0u, 0u);
-    context = r_u32(0x80058A40u);
-    w_u32(context + 52u, 0x800103ACu);
-    gtend_80012168(4u, 0x80058990u);
-    first = r_u32(0x800589F0u);
-    gtend_80012180(first, first + 0x20000u);
-    first = r_u32(0x800589ECu);
-    return gtend_80012198(first, first + 0x1400u);
-}
 
 uint32 gtend_render_available(void)
 {
@@ -232,77 +232,10 @@ uint32 gtend_render_available(void)
     return 0xFFFFFFFFu;
 }
 
-uint32 gtend_render_enable(uint8 mode)
-{
-    uint32 result;
-    FUNCTION_MARKER(0x800104E8u, "GTEND.EXE");
-    w_u8(0x800589FCu, 1u);
-    w_u8(0x800589FDu, 15u);
-    w_u8(0x80058980u, 2u);
-    w_u8(0x800589F4u, 0u);
-    w_u32(0x80042BE0u, 0u);
-    w_u32(0x80042BE4u, 1u);
-    gtend_80011cc0(mode);
-    result = VSync(-1);
-    w_u32(0x800589F8u, result);
-    return result;
-}
 
-uint32 gtend_render_start(void)
-{
-    FUNCTION_MARKER(0x80010558u, "GTEND.EXE");
-    w_u32(0x8002565Cu, 1u);
-    return gtend_8001220c();
-}
 
-uint32 gtend_render_tick(void)
-{
-    sint32 delay;
-    uint32 result, status, index;
-    FUNCTION_MARKER(0x80010580u, "GTEND.EXE");
-    if (!r_s8(0x800589FCu)) return 0u;
-    delay = r_s8(0x800589FDu);
-    if (delay > 0) {
-        --delay;
-        w_u8(0x800589FDu, delay);
-        result = (uint32)delay << 24;
-        if (!result) return gtend_render_start();
-        return result;
-    }
-    status = gtend_80012254();
-    if (status == 1u) VSync(-1);
-    else if (!status) {
-        sint32 x, y;
-        index = r_u32(0x80042BE4u) * 4u;
-        x = r_s16(0x80025654u + index);
-        y = r_s16(0x80025656u + index);
-        gtend_80012460(x, y);
-        index = r_u32(0x80042BE4u) + 1u;
-        w_u32(0x80042BE4u, index);
-        if (index == 2u) w_u32(0x80042BE4u, 0u);
-    }
-    result = VSync(-1);
-    w_u32(0x800589F8u, result);
-    return result;
-}
 
-uint32 gtend_render_disable(void)
-{
-    FUNCTION_MARKER(0x80010680u, "GTEND.EXE");
-    w_u8(0x800589FCu, 0u);
-    return gtend_800122cc();
-}
 
-uint32 gtend_render_wait(void)
-{
-    uint32 result;
-    FUNCTION_MARKER(0x800106A8u, "GTEND.EXE");
-    gtend_800122fc();
-    do {
-        result = gtend_800124a0(0u);
-    } while (result);
-    return result;
-}
 
 uint32 gtend_textured_quad(uint32 ordering, uint32 position, uint32 size, sint16 u, uint32 uv_size, uint16 tpage, uint16 clut, uint32 color)
 {
@@ -416,7 +349,11 @@ uint32 gtend_ending_clear(void)
 
 uint32 gtend_packed_bytes_entry(uint32 base, uint32 index)
 {
-    FUNCTION_MARKER(0x8001362Cu, "GTEND.EXE");
+    /* original occurrences
+     * GTEND.EXE:0x8001362C
+     * GTMENU.EXE:0x80035DE8
+     * GTOS.EXE:0x8002F130
+     */
     while (index)
     {
         uint32 size = r_u8(base);
@@ -428,7 +365,10 @@ uint32 gtend_packed_bytes_entry(uint32 base, uint32 index)
 
 uint32 gtend_packed_pairs_entry(uint32 base, uint32 index)
 {
-    FUNCTION_MARKER(0x80013650u, "GTEND.EXE");
+    /* original occurrences
+     * GTEND.EXE:0x80013650
+     * GTOS.EXE:0x8002F154
+     */
     while (index)
     {
         uint32 size = r_u8(base);
@@ -440,7 +380,12 @@ uint32 gtend_packed_pairs_entry(uint32 base, uint32 index)
 
 uint32 gtend_bcd_decode(uint32 packed)
 {
-    FUNCTION_MARKER(0x80014140u, "GTEND.EXE");
+    /* original occurrences
+     * GTEND.EXE:0x80014140
+     * GTMENU.EXE:0x8004045C
+     * GTOS.EXE:0x8002FBE0
+     * SCUS_941.94:0x80012C5C
+     */
     uint32 shift = 32u, value = 0u;
     do { shift -= 4u; value = value * 10u + ((packed >> shift) & 15u); } while (shift);
     return value;
@@ -448,9 +393,10 @@ uint32 gtend_bcd_decode(uint32 packed)
 
 uint32 gtend_data_checksum(uint32 address, uint32 size)
 {
-    /* Original occurrences
+    /* original occurrences
      * GTEND.EXE:0x80016434
      * GTMENU.EXE:0x80040AB0
+     * GTOS.EXE:0x8003AE84
      * SCUS_941.94:0x80013278
      */
     uint32 sum = 0xAAAAu, crc = 0x3770u, i, bit;
@@ -469,7 +415,12 @@ uint32 gtend_data_checksum(uint32 address, uint32 size)
 
 uint32 gtend_gpu_draw_mode(uint32 dither, uint32 display, uint16 texture_page)
 {
-    FUNCTION_MARKER(0x8001B4F8u, "GTEND.EXE");
+    /* original occurrences
+     * GTEND.EXE:0x8001B4F8
+     * GTMENU.EXE:0x8004C068
+     * GTOS.EXE:0x80047858
+     * SCUS_941.94:0x8001B728
+     */
     uint32 command = display ? 0xE1000200u : 0xE1000000u;
     uint32 bits = texture_page & 0x9FFu;
     if (dither) bits |= 0x400u;
@@ -478,7 +429,12 @@ uint32 gtend_gpu_draw_mode(uint32 dither, uint32 display, uint16 texture_page)
 
 uint32 gtend_gpu_draw_offset(sint16 x, sint16 y)
 {
-    FUNCTION_MARKER(0x8001B648u, "GTEND.EXE");
+    /* original occurrences
+     * GTEND.EXE:0x8001B648
+     * GTMENU.EXE:0x8004C1B8
+     * GTOS.EXE:0x800479A8
+     * SCUS_941.94:0x8001B878
+     */
     return 0xE5000000u | ((uint32)y & 0x7FFu) << 11 | ((uint32)x & 0x7FFu);
 }
 
@@ -492,7 +448,12 @@ uint32 gtend_gpu_bytes_fill(uint32 destination, uint8 value, uint32 count)
 
 uint32 gtend_memory_copy(uint32 destination, uint32 source, uint32 size)
 {
-    FUNCTION_MARKER(0x8001D5A8u, "GTEND.EXE");
+    /* original occurrences
+     * GTEND.EXE:0x8001D5A8
+     * GTMENU.EXE:0x8004544C
+     * GTOS.EXE:0x80040EC4
+     * SCUS_941.94:0x800162E0
+     */
     uint32 output = destination;
     if (source != destination) while (size--) w_u8(output++, r_u8(source++));
     return destination;
@@ -500,7 +461,12 @@ uint32 gtend_memory_copy(uint32 destination, uint32 source, uint32 size)
 
 sint32 gtend_path_separator(sint8 character)
 {
-    FUNCTION_MARKER(0x8001E264u, "GTEND.EXE");
+    /* original occurrences
+     * GTEND.EXE:0x8001E264
+     * GTMENU.EXE:0x80045930
+     * GTOS.EXE:0x80041E54
+     * SCUS_941.94:0x800163CC
+     */
     return character == 47 || character == 92;
 }
 
@@ -511,7 +477,22 @@ void gtend_file_retry_hook(void)
 
 void gtend_runtime_noop(void)
 {
-    FUNCTION_MARKER(0x8001E784u, "GTEND.EXE");
+    /* original occurrences
+     * GTEND.EXE:0x8001E784
+     * GTOS.EXE:0x8004221C
+     * SCUS_941.94:0x80011548
+     * SCUS_941.94:0x800168F8
+     * GTOS.EXE:0x8002A474
+     * GTOS.EXE:0x8002F2D0
+     * GTMAIN.EXE:0x80028A58
+     * GTMAIN.EXE:0x8006F11C
+     * GTMAIN.EXE:0x80071964
+     * GTMAIN.EXE:0x8007D33C
+     * GTMENU.EXE:0x80010E54
+     * GTMENU.EXE:0x80035F54
+     * GTMENU.EXE:0x80035FB8
+     * GTMENU.EXE:0x80045D44
+     */
 }
 
 uint32 gtend_credits_layout(void)
@@ -867,46 +848,19 @@ uint32 gtend_80011a84(uint32 state)
 
 uint32 gtend_80011b20(uint32 path, uint32 buffer, uint32 size)
 {
-    uint32 image, cursor;
-    sint32 first, second, third, fourth, fifth;
+    uint32 image;
     FUNCTION_MARKER(0x80011B20u, "GTEND.EXE");
     image = gtend_80011d5c(path, buffer, size, 0u);
-    cursor = (image + 0x4Bu) & ~3u;
-    first = r_s16(image + 12u);
-    w_u32(image + 24u, cursor);
-    cursor = (gtend_packed_bytes_entry(cursor, first) + 3u) & ~3u;
-    w_u32(image + 28u, cursor);
-    cursor = (cursor + first * 16u + 3u) & ~3u;
-    second = r_s16(image + 14u);
-    w_u32(image + 32u, cursor);
-    cursor = (gtend_packed_bytes_entry(cursor, first) + 3u) & ~3u;
-    w_u32(image + 36u, cursor);
-    cursor = (cursor + second * 6u + 35u) & ~3u;
-    w_u32(image + 40u, cursor);
-    cursor = (gtend_packed_pairs_entry(cursor, second) + 3u) & ~3u;
-    third = r_s16(image + 16u);
-    w_u32(image + 44u, cursor);
-    cursor = (gtend_packed_bytes_entry(cursor, second) + 3u) & ~3u;
-    w_u32(image + 48u, cursor);
-    cursor = (cursor + third * 2u + 3u) & ~3u;
-    fourth = r_s16(image + 18u);
-    w_u32(image + 52u, cursor);
-    cursor = (gtend_packed_bytes_entry(cursor, fourth) + 3u) & ~3u;
-    w_u32(image + 56u, cursor);
-    cursor = (cursor + fourth * 8u + 3u) & ~3u;
-    fifth = r_s16(image + 20u);
-    w_u32(image + 60u, cursor);
-    cursor = (gtend_packed_bytes_entry(cursor, fourth) + 3u) & ~3u;
-    w_u32(image + 64u, cursor);
-    cursor = (cursor + fifth * 8u + 3u) & ~3u;
-    w_u32(image + 68u, cursor);
-    return 1u;
+    return gt_resource_sections_bind(image);
 }
 
 uint32 gtend_80015f08(uint32 enabled)
 {
+    /* original occurrences
+     * GTEND.EXE:0x80015F08
+     * GTOS.EXE:0x8003A984
+     */
     uint32 previous, value;
-    FUNCTION_MARKER(0x80015F08u, "GTEND.EXE");
     if (!spu_mmio_read(NULL, 0x1F801DAAu, 2u, &previous))
         gt_draft_failure("Native SPU halfword control read", 0x80015F08u);
     value = enabled ? previous | 1u : previous & 0xFFFEu;
@@ -1612,8 +1566,11 @@ uint32 gtend_sound_voice_tick(void)
 
 uint32 gtend_sound_instrument_relocate(uint32 image, uint32 spu_base)
 {
+    /* original occurrences
+     * GTEND.EXE:0x80016C40
+     * GTOS.EXE:0x8003D510
+     */
     uint32 old_base, base, first, samples, pointers, count, index, offset;
-    FUNCTION_MARKER(0x80016C40, "GTEND.EXE");
     if (r_u32(image) != 0x54534E49) return 0;
     old_base = r_u32(image + 4);
     first = r_u32(image + 20);
@@ -1684,8 +1641,11 @@ uint32 gtend_sound_silence(void)
 
 uint32 gtend_sound_reverb_enable(uint8 enabled)
 {
+    /* original occurrences
+     * GTEND.EXE:0x80017130
+     * GTOS.EXE:0x8003CEF0
+     */
     uint32 control;
-    FUNCTION_MARKER(0x80017130, "GTEND.EXE");
     if (!spu_mmio_read(NULL, 0x1F801DAA, 2, &control))
         gt_draft_failure("Native SPU reverb control read", 0x80017130);
     control = (control & 0xFF7F) | ((enabled & 1) << 7);

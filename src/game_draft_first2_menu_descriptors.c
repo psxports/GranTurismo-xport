@@ -36,8 +36,12 @@ static uint32 indicator_service(uint32 ordering,sint32 x,sint32 y,sint32 phase,u
     }
     return gtmain_menu_asset_activate(selection);
 }
-/* Original: GTMAIN.EXE:sub_8003B87C. */ void gtmain_menu_selector_reset(uint32 guest_selector)
+void gtmain_menu_selector_reset(uint32 guest_selector)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x8003B87C
+     * GTOS.EXE:0x80022A0C
+     */
     w_u8(guest_selector+1u,0); w_u8(guest_selector+12u,0); w_u8(guest_selector+13u,0);
 }
 /* Original: GTMAIN.EXE:sub_8003C28C. */ uint32 gtmain_menu_indicator_draw(uint32 ordering,sint32 x,sint32 y,sint32 phase,uint32 flags,uint32 descriptor_index,uint32 style,uint32 page)
@@ -58,7 +62,7 @@ static uint32 indicator_service(uint32 ordering,sint32 x,sint32 y,sint32 phase,u
     frame = gt_local_stack_push(0xD0, 0x8003BA30);
     staged = frame.address + 0x20;
     corners = frame.address + 0x18;
-    gtmain_text_font(0);
+    gtmain_text_flags(0);
     count = r_s8(selector+2); half = count / 2;
     selected = r_s8(selector+1);
     stride = r_s8(selector+9); stride = descriptor_add(stride,r_s8(selector+10));
@@ -155,7 +159,7 @@ static uint32 indicator_service(uint32 ordering,sint32 x,sint32 y,sint32 phase,u
                 gtmain_packet_rectangle(ordering + 4, corners, color);
                 font = 2;
             } else if (type==1 || type==5) font=2;
-            gtmain_text_flags((uint8)font);
+            gtmain_text_font(font);
             if (!align || align==2) {
                 sint32 width=gtmain_text_width(font,resource); if (!align) width >>= 1;
                 draw_x=(sint32)((uint32)x-(uint32)width);

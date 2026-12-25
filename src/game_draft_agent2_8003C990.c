@@ -24,7 +24,7 @@ uint32 gtmain_menu_name_slots_draw(uint32 ordering, uint32 request, sint32 x,
     w_u8(glyph, 0);
     w_u8(glyph + 1, 0);
     count = r_u16(request + 10);
-    gtmain_text_flags(3);
+    gtmain_text_font(3);
     result = count * 16 - 4;
     slot_x = (uint32)x - result;
     if (count) {
@@ -76,7 +76,7 @@ sint32 gtmain_menu_name_keyboard_draw(uint32 ordering, uint32 request, sint32 x,
     w_u32(frame.address + 0x30, y);
     width = gtmain_text_width(2, 0x800BC962);
     w_u16(frame.address + 0x38, (uint32)x - ((uint32)(width >> 1) - 128));
-    gtmain_text_font(0);
+    gtmain_text_flags(0);
     gtmain_text_color(gtmain_menu_gray(intensity >> 1));
     y = r_s32(frame.address + 0x30);
     first_word = r_u16(request + 8);
@@ -115,7 +115,7 @@ sint32 gtmain_menu_name_keyboard_draw(uint32 ordering, uint32 request, sint32 x,
     gtmain_packet_rectangle(ordering, corners, color);
     ordering = r_u32(frame.address + 0x28);
     gtmain_packet_page(ordering, 544);
-    gtmain_text_flags(2);
+    gtmain_text_font(2);
     for (row = 0; row < 6; ++row) {
         uint32 columns = row == 5 ? 15 : 16;
         y = r_s32(frame.address + 0x30);

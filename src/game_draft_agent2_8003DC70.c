@@ -1,27 +1,15 @@
 #include "game_first2_registry.h"
+#include "batch.h"
 
-static uint32 menu_request(uint32 address, uint32 owner)
-{
-    /* TODO Bind unselected request bodies 80047CA0 and 800477E0 */
-    return gt_draft_unresolved_call(address, owner, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
-}
 
-static uint32 menu_index_request(uint32 owner, sint32 index)
-{
-    /* TODO Bind unselected indexed request 80049898 */
-    return gt_draft_unresolved_call(0x80049898u, owner, (uint32)index, 0u, 0u, 0u, 0u, 0u, 0u);
-}
 
-static uint32 menu_detail_request(uint32 owner, uint32 index, uint32 first, uint32 second, uint32 flags, uint32 kind)
-{
-    /* TODO Bind unselected six-argument request 800492EC */
-    return gt_draft_unresolved_call(0x800492ECu, owner, index, first, second, flags, kind, 0u, 0u);
-}
+
 
 /* GTMAIN.EXE 8003DC70 */
 /* Original: GTMAIN.EXE:sub_8003DC70. */ uint32 gtmain_menu_mode_dispatch(sint32 mode)
 {
-    uint32 result, owner, first, second, third, fourth, fifth;
+    uint32 result, owner, first, fourth, fifth;
+    sint32 replay_mode, exec_mode;
     sint32 index;
     w_u8(0x801F2480u, (uint32)mode);
     if ((uint32)mode >= 51u) return (uint32)mode << 2;
@@ -90,7 +78,7 @@ static uint32 menu_detail_request(uint32 owner, uint32 index, uint32 first, uint
         break;
     case 28:
         owner = r_u32(0x801F1FDCu);
-        index = (sint16)r_u16(0x801F202Eu);
+        index = r_s16(0x801F202E);
         return gtmain_menu_name_request_prepare(owner, index, result);
     case 39:
         return gtmain_menu_entry_name_request_prepare();
@@ -98,22 +86,22 @@ static uint32 menu_detail_request(uint32 owner, uint32 index, uint32 first, uint
         w_u16(0x801F2030u, 65535u);
         return 0xFFFFFFFFu;
     case 27:
-        return menu_request(0x80047CA0u, r_u32(0x801F1FDCu));
+        return sub_80047CA0(r_u32(0x801F1FDCu));
     case 35:
-        return menu_request(0x800477E0u, r_u32(0x801F1FDCu));
+        return sub_800477E0(r_u32(0x801F1FDCu));
     case 37:
         owner = r_u32(0x801F1FDCu);
-        index = (sint16)r_u16(0x801F229Eu);
+        index = r_s16(0x801F229E);
         w_u8(0x801F202Cu, 1u);
-        return menu_index_request(owner, index);
+        return sub_80049898(owner, index);
     case 38:
         fourth = r_u8(0x801F2037u);
         owner = r_u32(0x801F1FDCu);
-        first = (uint32)(sint32)(sint16)r_u16(0x801F202Eu);
+        first = r_s16(0x801F202E);
         fifth = r_u8(0x801F2040u);
-        second = (uint32)(sint32)(sint8)r_u8(0x801F2034u);
-        third = (uint32)(sint32)(sint8)r_u8(0x801F2035u);
-        return menu_detail_request(owner, first, second, third, fourth, fifth);
+        replay_mode = r_s8(0x801F2034);
+        exec_mode = r_s8(0x801F2035);
+        return sub_800492EC(owner, first, replay_mode, exec_mode, fourth, fifth);
     default:
         return result;
     }

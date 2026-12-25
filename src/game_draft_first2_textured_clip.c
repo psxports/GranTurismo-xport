@@ -166,8 +166,13 @@ restore:
     return result;
 }
 
-/* Original: GTMAIN.EXE:sub_80069864. */ sint32 gtmain_polygon_clip_textured_gouraud(uint32 context)
+sint32 gtmain_polygon_clip_textured_gouraud(uint32 context)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x80069864
+     * GTMENU.EXE:0x8003FD30
+     * GTOS.EXE:0x80039D48
+     */
     return (sint32)textured_clip(context);
 }
 
@@ -178,8 +183,13 @@ static sint32 rectangle_divide(uint32 numerator, sint32 denominator, uint32 addr
     return (sint32)numerator / denominator;
 }
 
-/* Original: GTMAIN.EXE:sub_8007208C. */ uint32 gtmain_view_rectangle_prepare(uint32 view)
+uint32 gtmain_view_rectangle_prepare(uint32 view)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x8007208C
+     * GTMENU.EXE:0x80036FB0
+     * GTOS.EXE:0x8003160C
+     */
     uint32 a, b, values[9], result;
     sint32 left, right, top, bottom, denominator;
     a = (uint32)(sint32)(sint16)r_u16(view); b = (uint32)(sint32)(sint16)r_u16(view + 8u);

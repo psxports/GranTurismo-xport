@@ -3,16 +3,6 @@
 #include "game_local_stack.h"
 #include <stdlib.h>
 
-/* GTMAIN.EXE 80071964 */
-/* Original: GTMAIN.EXE:sub_80071964. */ void gtmain_cd_file_retry_hook(void)
-{
-}
-
-/* GTMAIN.EXE 8006F11C */
-/* Original: GTMAIN.EXE:sub_8006F11C. */ void gtmain_loading_callback_noop(void)
-{
-}
-
 static uint32 loader_exec_thunk_missing(uint32 executable, uint32 argument,
                                         uint32 copied_code, uint32 copied_size)
 {

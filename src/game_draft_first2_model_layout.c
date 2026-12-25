@@ -48,9 +48,10 @@ uint32 sub_8007BD58(uint32 address, uint32 value, uint32 size);
 
 void gtmain_model_distances_square(uint32 entries)
 {
-    /* Original occurrences
+    /* original occurrences
      * GTMAIN.EXE:0x8006EA44
      * GTMENU.EXE:0x8003ED40
+     * GTOS.EXE:0x800314A4
      */
     uint32 count = r_u16(entries), index;
     for (index = 0u; index < count; ++index)
@@ -63,9 +64,10 @@ void gtmain_model_distances_square(uint32 entries)
 
 uint32 gtmain_model_materials_relocate(uint32 materials)
 {
-    /* Original occurrences
+    /* original occurrences
      * GTMAIN.EXE:0x8007966C
      * GTMENU.EXE:0x8003ED8C
+     * GTOS.EXE:0x800314F0
      */
     uint32 count = r_u16(materials), cursor = materials + 32u;
     w_u32(materials + 24u, cursor);
@@ -95,8 +97,12 @@ uint32 gtmain_model_materials_relocate(uint32 materials)
     return result;
 }
 
-/* Original: GTMAIN.EXE:sub_800715F0. */ uint32 gtmain_matrix_negate_axes(uint8 *out, const uint8 *matrix)
+uint32 gtmain_matrix_negate_axes(uint8 *out, const uint8 *matrix)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x800715F0
+     * GTOS.EXE:0x8002E668
+     */
     uint32 word0, word3, word4, word2, word1, negated, result;
     if (matrix != out)
     {

@@ -1,23 +1,5 @@
-#include "game_draft_registry.h"
+#include "batch.h"
 #include "psx_gte.h"
-
-static uint32 secondary_flag(void)
-{
-    PsxGteSnapshot state;
-    psx_gte_snapshot(&state);
-    return (uint32)state.flag;
-}
-
-static uint32 secondary_leading(uint32 value)
-{
-    uint32 count = 0u;
-    if (value & 0x80000000u) value = ~value;
-    while (count < 32u && !(value & 0x80000000u)) {
-        ++count;
-        value <<= 1u;
-    }
-    return count;
-}
 
 static void secondary_link(uint32 bucket, uint32 first, uint32 last)
 {
@@ -200,193 +182,295 @@ uint32 gtos_model_clip_flat(uint32 context)
     return success;
 }
 
-static void secondary_save_vertices(uint32 context, uint32 quad)
+static void gtos_shadow_link(uint32 packet, uint32 link)
 {
-    uint32 offsets[3] = { quad ? 420u : 388u, quad ? 388u : 356u, 324u }, i;
-    for (i = 0u; i < 3u; ++i) {
-        w_u32(context + offsets[i], xport_gte_read_data(2u * i));
-        w_u32(context + offsets[i] + 4u, xport_gte_read_data(2u * i + 1u));
-    }
+    uint32 old = r_masked_u32(link, 7u);
+    w_masked_u32(link, packet, 7u);
+    w_masked_u32(packet, old, 7u);
 }
 
-static sint32 secondary_facing(uint32 context)
+static void gtos_shadow_vertices_save(uint32 context, uint32 quad)
 {
-    uint32 vector[3], cross[3], i, a, b, c;
-    for (i = 0u; i < 3u; ++i) {
-        uint32 origin = (uint32)(sint32)(sint16)r_u16(context + 56u + 2u * i);
-        gte_ctc2((uint32)(sint32)(sint16)r_u16(context + 356u + 2u * i) - origin, 2u * i);
-        gte_lwc2(9u + i, (uint32)(sint32)(sint16)r_u16(context + 388u + 2u * i) - origin);
-        vector[i] = (uint32)(sint32)(sint16)r_u16(context + 324u + 2u * i) - origin;
-    }
-    xport_gte_execute(0x170000Cu);
-    for (i = 0u; i < 3u; ++i) { cross[i] = xport_gte_read_data(25u + i); gte_lwc2(9u + i, vector[i]); }
-    a = cross[0]; b = cross[1]; c = cross[2];
-    gte_ctc2((a & 4095u) | ((b & 4095u) << 16u), 16u);
-    a = (uint32)((sint32)a >> 12); b = (uint32)((sint32)b >> 12);
-    gte_ctc2((c & 4095u) | ((a & 4095u) << 16u), 17u);
-    c = (uint32)((sint32)c >> 12); a = (uint32)((sint32)a >> 12);
-    gte_ctc2((b & 4095u) | ((c & 4095u) << 16u), 18u);
-    b = (uint32)((sint32)b >> 12); c = (uint32)((sint32)c >> 12);
-    gte_ctc2((a & 65535u) | (b << 16u), 19u); gte_ctc2(c, 20u);
-    xport_gte_execute(0x45E012u);
-    gte_ctc2(r_u32(context + 96u), 0u); gte_ctc2(r_u32(context + 104u), 2u); gte_ctc2(r_u32(context + 112u), 4u);
-    a = xport_gte_read_data(25u); b = xport_gte_read_data(26u); c = xport_gte_read_data(27u);
-    return (sint32)(c + (uint32)((sint32)(b + (uint32)((sint32)a >> 12)) >> 12));
+    uint32 first = context + (quad ? 420 : 388);
+    uint32 second = context + (quad ? 388 : 356);
+    w_u32(first, xport_gte_read_data(0));
+    w_u32(first + 4, xport_gte_read_data(1));
+    w_u32(second, xport_gte_read_data(2));
+    w_u32(second + 4, xport_gte_read_data(3));
+    w_u32(context + 324, xport_gte_read_data(4));
+    w_u32(context + 328, xport_gte_read_data(5));
 }
 
-static uint32 secondary_bounds(uint32 context, uint32 vertices, uint32 *flags)
+static sint32 gtos_shadow_area_fallback(uint32 context)
 {
-    uint32 axis, i;
-    for (axis = 0u; axis < 2u; ++axis) {
-        sint32 low = (sint16)r_u16(context + 332u + 2u * axis), high = low;
-        for (i = 1u; i < vertices; ++i) {
-            sint32 value = (sint16)r_u16(context + 332u + 32u * i + 2u * axis);
-            if (value < low) low = value;
-            if (value > high) high = value;
+    sint32 cx, cy, cz, vx, vy, vz, wx, wy, wz;
+    uint32 x, y, z, a, b, c, restore0, restore2, restore4;
+    cx = r_s16(context + 56); cy = r_s16(context + 58); cz = r_s16(context + 60);
+    vx = r_s16(context + 356); vy = r_s16(context + 358);
+    gte_ctc2(vx - cx, 0);
+    vz = r_s16(context + 360);
+    gte_ctc2(vy - cy, 2);
+    wx = r_s16(context + 388);
+    gte_ctc2(vz - cz, 4);
+    wy = r_s16(context + 390);
+    xport_gte_write_data(9, wx - cx);
+    wz = r_s16(context + 392);
+    xport_gte_write_data(10, wy - cy);
+    xport_gte_write_data(11, wz - cz);
+    vx = r_s16(context + 324); vy = r_s16(context + 326);
+    xport_gte_execute(0x170000C);
+    vz = r_s16(context + 328);
+    x = xport_gte_read_data(25); y = xport_gte_read_data(26); z = xport_gte_read_data(27);
+    xport_gte_write_data(9, vx - cx);
+    xport_gte_write_data(10, vy - cy);
+    xport_gte_write_data(11, vz - cz);
+    gte_ctc2((x & 4095) | ((y & 4095) << 16), 16);
+    a = (sint32)x >> 12; b = (sint32)y >> 12;
+    gte_ctc2((z & 4095) | ((a & 4095) << 16), 17);
+    c = (sint32)z >> 12;
+    gte_ctc2((b & 4095) | ((c & 4095) << 16), 18);
+    a = (sint32)a >> 12; b = (sint32)b >> 12; c = (sint32)c >> 12;
+    gte_ctc2((a & 65535) | (b << 16), 19);
+    gte_ctc2(c, 20);
+    restore0 = r_u32(context + 96); restore2 = r_u32(context + 104);
+    xport_gte_execute(0x45E012);
+    restore4 = r_u32(context + 112);
+    gte_ctc2(restore0, 0); gte_ctc2(restore2, 2); gte_ctc2(restore4, 4);
+    x = xport_gte_read_data(25); y = xport_gte_read_data(26); z = xport_gte_read_data(27);
+    return z + (uint32)((sint32)(y + ((sint32)x >> 12)) >> 12);
+}
+
+static sint32 gtos_shadow_screen_span(uint32 context, uint32 quad, uint32 *flags)
+{
+    sint32 first, second, third, fourth, minimum, maximum, extent;
+    first = r_s16(context + 332); second = r_s16(context + 364);
+    if (!quad) third = r_s16(context + 396);
+    minimum = first < second ? first : second;
+    maximum = first < second ? second : first;
+    if (quad) third = r_s16(context + 396);
+    if (third < minimum) minimum = third;
+    if (maximum < third) maximum = third;
+    if (quad) {
+        fourth = r_s16(context + 428);
+        if (fourth < minimum) minimum = fourth;
+        if (maximum < fourth) maximum = fourth;
+    }
+    extent = r_s16(context + 4);
+    if (maximum <= 0 || minimum >= extent) return 0;
+    *flags |= 1023 - (maximum - minimum);
+    first = r_s16(context + 334); second = r_s16(context + 366);
+    if (!quad) third = r_s16(context + 398);
+    minimum = first < second ? first : second;
+    maximum = first < second ? second : first;
+    if (quad) third = r_s16(context + 398);
+    if (third < minimum) minimum = third;
+    if (maximum < third) maximum = third;
+    if (quad) {
+        fourth = r_s16(context + 430);
+        if (fourth < minimum) minimum = fourth;
+        if (maximum < fourth) maximum = fourth;
+    }
+    extent = r_s16(context + 6);
+    if (maximum <= 0 || minimum >= extent) return 0;
+    *flags |= 511 - (maximum - minimum);
+    return 1;
+}
+
+uint32 sub_8002D91C(uint32 context, uint32 mesh)
+{
+    uint32 x, y, z, cx, cy, cz, ax, ay, az, a, b, low_z, high_z, index, point;
+    uint32 bounds, records, packet, count, words[6], next[6], ordering, shift, flags;
+    uint32 area, first_area, link, near_depth, kind, quad, clipped, stride, result;
+    sint32 exponent, minimum, difference, delta_shift, depth, z1, z2;
+    FUNCTION_MARKER(0x8002D91C, "GTOS.EXE");
+    x = r_u32(context + 864); cx = r_u32(context + 44);
+    y = r_u32(context + 868); z = r_u32(context + 872);
+    cy = r_u32(context + 48); cz = r_u32(context + 52);
+    x -= cx; y -= cy; z -= cz;
+    w_u32(context + 268, x); w_u32(context + 272, y); w_u32(context + 276, z);
+    ax = (sint32)x < 0 ? 0 - x : x;
+    ay = (sint32)y < 0 ? 0 - y : y;
+    az = (sint32)z < 0 ? 0 - z : z;
+    xport_gte_write_data(30, ax | ay | az);
+    exponent = 31 - xport_gte_read_data(31);
+    minimum = r_u16(mesh + 4);
+    if (exponent < minimum) exponent = minimum;
+    difference = exponent - minimum;
+    delta_shift = exponent - 12;
+    if (delta_shift < 0) delta_shift = 0;
+    x = (sint32)x >> (delta_shift & 31);
+    y = (sint32)y >> (delta_shift & 31);
+    z = (sint32)z >> (delta_shift & 31);
+    w_u16(context + 40, delta_shift); w_u16(context + 42, difference);
+    w_u16(context + 280, x); w_u16(context + 282, y); w_u16(context + 284, z);
+    gtmain_matrix_bind_packed_negation((const uint8 *)psx_addr(context + 64, 20));
+    xport_gte_write_data(0, r_u32(context + 280)); xport_gte_write_data(1, r_u32(context + 284));
+    xport_gte_execute(0x486012);
+    w_u32(context + 84, xport_gte_read_data(9));
+    w_u32(context + 88, xport_gte_read_data(10));
+    w_u32(context + 92, xport_gte_read_data(11));
+    a = r_u32(context + 84); b = r_u32(context + 88);
+    gte_ctc2(a, 5); a = r_u32(context + 92); gte_ctc2(b, 6); gte_ctc2(a, 7);
+    gtmain_matrix_multiply((uint8 *)psx_addr(context + 96, 18), (const uint8 *)psx_addr(context + 64, 20), (const uint8 *)psx_addr(context + 884, 20));
+    gtmain_matrix_scale_gte((uint8 *)psx_addr(context + 96, 18), (const uint8 *)psx_addr(context + 96, 20), 4096);
+    gtmain_matrix_shift((uint8 *)psx_addr(context + 96, 18), (const uint8 *)psx_addr(context + 96, 18), difference);
+    sub_80031D14(context, context + 96); gtmain_lighting_bind(context);
+    a = r_u32(mesh + 8); b = r_u32(mesh + 16);
+    low_z = r_s16(mesh + 12); high_z = r_s16(mesh + 20);
+    for (index = 0; index < 8; ++index) {
+        point = context + 184 + index * 8;
+        w_u16(point, index & 1 ? b : a);
+        w_u16(point + 2, (index & 2 ? b : a) >> 16);
+        w_u16(point + 4, index & 4 ? high_z : low_z);
+    }
+    bounds = gtmain_model_bounds_classify(context, (const uint8 *)psx_addr(context + 184, 64), 8);
+    if (bounds & 31) return bounds & 31;
+    gtmain_matrix_transpose((uint8 *)psx_addr(context + 248, 18), (const uint8 *)psx_addr(context + 884, 18));
+    gtmain_matrix_scale_gte((uint8 *)psx_addr(context + 248, 18), (const uint8 *)psx_addr(context + 248, 20), (uint16)-4096);
+    gtmain_matrix_rotate_short((uint8 *)psx_addr(context + 56, 8), (const uint8 *)psx_addr(context + 248, 20), (const uint8 *)psx_addr(context + 280, 8));
+    a = r_u32(context + 96); b = r_u32(context + 100);
+    gte_ctc2(a, 0); a = r_u32(context + 104); gte_ctc2(b, 1);
+    b = r_u32(context + 108); gte_ctc2(a, 2);
+    a = r_u32(context + 112); gte_ctc2(b, 3); gte_ctc2(a, 4);
+    records = r_u32(mesh + 24);
+    packet = r_u32(0x8007A024);
+    w_u32(context + 932, packet);
+    clipped = (bounds >> 16) & 63;
+    for (kind = 0; kind < 2; ++kind) {
+        quad = kind != 0;
+        stride = quad ? 32 : 24;
+        count = r_u16(mesh + kind * 2);
+        if (quad || clipped) packet = r_u32(context + 932);
+        if (!count) continue;
+        for (index = 0; index < 6; ++index) words[index] = r_u32(records + index * 4);
+        if (!quad) {
+            if (!clipped) ordering = r_u32(context + 928);
+            shift = r_u16(context + 40);
         }
-        if (high <= 0 || low >= (sint16)r_u16(context + 4u + 2u * axis)) return 0u;
-        *flags |= (axis == 0u ? 1023u : 511u) - (uint32)(high - low);
-    }
-    return 1u;
-}
-
-/* GTOS.EXE:8002D91C draws the secondary flat triangle and quad model */
-uint32 gtos_model_secondary(uint32 context, uint32 model)
-{
-    uint32 i, displacement[3], magnitude = 0u, clip, stream, packet, group;
-    sint32 highest, shift, model_shift;
-    for (i = 0u; i < 3u; ++i) {
-        uint32 value;
-        displacement[i] = r_u32(context + 864u + 4u * i) - r_u32(context + 44u + 4u * i);
-        w_u32(context + 268u + 4u * i, displacement[i]);
-        value = displacement[i]; if ((sint32)value < 0) value = 0u - value;
-        magnitude |= value;
-    }
-    highest = 31 - (sint32)secondary_leading(magnitude);
-    if (highest < r_u16(model + 4u)) highest = r_u16(model + 4u);
-    model_shift = highest - r_u16(model + 4u);
-    shift = highest - 12; if (shift < 0) shift = 0;
-    w_u16(context + 40u, shift); w_u16(context + 42u, model_shift);
-    for (i = 0u; i < 3u; ++i) w_u16(context + 280u + 2u * i, (sint32)displacement[i] >> ((uint32)shift & 31u));
-    gtos_model_geometry_rotation(psx_addr(context + 64u, 20u));
-    secondary_load_vertex(context + 280u); xport_gte_execute(0x486012u);
-    for (i = 0u; i < 3u; ++i) w_u32(context + 84u + 4u * i, xport_gte_read_data(9u + i));
-    secondary_controls(context, 84u, 5u, 3u);
-    gtos_model_multiply(psx_addr(context + 96u, 20u), psx_addr(context + 64u, 20u), psx_addr(context + 884u, 20u));
-    gtos_model_scale(psx_addr(context + 96u, 20u), psx_addr(context + 96u, 20u), 4096);
-    gtos_model_shift(psx_addr(context + 96u, 20u), psx_addr(context + 96u, 20u), model_shift);
-    gtos_model_bind_geometry_rotation(context, psx_addr(context + 96u, 20u));
-    gtos_model_clip_planes(context);
-    for (i = 0u; i < 8u; ++i) {
-        uint32 address = context + 184u + 8u * i;
-        w_u16(address, r_u16(model + ((i & 1u) ? 16u : 8u)));
-        w_u16(address + 2u, r_u16(model + ((i & 2u) ? 18u : 10u)));
-        w_u16(address + 4u, r_u16(model + ((i & 4u) ? 20u : 12u)));
-    }
-    clip = gtos_model_clip_points(context, context + 184u, 8u);
-    if (clip & 31u) return clip & 31u;
-    gtos_model_transpose(psx_addr(context + 248u, 20u), psx_addr(context + 884u, 20u));
-    gtos_model_scale(psx_addr(context + 248u, 20u), psx_addr(context + 248u, 20u), -4096);
-    gtos_model_rotate_short(psx_addr(context + 56u, 8u), psx_addr(context + 248u, 20u), psx_addr(context + 280u, 8u));
-    secondary_controls(context, 96u, 0u, 5u);
-    stream = r_u32(model + 24u); packet = r_u32(0x8007A024u); w_u32(context + 932u, packet);
-    for (group = 0u; group < 2u; ++group) {
-        uint32 count = r_u16(model + 2u * group), words[6];
-        uint32 quad = group, stride = quad ? 32u : 24u;
-        if (count == 0u) continue;
-        for (i = 0u; i < 6u; ++i) words[i] = r_u32(stream + 4u * i);
-        while (count-- != 0u) {
-            uint32 next[6], depth, bucket, flags, clipped = ((clip >> 16u) & 63u) != 0u;
-            sint32 facing;
-            gte_lwc2(0u, words[quad ? 2u : 4u]); gte_lwc2(1u, words[quad ? 3u : 5u]);
-            gte_lwc2(2u, words[quad ? 4u : 2u]); gte_lwc2(3u, words[quad ? 5u : 3u]);
-            gte_lwc2(4u, words[0]); gte_lwc2(5u, words[1]);
-            w_u32(packet, quad ? 0x05000000u : 0x04000000u);
-            xport_gte_execute(0x280030u);
-            for (i = 0u; i < 4u; ++i) next[i] = r_u32(stream + stride + 4u * i);
-            flags = clipped ? secondary_flag() : 0u;
-            if (quad) {
-                w_u32(packet + 12u, xport_gte_read_data(12u));
-                if (clipped) {
-                    w_u32(context + 364u, xport_gte_read_data(12u));
-                    w_u32(context + 356u, xport_gte_read_data(0u)); w_u32(context + 360u, xport_gte_read_data(1u));
-                }
-            }
-            xport_gte_execute(0x1400006u);
-            facing = (sint32)xport_gte_read_data(24u);
-            depth = xport_gte_read_data(17u);
-            if ((sint32)depth < (sint32)xport_gte_read_data(18u)) depth = xport_gte_read_data(18u);
-            if ((sint32)depth < (sint32)xport_gte_read_data(19u)) depth = xport_gte_read_data(19u);
-            if (quad) {
-                secondary_load_vertex(stream + 24u);
-                xport_gte_execute(0x180001u);
-                facing = (sint32)(0u - (uint32)facing);
-                w_u32(packet + 4u, 0x28000000u);
-                for (i = 4u; i < 6u; ++i) next[i] = r_u32(stream + stride + 4u * i);
-                if (clipped) flags |= secondary_flag();
-                if ((sint32)depth < (sint32)xport_gte_read_data(19u)) depth = xport_gte_read_data(19u);
-                xport_gte_execute(0x1400006u);
-                facing = (sint32)((uint32)facing & xport_gte_read_data(24u));
-                if (!clipped) {
-                    w_u32(packet + 20u, xport_gte_read_data(12u));
-                    w_u32(packet + 8u, xport_gte_read_data(13u));
-                }
+        do {
+            xport_gte_write_data(0, words[quad ? 2 : 4]);
+            xport_gte_write_data(1, words[quad ? 3 : 5]);
+            xport_gte_write_data(2, words[quad ? 4 : 2]);
+            xport_gte_write_data(3, words[quad ? 5 : 3]);
+            xport_gte_write_data(4, words[0]); xport_gte_write_data(5, words[1]);
+            if (!clipped) --count;
+            w_u32(packet, quad ? 0x05000000 : 0x04000000);
+            xport_gte_execute(0x280030);
+            if (clipped) --count;
+            for (index = 0; index < 4; ++index) next[index] = r_u32(records + stride + index * 4);
+            if (!quad && !clipped) {
+                xport_gte_execute(0x1400006);
+                next[4] = r_u32(records + 40); next[5] = r_u32(records + 44);
+                area = xport_gte_read_data(24);
+                depth = xport_gte_read_data(17);
+                w_u32(packet + 4, 0x20000000);
+                if ((sint32)area < 0) goto gtos_shadow_next;
+                z1 = xport_gte_read_data(18); z2 = xport_gte_read_data(19);
+                w_u32(packet + 16, xport_gte_read_data(12));
+                if (depth < z1) depth = z1;
+                w_u32(packet + 12, xport_gte_read_data(13));
+                if (depth < z2) depth = z2;
+                w_u32(packet + 8, xport_gte_read_data(14));
+            } else if (!quad) {
+                flags = xport_gte_read_control(31);
+                depth = xport_gte_read_data(17);
+                ordering = r_u32(context + 928); near_depth = r_u16(context + 8);
+                xport_gte_execute(0x1400006);
+                next[4] = r_u32(records + 40); next[5] = r_u32(records + 44);
+                area = xport_gte_read_data(24);
+                z1 = xport_gte_read_data(18); z2 = xport_gte_read_data(19);
+                w_u32(packet + 16, xport_gte_read_data(12));
+                if (depth < z1) depth = z1;
+                w_u32(packet + 12, xport_gte_read_data(13));
+                if (depth < z2) depth = z2;
+                if (depth < (sint32)near_depth) goto gtos_shadow_next;
             } else {
-                for (i = 4u; i < 6u; ++i) next[i] = r_u32(stream + stride + 4u * i);
+                if (clipped) flags = xport_gte_read_control(31);
                 if (clipped) {
-                    w_u32(packet + 16u, xport_gte_read_data(12u)); w_u32(packet + 12u, xport_gte_read_data(13u));
-                } else w_u32(packet + 4u, 0x20000000u);
-            }
-            if (!clipped && facing >= 0) {
-                sint32 index;
-                if (!quad) {
-                    w_u32(packet + 16u, xport_gte_read_data(12u));
-                    w_u32(packet + 12u, xport_gte_read_data(13u));
-                    w_u32(packet + 8u, xport_gte_read_data(14u));
+                    w_u32(packet + 12, xport_gte_read_data(12));
+                    w_u32(context + 364, xport_gte_read_data(12));
+                    w_u32(context + 356, xport_gte_read_data(0));
+                    w_u32(context + 360, xport_gte_read_data(1));
+                    ordering = r_u32(context + 928); near_depth = r_u16(context + 8);
                 }
-                index = (sint32)(depth << (r_u16(context + 40u) & 31u)) >> 13;
-                if (index >= 4096) index = 4095;
-                bucket = r_u32(context + 928u) + ((uint32)index << 2u);
-                if (quad) w_u32(packet + 16u, xport_gte_read_data(14u));
-                secondary_link(bucket, packet, packet);
-                packet += quad ? 24u : 20u;
+                xport_gte_execute(0x1400006);
+                xport_gte_write_data(0, r_u32(records + 24));
+                xport_gte_write_data(1, r_u32(records + 28));
+                first_area = xport_gte_read_data(24);
+                if (!clipped) w_u32(packet + 12, xport_gte_read_data(12));
+                depth = xport_gte_read_data(17); z1 = xport_gte_read_data(18); z2 = xport_gte_read_data(19);
+                if (clipped) shift = r_u16(context + 40);
+                else ordering = r_u32(context + 928);
+                xport_gte_execute(0x180001);
+                if (depth < z1) depth = z1;
+                w_u32(packet + 4, 0x28000000);
+                if (depth < z2) depth = z2;
+                next[4] = r_u32(records + 48); next[5] = r_u32(records + 52);
+                if (clipped) flags |= xport_gte_read_control(31);
+                z1 = xport_gte_read_data(19);
+                if (!clipped) shift = r_u16(context + 40);
+                xport_gte_execute(0x1400006);
+                if (depth < z1) depth = z1;
+                if (clipped && depth < (sint32)near_depth) goto gtos_shadow_next;
+                area = 0 - first_area;
             }
-            if (clipped && (sint32)depth >= r_u16(context + 8u)) {
-                sint32 index = (sint32)(depth << (r_u16(context + 40u) & 31u)) >> 13;
-                if (index >= 4096) index = 4095;
-                bucket = r_u32(context + 928u) + ((uint32)index << 2u);
-                if (clipped && (sint32)flags < 0) { secondary_save_vertices(context, quad); facing = secondary_facing(context); }
-                if (!quad && clipped) w_u32(packet + 8u, xport_gte_read_data(14u));
-                if (quad && clipped) w_u32(context + 396u, xport_gte_read_data(12u));
-                if (facing >= 0) {
-                    uint32 accept = 1u;
-                    if (clipped) {
-                        if (quad) { w_u32(context + 332u, xport_gte_read_data(13u)); w_u32(context + 428u, xport_gte_read_data(14u)); }
-                        else { w_u32(context + 396u, xport_gte_read_data(12u)); w_u32(context + 364u, xport_gte_read_data(13u)); w_u32(context + 332u, xport_gte_read_data(14u)); }
-                        accept = secondary_bounds(context, quad ? 4u : 3u, &flags);
-                    }
-                    if (accept) {
-                        if (!quad) w_u32(packet + 4u, 0x20000000u);
-                        if (clipped && (sint32)flags < 0) {
-                            secondary_save_vertices(context, quad);
-                            w_u32(context + 168u, bucket); w_u32(context + 172u, packet);
-                            w_u16(context + 184u, quad ? 4u : 3u); w_u32(context + 156u, quad ? 0x28000000u : 0x20000000u);
-                            gtos_model_clip_flat(context);
-                            packet = r_u32(context + 180u);
-                            for (i = 0u; i < 6u; ++i) next[i] = r_u32(stream + stride + 4u * i);
-                        } else {
-                            secondary_link(bucket, packet, packet);
-                            if (quad && clipped) { w_u32(packet + 20u, xport_gte_read_data(12u)); w_u32(packet + 8u, xport_gte_read_data(13u)); w_u32(packet + 16u, xport_gte_read_data(14u)); }
-                            packet += quad ? 24u : 20u;
-                        }
-                    }
+            depth = (sint32)((uint32)depth << (shift & 31)) >> 13;
+            link = ordering + (depth >= 4096 ? 16380 : (uint32)depth << 2);
+            if (quad) area &= xport_gte_read_data(24);
+            if (!clipped) {
+                if (quad) {
+                    w_u32(packet + 20, xport_gte_read_data(12));
+                    w_u32(packet + 8, xport_gte_read_data(13));
+                    if ((sint32)area < 0) goto gtos_shadow_next;
+                    w_u32(packet + 16, xport_gte_read_data(14));
                 }
+                gtos_shadow_link(packet, link);
+                packet += quad ? 24 : 20;
+                goto gtos_shadow_next;
             }
-            stream += stride;
-            for (i = 0u; i < 6u; ++i) words[i] = next[i];
-        }
-        w_u32(context + 932u, packet);
+            if ((sint32)flags < 0) {
+                gtos_shadow_vertices_save(context, quad);
+                area = gtos_shadow_area_fallback(context);
+            }
+            if (quad) w_u32(context + 396, xport_gte_read_data(12));
+            else w_u32(packet + 8, xport_gte_read_data(14));
+            if ((sint32)area < 0) goto gtos_shadow_next;
+            if (quad) {
+                w_u32(context + 332, xport_gte_read_data(13));
+                w_u32(context + 428, xport_gte_read_data(14));
+            } else {
+                w_u32(context + 396, xport_gte_read_data(12));
+                w_u32(context + 364, xport_gte_read_data(13));
+                w_u32(context + 332, xport_gte_read_data(14));
+            }
+            if (!gtos_shadow_screen_span(context, quad, &flags)) goto gtos_shadow_next;
+            if (!quad) w_u32(packet + 4, 0x20000000);
+            if ((sint32)flags >= 0) {
+                gtos_shadow_link(packet, link);
+                if (quad) {
+                    w_u32(packet + 20, xport_gte_read_data(12));
+                    w_u32(packet + 8, xport_gte_read_data(13));
+                    w_u32(packet + 16, xport_gte_read_data(14));
+                }
+                packet += quad ? 24 : 20;
+            } else {
+                gtos_shadow_vertices_save(context, quad);
+                if (quad) w_u16(context + 184, 4);
+                w_u32(context + 168, link);
+                w_u32(context + 172, packet);
+                if (!quad) w_u16(context + 184, 3);
+                w_u32(context + 156, quad ? 0x28000000 : 0x20000000);
+                gtmain_polygon_clip_flat(context);
+                packet = r_u32(context + 180);
+                for (index = 0; index < 6; ++index) next[index] = r_u32(records + stride + index * 4);
+            }
+gtos_shadow_next:
+            records += stride;
+            for (index = 0; index < 6; ++index) words[index] = next[index];
+        } while (count);
+        w_u32(context + 932, packet);
     }
-    w_u32(0x8007A024u, packet);
-    return packet;
+    result = r_u32(context + 932);
+    w_u32(0x8007A024, result);
+    return result;
 }

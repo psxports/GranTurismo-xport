@@ -1,4 +1,4 @@
-#include "game_first2_registry.h"
+#include "batch.h"
 #include "game_draft_registry.h"
 #include "game_local_stack.h"
 #include "xport_trace.h"
@@ -211,7 +211,7 @@ uint32 gtmenu_layout_glyph_draw(uint16 code, uint32 ordering, uint32 position, u
         bitmap = Krom2RawAdd2(code);
         colors = r_u32(context + 40);
         pitch = r_s16(context + 44);
-        gtmenu_font_bitmap_unpack(pixels, bitmap, colors, pitch);
+        sub_80035594(pixels, bitmap, colors, pitch);
     }
     if (r_u32(0x800A79DC) & 0x20000) offset = r_u32(0x800A7A2C);
     page = r_u32(context + 24);
@@ -1650,8 +1650,11 @@ uint32 gtmenu_sound_bank_relocate(uint32 archive, uint32 sample_address)
 
 uint32 gtmenu_sequence_relocate(uint32 sequence)
 {
+    /* original occurrences
+     * GTMENU.EXE:0x8002F98C
+     * GTOS.EXE:0x8003D2E0
+     */
     uint32 previous, count, delta, record, group, pointer, value, index;
-    FUNCTION_MARKER(0x8002F98C, "GTMENU.EXE");
     if (r_u32(sequence) != 0x47514553) return 0;
     previous = r_u32(sequence + 4);
     count = r_u32(sequence + 8);

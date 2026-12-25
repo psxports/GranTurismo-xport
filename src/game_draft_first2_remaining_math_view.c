@@ -51,8 +51,12 @@ static void remaining_math_square0(void)
     return (sint32)result;
 }
 
-/* Original: GTMAIN.EXE:sub_80070830. */ sint32 gtmain_model_range_index(uint32 ranges, const uint8 *position, sint32 divisor)
+sint32 gtmain_model_range_index(uint32 ranges, const uint8 *position, sint32 divisor)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x80070830
+     * GTOS.EXE:0x80031A94
+     */
     sint32 denominator = divisor >> 4;
     sint32 quotient = denominator ? 0x01000000 / denominator : -1;
     uint32 a = xport_load_le32(position), b = xport_load_le32(position + 4u), c = xport_load_le32(position + 8u);

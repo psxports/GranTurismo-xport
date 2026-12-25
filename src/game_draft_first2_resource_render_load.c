@@ -204,8 +204,12 @@ static uint32 resource_render_timer_read(void)
     return (uint32)GetRCnt(1u) & 65535u;
 }
 
-/* Original: GTMAIN.EXE:sub_8006C2B4. */ uint32 gtmain_timer_random(void)
+uint32 gtmain_timer_random(void)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x8006C2B4
+     * SCUS_941.94:0x80011E10
+     */
     uint32 a = resource_render_timer_read(), b = resource_render_timer_read(), c = resource_render_timer_read();
     uint32 result = (a & 65535u) ^ (b << 6), d = resource_render_timer_read();
     return result ^ (c << 12) ^ (d << 18);

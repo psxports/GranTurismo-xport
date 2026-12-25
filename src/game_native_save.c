@@ -1,10 +1,10 @@
-#include "game_first2_registry.h"
+#include "batch.h"
 
 sint32 gtmenu_native_save_action(uint32 writing)
 {
     uint32 allocation, payload;
     sint32 result, count, current;
-    /* Retain the original 2816C temporary allocation extent */
+    /* retain the original 2816C temporary allocation extent */
     allocation = gtmenu_heap_alloc(40960);
     if (!allocation) return -1;
     payload = allocation + 512;
@@ -14,10 +14,10 @@ sint32 gtmenu_native_save_action(uint32 writing)
         if (count < 0 || count > 100 || current < -1 || current >= count) result = -1;
         else {
             gtmenu_save_payload_export(payload);
-            result = xport_save(psx_addr(payload, 27560), 27560);
+            result = gt_native_save_payload(GT_NATIVE_SAVE_CAREER, psx_addr(payload, 27560), 27560);
         }
     } else {
-        result = xport_load(psx_addr(payload, 27560), 27560);
+        result = gt_native_load_payload(GT_NATIVE_SAVE_CAREER, psx_addr(payload, 27560), 27560);
         if (result > 0) {
             if (result != 27560 || !gtmenu_save_payload_valid(payload)) result = -1;
             else {
@@ -31,6 +31,22 @@ sint32 gtmenu_native_save_action(uint32 writing)
             }
         }
     }
-    gtmenu_heap_free(allocation);
+    gtmain_heap_free(allocation);
     return result;
+}
+
+uint32 sub_80018920(uint32 state, uint32 column, uint32 ordering, uint32 rectangle)
+{
+    uint32 slot;
+    (void)ordering;
+    (void)rectangle;
+    if (column >= 2)
+        gt_draft_failure("Versus native save player", column);
+    slot = state + 2 * column;
+    /* cancel the omitted card retry prompt through the existing game exit state */
+    if (r_s16(slot + 28) == 1) {
+        w_u16(slot + 2, 1);
+        w_u16(slot + 28, 4);
+    }
+    return 0;
 }

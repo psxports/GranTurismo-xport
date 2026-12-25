@@ -14,19 +14,13 @@ static uint32 record_icon_decode(uint32 icon)
     return 0x801D303Cu + (uint32)(result - destination);
 }
 
-static uint32 record_payload_prepare(uint32 record)
-{
-    /* TODO Bind the unselected original record payload tail */
-    return gt_draft_unresolved_call(0x8002CAD0u, record, 0, 0, 0, 0, 0, 0, 0);
-}
-
 /* GTMAIN.EXE 8003DAA8 */
 /* Original: GTMAIN.EXE:sub_8003DAA8. */ uint32 gtmain_menu_record_header_prepare(void)
 {
     uint32 source = 0x801F1FECu, destination = 0x801D2FDCu;
     uint32 character, value, icon;
     sint32 loading, kind;
-    (void)gtmain_menu_record_workspace_clear();
+    (void)sub_8007BD58(0x801D2FDCu, 0u, 0x1F000u);
     loading = (sint8)r_u8(0x801F1FE5u);
     if (loading) return (uint32)loading;
     character = r_u8(source);
@@ -47,5 +41,5 @@ static uint32 record_payload_prepare(uint32 record)
     icon = kind == 1 ? 0x8009969Cu : kind == 2 ? 0x800997D4u : 0x8009954Cu;
     value = record_icon_decode(icon);
     if (kind == 1 || kind == 2) return value;
-    return record_payload_prepare(r_u32(0x801F1FDCu) + 512u);
+    return gtmain_save_payload_write(r_u32(0x801F1FDCu) + 512u);
 }

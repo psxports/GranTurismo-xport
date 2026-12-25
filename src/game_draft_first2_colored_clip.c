@@ -177,12 +177,22 @@ restore:
     return result;
 }
 
-/* Original: GTMAIN.EXE:sub_80068CB0. */ sint32 gtmain_polygon_clip_flat(uint32 context)
+sint32 gtmain_polygon_clip_flat(uint32 context)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x80068CB0
+     * GTMENU.EXE:0x8003E074
+     * GTOS.EXE:0x80038680
+     */
     return (sint32)colored_clip(context, 0);
 }
 
-/* Original: GTMAIN.EXE:sub_80069254. */ sint32 gtmain_polygon_clip_gouraud(uint32 context)
+sint32 gtmain_polygon_clip_gouraud(uint32 context)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x80069254
+     * GTMENU.EXE:0x8003F720
+     * GTOS.EXE:0x80039738
+     */
     return (sint32)colored_clip(context, 1);
 }

@@ -86,8 +86,11 @@ sint32 gtmain_menu_fixed_text_draw(uint32 ordering, sint32 x, sint32 y, uint32 t
 
 uint32 gtmain_menu_fixed_text_width(sint32 font, uint32 text)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x80035FC0
+     * GTOS.EXE:0x800148E4
+     */
     uint32 digit_step, separator_step, sign_step, character, width = 0;
-    FUNCTION_MARKER(0x80035FC0, "GTMAIN.EXE");
     if (font == 2) {
         digit_step = 8; separator_step = 4; sign_step = 8;
     } else if (font == 1) {
@@ -442,8 +445,11 @@ uint32 gtmain_menu_font_context_initialize(uint32 context)
 
 uint32 gtmain_menu_font_context_bind(uint32 context, uint32 rectangle)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x80070FDC
+     * GTOS.EXE:0x8002BD9C
+     */
     uint32 x, y, width, height, flags, expanded;
-    FUNCTION_MARKER(0x80070FDC, "GTMAIN.EXE");
     x = r_u16(rectangle);
     y = r_u16(rectangle + 2);
     width = r_u16(rectangle + 4);
@@ -523,9 +529,12 @@ uint32 gtmain_event_all_medals_four(void)
 
 uint32 gtmain_font_cache_acquire(uint32 context, uint16 glyph, uint32 x_out, uint32 y_out)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x800792E8
+     * GTOS.EXE:0x80030478
+     */
     uint32 node, parent = 0, branch = 0, mask = 1, page_x, page_y, allocated, base, product;
     sint32 row, column, width, height, next_column, next_row, pitch;
-    FUNCTION_MARKER(0x800792E8, "GTMAIN.EXE");
     node = r_u32(context + 8);
     while (node) {
         if (r_u16(node + 12) == glyph) {
@@ -1463,9 +1472,8 @@ uint32 gtmain_menu_event_options_tick(void)
         return 0;
     case 3:
         gtmain_menu_sound(4);
-        gtmain_menu_result_record_request(0x8003A304, 0x80038CA8);
-        descriptor = 0x80092270;
-        break;
+        gtmain_menu_sound(gtmain_native_replay_save() > 0 ? 5 : 6);
+        return 0;
     case 4:
         gtmain_menu_sound(4);
         descriptor = 0x8009210C;

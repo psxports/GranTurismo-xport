@@ -1,4 +1,4 @@
-#include "game_first2_registry.h"
+#include "batch.h"
 #include "game_draft_registry.h"
 #include "game_local_stack.h"
 #include "xport_trace.h"
@@ -259,7 +259,7 @@ uint32 gtmenu_ui_child_list_event(uint32 event, uint32 owner)
     child = r_u32(owner + 8);
     if (!child) return 3;
     if (r_u32(child) != 3) return 3;
-    return gtmenu_ui_list_event_dispatch(event, child);
+    return sub_8001A7C8(event, child);
 }
 
 uint32 gtmenu_current_car_widget_create(uint32 output, uint32 rectangle)
@@ -371,7 +371,7 @@ uint32 gtmenu_menu_initialize(void)
     uint32 state = 4, flags;
     FUNCTION_MARKER(0x80017704, "GTMENU.EXE");
     gtmenu_memory_fill(0x800A77A0, 0, 32);
-    gtmenu_resources_initialize();
+    sub_80018618();
     gtmenu_render_reset();
     gtmenu_menu_state_reset();
     gtmenu_input_initialize();
@@ -386,7 +386,7 @@ uint32 gtmenu_menu_initialize(void)
     w_u32(0x800A7564, 0);
     w_u32(0x800A7570, 0);
     w_u16(0x800A77B2, 0);
-    return gtmenu_initial_page_open(state);
+    return sub_80023520(state);
 }
 
 uint32 gtmenu_ordering_draw_current(void)
@@ -394,28 +394,28 @@ uint32 gtmenu_ordering_draw_current(void)
     uint32 ordering;
     FUNCTION_MARKER(0x800177F4, "GTMENU.EXE");
     ordering = gtmenu_text_surface_address();
-    return gtmenu_ordering_draw(ordering);
+    return gtmenu_texture_state_upload(ordering);
 }
 
 uint32 gtmenu_menu_frame_loop(void)
 {
     FUNCTION_MARKER(0x8001781C, "GTMENU.EXE");
-    gtmenu_frame_prepare(1);
-    gtmenu_display_buffer_apply(1);
+    sub_8002394C(1);
+    sub_80032350(1);
     gtmenu_gpu_wait(0);
     VSync(0);
     gtmenu_ordering_draw_current();
-    gtmenu_display_buffer_apply(1);
+    sub_80032350(1);
     gtmenu_gpu_wait(0);
     if (r_s32(0x80056C58) >= 0) {
         do {
-            gtmenu_input_update();
-            gtmenu_frame_prepare(0);
+            sub_80041104();
+            sub_8002394C(0);
             VSync(0);
-            gtmenu_display_buffers_swap(0);
-            gtmenu_display_enable(1);
+            sub_80032390(0);
+            sub_80032418(1);
             gtmenu_ordering_draw_current();
-            gtmenu_display_buffer_apply(1);
+            sub_80032350(1);
         } while (!(r_u32(0x80056C58) & 0x80000000));
     }
     gtmenu_frames_flush();
@@ -502,7 +502,7 @@ uint32 gtmenu_frames_flush(void)
         gtmenu_gpu_wait(0);
         gtmenu_ordering_draw_current();
         VSync(0);
-        gtmenu_display_buffer_apply(1);
+        sub_80032350(1);
     }
     return 0;
 }
@@ -618,7 +618,7 @@ void gtmenu_page_widgets_draw(uint32 ordering)
         if ((kind - 1 < 10) || kind == 11) gtmenu_ui_child_list_event(ordering, node);
         else {
             kind = r_u32(node + 12);
-            if (kind == 54) gtmenu_catalog_widget_draw(ordering, node);
+            if (kind == 54) sub_80014014(ordering, node);
             else if (kind == 14) gtmenu_ui_child_list_event(ordering, node);
         }
         node = r_u32(node + 16);
@@ -793,7 +793,7 @@ uint32 gtmenu_navigation_nodes_clear(void)
     while (node) {
         child = r_u32(node + 8);
         next = r_u32(node + 16);
-        if (child && r_u32(child) == 3) gtmenu_heap_free(child);
+        if (child && r_u32(child) == 3) sub_8001A888(child);
         gtmenu_heap_free(node);
         node = next;
     }
@@ -1381,7 +1381,7 @@ uint32 gtmenu_fullscreen_present(void)
     FUNCTION_MARKER(0x8001B984, "GTMENU.EXE");
     ordering = gtmenu_current_ordering();
     gtmenu_fullscreen_clip(ordering);
-    gtmenu_display_buffer_apply(0);
+    sub_80032350(0);
     return gtmenu_display_buffers_clear(0);
 }
 

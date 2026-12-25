@@ -1,4 +1,4 @@
-#include "game_first2_registry.h"
+#include "batch.h"
 #include "game_draft_registry.h"
 #include "game_local_stack.h"
 #include "xport_trace.h"
@@ -38,9 +38,9 @@ uint32 gtmenu_model_preview_bind(uint32 node, uint32 mode, uint32 unused_extra)
     previous = r_u32(0x80058634);
     if (code != previous) {
         w_u32(0x80058634, code);
-        root = gtmenu_model_resource_root();
+        root = sub_80032E54();
         gtmenu_model_resource_tables_bind(root, 0x80054154, 0x80054158, 1, 16);
-        gtmenu_model_resource_directory_load(0x8008242C, 0x4000);
+        sub_80032EAC(0x8008242C, 0x4000);
         gtmenu_model_resource_base_set(0);
         gtmenu_model_preview_load(r_u32(0x80058634));
         result = 1;
@@ -1272,7 +1272,7 @@ uint32 gtmenu_confirmation_event(uint32 event)
     }
     if (kind != 24) return 24;
     buttons = r_u32(event + 12) & 0x6000;
-    if (buttons) return gtmenu_confirmation_activate();
+    if (buttons) return sub_80020688();
     return buttons;
 }
 
@@ -1627,31 +1627,31 @@ uint32 gtmenu_page_transition_prepare(uint32 page)
         return category;
     }
     switch (category) {
-    case 1: gtmenu_music_request(1); break;
+    case 1: sub_80012504(1); break;
     case 2:
-    case 3: gtmenu_music_request(0); break;
+    case 3: sub_80012504(0); break;
     case 8:
     case 12:
-    case 40: gtmenu_music_request(3); break;
+    case 40: sub_80012504(3); break;
     case 19:
         progress = gtmenu_progress_byte(3);
         gtmenu_debug_integer(0x80054C0C, progress);
         if (gtmenu_progress_byte(3) == 1) gtmenu_hifi_filter_set(0);
         break;
     case 49:
-        gtmenu_music_request(2);
+        sub_80012504(2);
         gtmenu_current_car_mileage_open();
         break;
-    case 50: gtmenu_music_request(11); break;
-    case 54: gtmenu_music_request(13); break;
-    case 58: gtmenu_music_request(9); break;
-    case 62: gtmenu_music_request(8); break;
-    case 66: gtmenu_music_request(10); break;
-    case 70: gtmenu_music_request(6); break;
-    case 74: gtmenu_music_request(4); break;
-    case 78: gtmenu_music_request(7); break;
-    case 82: gtmenu_music_request(5); break;
-    case 86: gtmenu_music_request(12); break;
+    case 50: sub_80012504(11); break;
+    case 54: sub_80012504(13); break;
+    case 58: sub_80012504(9); break;
+    case 62: sub_80012504(8); break;
+    case 66: sub_80012504(10); break;
+    case 70: sub_80012504(6); break;
+    case 74: sub_80012504(4); break;
+    case 78: sub_80012504(7); break;
+    case 82: sub_80012504(5); break;
+    case 86: sub_80012504(12); break;
     case 100:
     case 101:
     case 102:
@@ -1953,7 +1953,7 @@ uint32 gtmenu_render_reset(void)
     w_u16(frame.address + 2, 0);
     w_u16(frame.address, 0);
     w_u16(frame.address + 4, 640);
-    gtmenu_display_enable(0);
+    SetDispMask(0);
     gtmenu_render_mode_set(14);
     w_u16(frame.address + 6, 480);
     w_u8(0x800A8503, 0);

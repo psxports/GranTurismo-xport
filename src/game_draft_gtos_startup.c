@@ -1,11 +1,11 @@
-#include "game_draft_registry.h"
+#include "batch.h"
 #include <stdio.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include "psx_spu.h"
 #include "game_startup.h"
-
-static uint32 gtos_module_enter(uint32 mode);
+#include "game_local_stack.h"
 
 void gtos_input_reset(void)
 {
@@ -48,40 +48,42 @@ uint32 gtos_input_poll(void)
     return gtos_input_poll_at(0x800756E0u, 0u);
 }
 
-static void gtos_title_image(uint32 frame, const PSX_RECT *rect)
+uint32 sub_800111C4(void)
 {
-    gtos_movie_unpack(frame, 0x801716ACu);
-    gtos_mdec_image(0x801716ACu, (uint16)rect->w, (uint16)rect->h, rect->x, rect->y);
-}
-
-static void gtos_title_load(void)
-{
-    uint32 base = 0x800CCF7Cu, i, size = 0u, mode = r_u8(0x8007ABDDu);
-    size_t bytes = 0u;
+    uint32 base, index, entry, offset, mode, stored;
     PSX_RECT rect;
-    if (!xport_cd_file_size(0x8004B390u, "DATA", &size) || size > 0x8015EF7Cu - base ||
-        !xport_cd_file_read(0x8004B390u, "DATA", base, size, &bytes) || bytes != size)
-        gt_draft_unresolved_call(0x80029DD4u, base, size, 0u, 0u, 0u, 0u, 0u, 0u);
-    w_u32(0x80073AC0u, 0u);
-    for (i = 0u; i < 12u; ++i) {
-        rect.x = (sint16)(240u * (i & 3u));
-        rect.y = (sint16)(160u * ((i >> 2u) & 3u));
-        rect.w = 160; rect.h = 160;
-        gtos_title_image(base + r_u32(base + 16u + 12u * i), &rect);
+    FUNCTION_MARKER(0x800111C4, "GTOS.EXE");
+    base = sub_80029DD4(0x8004B390, 0x800CCF7C, 0, 0);
+    for (index = 0; index < 12; ++index) {
+        rect.x = 240 * (index & 3);
+        rect.y = 160 * ((index >> 2) & 3);
+        rect.w = 160;
+        rect.h = 160;
+        offset = r_u32(base + 12 * index + 16);
+        sub_800110D4(base + offset, &rect);
     }
-    for (i = 0u; i < 4u; ++i) {
-        PSX_RECT *stored = (PSX_RECT *)psx_addr(0x8004D9F0u + 8u * i, 8u);
-        uint32 entry;
-        rect.x = stored->x; rect.y = stored->y; rect.w = 224; rect.h = 40;
-        entry = r_u8(0x8004D9C6u + 12u * i + mode);
-        gtos_title_image(base + r_u32(base + 16u + 12u * entry), &rect);
-        StoreImage(stored, (uint32 *)psx_addr(0x8008CF7Cu + 27840u * (i + 4u), 27840u));
+    for (index = 0; index < 4; ++index) {
+        stored = 0x8004D9F0 + 8 * index;
+        rect.x = r_u16(stored);
+        rect.y = r_u16(stored + 2);
+        rect.w = 224;
+        rect.h = 40;
+        mode = r_u8(0x8007ABDD);
+        entry = r_u8(0x8004D9C6 + 12 * index + mode);
+        offset = r_u32(base + 12 * entry + 16);
+        sub_800110D4(base + offset, &rect);
+        StoreImage((PSX_RECT *)psx_addr(stored, 8),
+            (uint32 *)psx_addr(0x8008CF7C + 27840 * (index + 4), 27840));
         DrawSync(0);
-        entry = r_u8(0x8004D9C0u + 12u * i + mode);
-        gtos_title_image(base + r_u32(base + 16u + 12u * entry), &rect);
-        StoreImage(stored, (uint32 *)psx_addr(0x8008CF7Cu + 27840u * i, 27840u));
+        mode = r_u8(0x8007ABDD);
+        entry = r_u8(0x8004D9C0 + 12 * index + mode);
+        offset = r_u32(base + 12 * entry + 16);
+        sub_800110D4(base + offset, &rect);
+        StoreImage((PSX_RECT *)psx_addr(stored, 8),
+            (uint32 *)psx_addr(0x8008CF7C + 27840 * index, 27840));
         DrawSync(0);
     }
+    return 0;
 }
 
 static void gtos_title_variants(uint32 mask)
@@ -98,69 +100,43 @@ static void gtos_title_variants(uint32 mask)
 
 static void gtos_title_sound(uint32 index)
 {
-    gtos_sound_trigger(r_u32(0x800757C4u) + 20u * index, 0x4000, 64, 0);
+    sub_80011010(index, 0x4000, 64, 0);
 }
 
-static void gtos_title_tick(void)
+uint32 sub_800114DC(void)
 {
-    uint32 pressed = gtos_input_poll(), selection = r_u32(0x8004DA14u);
-    uint32 blink = r_u32(0x8004DA10u) + 1u, direction = pressed & 0xF0u;
-    uint32 remaining;
-    if (blink >= 12u) blink = 0u;
-    w_u32(0x8004DA10u, blink);
-    if (pressed) w_u32(0x8004DA18u, 1800u);
-    if (direction == 16u || direction == 64u) {
-        gtos_title_sound(0u);
-        selection ^= 2u;
-    } else if (direction == 32u || direction == 128u) {
-        gtos_title_sound(0u);
-        selection ^= 1u;
-    } else if (!direction && (pressed & 0x6008u)) {
-        w_u32(0x8004DA1Cu, 1u);
-        gtos_title_sound(4u);
-        gtos_title_variants(1u << (selection & 31u));
+    uint32 blink, state, pressed, direction, selection, remaining;
+    FUNCTION_MARKER(0x800114DC, "GTOS.EXE");
+    sub_8003AD4C();
+    blink = r_u32(0x8004DA10) + 1;
+    w_u32(0x8004DA10, blink);
+    if ((sint32)blink >= 12) w_u32(0x8004DA10, 0);
+    state = sub_800105D0();
+    pressed = r_u16(state + 4);
+    if (pressed) w_u32(0x8004DA18, 1800);
+    direction = pressed & 0xF0;
+    if (direction == 16 || direction == 64) {
+        sub_80010FD8(0);
+        selection = r_u32(0x8004DA14);
+        w_u32(0x8004DA14, selection ^ 2);
+    } else if (direction == 32 || direction == 128) {
+        sub_80010FD8(0);
+        selection = r_u32(0x8004DA14);
+        w_u32(0x8004DA14, selection ^ 1);
+    } else if (!direction && (pressed & 0x6008)) {
+        w_u32(0x8004DA1C, 1);
+        sub_80010FD8(4);
+        selection = r_u32(0x8004DA14);
+        sub_800113F8(1u << (selection & 31));
     }
-    w_u32(0x8004DA14u, selection);
-    remaining = r_u32(0x8004DA18u);
-    w_u32(0x8004DA18u, remaining - 1u);
-    if (remaining == 1u) {
-        gtos_title_variants(0u);
-        w_u32(0x8004DA1Cu, 1u);
+    remaining = r_u32(0x8004DA18) - 1;
+    w_u32(0x8004DA18, remaining);
+    if (!remaining) {
+        sub_800113F8(0);
+        w_u32(0x8004DA1C, 1);
+        return 1;
     }
-}
-
-static void gtos_title_loop(void)
-{
-    uint32 display, draw, ot;
-    gtos_graph_reset(1u);
-    PutDispEnv((DISPENV *)psx_addr(0x8007A058u + 20u * r_u32(0x8007A138u), 20u));
-    PutDrawEnv((DRAWENV *)psx_addr(0x8007A080u + 92u * r_u32(0x8007A13Cu), 92u));
-    for (;;) {
-        uint32 selection, blink;
-        draw = r_u32(0x8007A138u);
-        ot = r_u32(0x8007A154u + 4u * draw);
-        ClearOTagR((uint32 *)psx_addr(ot, 20480u), 5120);
-        w_u32(0x80074344u, (r_u32(0x80074330u) & 0xFFFFFFu) | 0x04000000u);
-        w_u32(ot, 0x00074344u);
-        gtos_title_tick();
-        if (r_u32(0x8004DA1Cu)) break;
-        selection = r_u32(0x8004DA14u) & 31u;
-        blink = r_u32(0x8004DA10u);
-        gtos_title_variants(((blink >= 5u) << selection) | ~(1u << selection));
-        DrawSync(0);
-        VSync(0);
-        display = r_u32(0x8007A13Cu);
-        w_u32(0x8007A138u, display);
-        w_u32(0x8007A13Cu, draw);
-        PutDispEnv((DISPENV *)psx_addr(0x8007A058u + 20u * display, 20u));
-        PutDrawEnv((DRAWENV *)psx_addr(0x8007A080u + 92u * draw, 92u));
-        if (!r_u32(0x8007A140u)) {
-            w_u32(0x8007A140u, 1u);
-            SetDispMask(1);
-        }
-        DrawOTag((uint32 *)psx_addr(r_u32(0x8007A154u + 4u * draw) + 20476u, 4u));
-    }
-    DrawSync(0);
+    return remaining;
 }
 
 static void gtos_menu_video_init(uint32 mode)
@@ -176,7 +152,7 @@ static void gtos_menu_video_init(uint32 mode)
     w_u32(0x8007A160u, 5120u);
     for (i = 0u; i < 2u; ++i) {
         ClearOTagR((uint32 *)psx_addr(buffers[i], 20480u), 5120);
-        w_u32(0x80074344u, (r_u32(0x80074330u) & 0xFFFFFFu) | 0x04000000u);
+        w_u32(0x80074344u, 0x04074330u);
         w_u32(buffers[i], 0x00074344u);
     }
     w_u32(0x8007A030u, 0x80168F7Cu);
@@ -204,32 +180,44 @@ static void gtos_menu_video_init(uint32 mode)
     w_u32(0x8007A144u, 1u);
 }
 
-static uint32 gtos_menu_prepare(void)
+uint32 sub_80011644(void)
 {
-    gtos_menu_video_init(22u);
-    w_u32(0x80075FC8u, 0u);
-    w_u32(0x80075FCCu, 32u);
-    if (!gtos_render_node_insert(0x80075FC0u))
-        return gt_draft_unresolved_call(0x8002A3ACu, 0x80075FC0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
-    VSync(0);
-    w_u32(0x8007A140u, 0u);
-    SetDispMask(0);
-    gtos_title_load();
-    gtos_input_reset();
-    w_u32(0x8004DA14u, 0u);
-    w_u32(0x8004DA10u, 0u);
-    w_u32(0x8004DA18u, 1800u);
-    w_u32(0x8004DA1Cu, 0u);
-    w_u8(0x8007ABDFu, 0u);
-    gtos_title_loop();
-    return r_u32(0x8004DA18u);
-}
-
-static void gtos_menu_hide(void)
-{
-    VSync(0);
-    w_u32(0x8007A140u, 0u);
-    SetDispMask(0);
+    GT_LOCAL_STACK_FRAME frame;
+    uint32 context, result;
+    FUNCTION_MARKER(0x80011644, "GTOS.EXE");
+    frame = gtos_local_stack_push(0x40, 0x80011644);
+    context = frame.address + 0x10;
+    for (;;) {
+        w_u8(0x8007370C, 30);
+        w_u8(0x8007370D, 10);
+        sub_8002A0F0(0x8015EF7C, 0x80163F7C, 0x1400);
+        sub_8002A118(0x80168F7C, 0x80178F7C, 0x10000);
+        sub_8002A138(22);
+        sub_8007BD58(context, 0, 40);
+        w_u32(context + 16, 0x80011494);
+        w_u32(context + 8, 0x800114DC);
+        w_u32(context + 12, 0x80011634);
+        sub_8002A350(1);
+        w_u32(0x80075FC8, 0);
+        w_u32(0x80075FCC, 32);
+        sub_8002A3AC(0x80075FC0);
+        VSync(0);
+        sub_8002A704(0);
+        sub_800111C4();
+        sub_800105A8();
+        w_u32(0x8004DA14, 0);
+        w_u32(0x8004DA10, 0);
+        w_u32(0x8004DA18, 1800);
+        w_u32(0x8004DA1C, 0);
+        w_u8(0x8007ABDF, 0);
+        sub_8002A4CC(context);
+        result = r_u32(0x8004DA18);
+        if (result) break;
+        sub_800104C0();
+        sub_800109A0();
+    }
+    gtos_local_stack_pop(frame);
+    return result;
 }
 
 static void gtos_menu_layout(uint32 state, uint32 descriptor)
@@ -251,312 +239,258 @@ static void gtos_menu_layout(uint32 state, uint32 descriptor)
     w_u16(state + 272u, 12u);
 }
 
-static void gtos_menu_push(uint32 descriptor)
+sint32 sub_80013C00(uint32 descriptor)
 {
-    uint32 state = r_u32(0x80078588u);
-    sint32 depth = (sint8)r_u8(state + 256u);
-    if (depth < 15) {
-        ++depth;
-        w_u8(state + 256u, (uint8)depth);
-        w_u32(state + 192u + 4u * (uint32)depth, descriptor);
-    }
+    uint32 context;
+    sint32 previous;
+    FUNCTION_MARKER(0x80013C00, "GTOS.EXE");
+    context = r_u32(0x80078588);
+    previous = r_s8(context + 256);
+    if (previous >= 15) return -1;
+    return gtmain_menu_push_tail(descriptor, context, previous);
 }
 
-static sint32 gtos_menu_list_input(uint32 list, uint32 input)
-{
-    sint32 selection = (sint8)r_u8(list + 1u), count = (sint8)r_u8(list);
-    uint32 pressed = r_u16(input + 4u), direction;
-    w_u8(list + 12u, (uint8)selection);
-    if (pressed & 0x9000u) return -2;
-    if (pressed & 0x6000u) {
-        if (!(r_u8(r_u32(list + 4u) + 8u * (uint32)selection) & 0x40u)) return selection;
-        gtos_title_sound(6u);
-    }
-    direction = pressed | r_u16(input + 8u);
-    if (direction & 16u) {
-        gtos_title_sound(0u);
-        --selection;
-        if (selection < 0) selection = r_u8(list + 11u) ? count - 1 : 0;
-    }
-    if (direction & 64u) {
-        gtos_title_sound(0u);
-        ++selection;
-        if (selection >= count) selection = r_u8(list + 11u) ? 0 : count - 1;
-    }
-    w_u8(list + 1u, (uint8)selection);
-    return -1;
-}
 
-static sint32 gtos_arcade_root_input(void)
+sint32 sub_80019BA8(void)
 {
-    static const uint32 pages[4] = { 0x8004E358u, 0x8004E374u, 0x8004E3C8u, 0x8004EB00u };
-    uint32 state = r_u32(0x80078588u), value;
+    uint32 state, page;
     sint32 selected;
-    gtos_music_tick();
-    if (!r_u8(state)) return 0;
-    selected = gtos_menu_list_input(0x8004E0ECu, state + 2u);
+    FUNCTION_MARKER(0x80019BA8, "GTOS.EXE");
+    state = r_u32(0x80078588);
+    sub_80019AB4();
+    if (!r_s8(state)) return 0;
+    selected = sub_80022AE4(0x8004E0EC, state + 2);
     if (selected == -1) return 0;
     if (selected == -2) {
-        uint8 response[8] = { 0 };
-        w_u8(0x800762E1u, 0u);
-        w_u8(0x8004F6A3u, 2u);
-        if (!CdControl(9u, NULL, response))
-            return gt_draft_unresolved_call(0x8002BA84u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
-        w_u8(0x8004F6A6u, 0u);
-        printf("stop xa\n");
-        gtos_title_sound(2u);
+        sub_80019A80();
+        sub_8001409C(2);
         return 1;
     }
     if (selected >= 0 && selected < 4) {
-        gtos_title_sound(4u);
-        w_u8(0x800787D1u, selected == 3 ? 6u : (uint32)selected);
-        gtos_menu_push(pages[selected]);
-        if (selected < 3) {
-            value = r_u8(0x8004E334u + (uint32)selected);
-            w_u8(0x8004E38Cu, value);
-            w_u8(0x8004E3A8u, value);
-            w_u8(0x8004E3C4u, value);
+        switch (selected) {
+        case 0: page = 0x8004E358; break;
+        case 1: page = 0x8004E374; break;
+        case 2: page = 0x8004E3C8; break;
+        default: page = 0x8004EB00; break;
         }
-        w_u8(0x800762E0u, (uint8)selected);
+        sub_8001409C(4);
+        w_u8(0x800787D1, selected == 3 ? 6 : selected);
+        sub_80013C00(page);
+        if (selected < 3) sub_8001994C(selected);
+        w_u8(0x800762E0, selected);
         return 3;
     }
     if (selected == 4 || selected == 5) {
-        if (selected == 5) w_u8(0x800762E4u, 1u);
-        gtos_title_sound(4u);
-        if (selected == 4) w_u8(0x800762E4u, 0u);
-        w_u32(0x801A7F7Cu, 0x80188F7Cu);
-        w_u32(0x801A7F80u, 5u);
-        w_u8(0x801A7F84u, 0u);
-        w_u8(0x801A7F85u, selected == 4);
-        w_u32(0x801A7F88u, 0x8004BEC0u);
-        memcpy(psx_addr(0x801A7F8Cu, 25u), psx_addr(0x8004BED0u, 25u), 25u);
-        w_u32(0x801A8428u, 0x80019B00u);
-        w_u32(0x8007AA2Cu, 0x80019AB4u);
-        gtos_menu_push(0x8004DC84u);
-        return 3;
+        if (selected == 5) w_u8(0x800762E4, 1);
+        sub_8001409C(4);
+        if (selected == 4) w_u8(0x800762E4, 0);
+        if (gtos_native_profile_action(selected == 4) <= 0) sub_8001409C(6);
+        return 4;
     }
-    gtos_title_sound(6u);
+    sub_8001409C(6);
     return 0;
 }
 
-static void gtos_midi_unlink(uint32 sequence)
+uint32 sub_8003D040(uint32 sequence)
 {
-    uint32 current = r_u32(0x8007672Cu), previous = 0u;
+    uint32 current, previous = 0u;
+    FUNCTION_MARKER(0x8003D040, "GTOS.EXE");
+    current = r_u32(0x8007672Cu);
     while (current) {
         if (current == sequence) {
-            w_u32(previous ? previous : 0x8007672Cu, r_u32(current));
-            return;
+            uint32 next = r_u32(current);
+            w_u32(previous ? previous : 0x8007672Cu, next);
+            return previous;
         }
         previous = current;
         current = r_u32(current);
     }
+    return previous;
 }
 
-static void gtos_midi_stop(uint32 sequence)
+uint32 sub_8003CFA0(uint32 sequence)
 {
     uint32 i;
-    gtos_midi_unlink(sequence);
+    FUNCTION_MARKER(0x8003CFA0, "GTOS.EXE");
+    sub_8003D040(sequence);
     if (r_u32(0x80076744u) == sequence) w_u32(0x80076744u, 0u);
     for (i = 0u; i < 24u; ++i) {
         uint32 owner = 0x80076760u + 28u * i;
         if (r_u32(owner) == sequence) w_u32(owner, 0u);
     }
+    return 0x80076A00u;
 }
 
-static void gtos_midi_start(uint32 index)
+uint32 sub_8003D09C(uint32 sequence, uint32 data, uint32 bank)
 {
-    uint32 sequence = 0x80075FECu, data, i, tempo, volume, product;
-    printf("start midi %u.\n", index);
-    if ((sint8)r_u8(0x80076298u)) gtos_midi_stop(sequence);
-    data = r_u32(0x80076294u) + 72u * index + 12u;
-    gtos_midi_unlink(sequence);
+    uint32 volume, master, rate, step, index, value;
+    FUNCTION_MARKER(0x8003D09C, "GTOS.EXE");
+    sub_8003D040(sequence);
     w_u32(sequence, 0u);
-    w_u16(sequence + 4u, r_u16(data));
-    product = (uint32)r_u16(0x80076732u) * r_u16(data);
-    w_u16(sequence + 6u, (uint16)((sint32)product >> 14u));
-    w_u32(sequence + 24u, r_u32(0x80075FE4u));
-    tempo = r_u16(0x80076730u);
-    if (!tempo) {
-        /* TODO Report the original MIDI division trap through a native adapter */
-        gt_draft_unresolved_call(0x8003D130u, sequence, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
-        return;
-    }
-    tempo = 480000000u / tempo;
-    w_u32(sequence + 16u, tempo); w_u32(sequence + 12u, tempo);
+    volume = r_u16(data);
+    w_u16(sequence + 4u, volume);
+    master = r_u16(0x80076732u);
+    volume = r_u16(data);
+    w_u16(sequence + 6u, (uint32)((sint32)(master * volume) >> 14u));
+    w_u32(sequence + 24u, bank);
+    rate = r_u16(0x80076730u);
+    if (!rate) gt_draft_exception(7u);
+    step = 480000000u / rate;
+    w_u32(sequence + 16u, step);
+    w_u32(sequence + 12u, step);
     w_u32(sequence + 8u, r_u32(data + 4u));
-    for (i = 0u; i < 16u; ++i) {
-        uint32 row = sequence + 40u + 40u * i;
-        uint32 cursor = r_u32(data + 8u + 4u * i), delta, byte;
+    for (index = 0u; index < 16u; ++index) {
+        uint32 row = sequence + 40u + 40u * index;
+        uint32 cursor = r_u32(data + 8u + 4u * index);
         w_u32(row, cursor);
-        byte = r_u8(cursor++); delta = byte;
-        w_u32(row, cursor); w_u32(row + 4u, delta);
-        if (byte & 128u) {
-            delta = byte & 127u;
-            w_u32(row + 4u, delta);
+        cursor = r_u32(row);
+        value = r_u8(cursor);
+        w_u32(row, cursor + 1u);
+        w_u32(row + 4u, value);
+        if (value & 128u) {
+            w_u32(row + 4u, value & 127u);
             do {
-                byte = r_u8(cursor++);
-                delta = (delta << 7u) + (byte & 127u);
-                w_u32(row, cursor); w_u32(row + 4u, delta);
-            } while (byte & 128u);
+                uint32 remaining;
+                cursor = r_u32(row);
+                remaining = r_u32(row + 4u);
+                value = r_u8(cursor);
+                remaining = (remaining << 7u) + (value & 127u);
+                w_u32(row, cursor + 1u);
+                w_u32(row + 4u, remaining);
+            } while (value & 128u);
         }
         w_u16(row + 8u, 0x4000u);
+        volume = r_u16(sequence + 6u);
         w_u16(row + 12u, 0u);
-        w_u8(row + 16u, 0u); w_u8(row + 17u, 0u); w_u8(row + 18u, 255u);
-        w_u16(row + 10u, r_u16(sequence + 6u));
+        w_u8(row + 16u, 0u);
+        w_u8(row + 17u, 0u);
+        w_u8(row + 18u, 255u);
+        w_u16(row + 10u, volume);
     }
-    gtos_midi_unlink(sequence);
-    product = (uint32)r_u16(0x80076732u) * r_u16(sequence + 4u);
-    volume = (uint32)((sint32)product >> 14u);
-    w_u16(sequence + 6u, (uint16)volume);
-    for (i = 0u; i < 16u; ++i) {
-        uint32 row = sequence + 40u + 40u * i;
-        w_u16(row + 10u, (uint16)(((uint32)r_u16(row + 8u) * volume) >> 14u));
-    }
-    w_u32(sequence, r_u32(0x8007672Cu));
-    w_u32(0x8007672Cu, sequence);
-    w_u8(0x80076298u, 1u);
-    printf("start midi %u.\n", index);
+    return value;
 }
 
-static sint32 gtos_arcade_car_type_input(void)
+sint32 sub_80012654(sint32 index)
 {
-    uint32 state = r_u32(0x80078588u);
+    uint32 data, bank;
+    FUNCTION_MARKER(0x80012654, "GTOS.EXE");
+    printf("start midi %d.\n", index);
+    if (r_s8(0x80076298)) sub_8003CFA0(0x80075FEC);
+    data = r_u32(0x80076294) + 72 * (uint32)index + 12;
+    bank = r_u32(0x80075FE4);
+    sub_8003D09C(0x80075FEC, data, bank);
+    sub_8003D2A8(0x80075FEC);
+    w_u8(0x80076298, 1);
+    return printf("start midi %d.\n", index);
+}
+
+
+sint32 sub_8001A084(uint32 state)
+{
     sint32 selected;
-    if (!(sint8)r_u8(state)) return 0;
-    selected = gtos_menu_list_input(0x8004E14Cu, state + 2u);
+    FUNCTION_MARKER(0x8001A084, "GTOS.EXE");
+    if (!r_s8(state)) return 0;
+    selected = sub_80022AE4(0x8004E14C, state + 2);
     if (selected == -2) {
-        printf("stop midi.\n");
-        if ((sint8)r_u8(0x80076298u)) gtos_midi_stop(0x80075FECu);
-        w_u8(0x80076298u, 0u);
-        printf("stop midi.\n");
-        gtos_title_sound(2u);
+        sub_800125EC();
+        sub_8001409C(2);
         return 1;
     }
     if (selected == -1) return 0;
-    gtos_title_sound(4u);
-    w_u8(0x800787D3u, (uint8)selected);
-    gtos_menu_push(0x8004E390u);
-    w_u8(0x8004E414u, r_u8(0x8004DF20u + (uint32)selected));
+    sub_8001409C(4);
+    w_u8(0x800787D3, selected);
+    sub_80013C00(0x8004E390);
+    w_u8(0x8004E414, r_u8(0x8004DF20 + (uint32)selected));
     return 3;
 }
 
-static sint32 gtos_arcade_car_type_init(void)
+sint32 sub_8001A290(void)
 {
-    uint8 response[8] = { 0 };
-    uint32 i, count = 6u;
-    w_u8(0x800762E1u, 0u);
-    w_u8(0x8004F6A3u, 2u);
-    if (!CdControl(9u, NULL, response))
-        return gt_draft_unresolved_call(0x8002BA84u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
-    w_u8(0x8004F6A6u, 0u);
-    printf("stop xa\n");
-    if (!r_u8(0x8007ABDDu)) w_u8(0x8004E104u, 8u);
-    for (i = 8u; i < 12u; ++i) {
-        uint32 row = 0x800816C8u + 4u * i;
-        if (r_u8(row) && r_u8(row + 1u) && r_u8(row + 2u)) ++count;
-    }
-    w_u8(0x8004E14Cu, (uint8)count);
-    gtos_midi_start(1u);
-    w_u8(0x8004E14Du, 0u);
-    w_u8(0x8004E158u, 0u);
-    w_u8(0x8004E159u, 0u);
+    uint32 completed;
+    FUNCTION_MARKER(0x8001A290, "GTOS.EXE");
+    sub_80019A80();
+    if (!r_u8(0x8007ABDD)) w_u8(0x8004E104, 8);
+    completed = sub_80023C54();
+    w_u8(0x8004E14C, completed + 6);
+    sub_80012654(1);
+    gtmain_menu_selector_reset(0x8004E14C);
     return 0;
 }
 
-static void gtos_arcade_car_reset(void)
+uint32 sub_80019924(void)
 {
-    uint32 pending = r_u8(0x8004F6A6u);
-    if (!pending || pending - 1u < 8u) {
-        if (pending == 6u) {
-            /* TODO Cancel an original CD read already in progress */
-            gt_draft_unresolved_call(0x8002C57Cu, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
-        }
-        w_u8(0x8004F6A3u, !pending || pending == 6u ? 0u : 2u);
-    }
-    w_u8(0x8004E2D0u, 0u);
-    w_u8(0x8004E330u, 0u);
+    uint32 result;
+    FUNCTION_MARKER(0x80019924, "GTOS.EXE");
+    result = sub_800189F8();
+    w_u8(0x8004E330, 0);
+    return result;
 }
 
-static void gtos_arcade_car_buffers(uint32 player)
+uint32 sub_800197E4(uint32 player)
 {
-    sint32 category = (sint8)r_u8(0x800787D3u + player);
-    uint32 cursor = r_u32(player ? 0x800786E0u : 0x800786E4u), i;
-    uint32 index = (uint32)(sint32)(sint8)r_u8(0x8004E2FCu + (uint32)category);
-    w_u8(0x800762E2u + player, 1u);
-    for (i = 0u; i < 4u; ++i, index += 2u) {
-        uint32 row = 0x800787F0u + 80u * player + 20u * i;
-        uint32 archive = r_u32(0x800762A8u), entry = archive + 12u * index;
-        w_u32(row, cursor);
-        w_u32(row + 4u, r_u32(entry + 24u));
-        cursor = (cursor + r_u32(entry + 20u) + 3u) & 0xFFFFFFFCu;
-        entry = archive + 12u * (index + 1u);
-        w_u32(row + 8u, cursor);
-        w_u32(row + 12u, r_u32(entry + 24u));
-        cursor = (cursor + r_u32(entry + 20u) + 3u) & 0xFFFFFFFCu;
-        w_u8(row + 16u, 0u);
-    }
-    w_u8(0x800762D2u + player, 0u);
-    w_u8(0x800762D6u + player, 0u);
+    sint32 category;
+    FUNCTION_MARKER(0x800197E4, "GTOS.EXE");
+    category = r_s8(0x800787D3 + player);
+    w_u8(0x800762E2 + player, 1);
+    return sub_8001872C(category, player);
 }
 
-static sint32 gtos_arcade_car_init(void)
+uint32 sub_8001AA34(uint32 unlocked)
 {
-    sint32 category = (sint8)r_u8(0x800787D3u), count, selected;
-    uint32 i;
-    if (!r_u8(0x8007ABDDu)) {
-        w_u8(0x8004DF54u, 12u);
-        w_u8(0x8004DF68u, 12u);
+    sint32 category, count, selected;
+    FUNCTION_MARKER(0x8001AA34, "GTOS.EXE");
+    if (!unlocked) {
+        w_u8(0x8004DF54, 12);
+        w_u8(0x8004DF68, 12);
     }
-    w_u8(0x800792B0u, 1u);
-    count = (sint8)r_u8(0x80078560u + 4u * (uint32)category);
-    w_u8(0x80079278u, (uint8)count);
-    selected = count - 1;
-    if (selected < 0) selected = 0;
-    w_u8(0x80079270u, (uint8)selected);
-    w_u16(0x80079274u, 3584u);
-    w_u8(0x8004E415u, 0u);
-    w_u8(0x8004E421u, 0u);
-    w_u8(0x8004E422u, 0u);
-    for (i = 0u; i < 4u; ++i) {
-        uint32 entry = 0x8004DF30u + 40u * (uint32)category + 10u * i;
-        uint32 row = 0x800792A0u + 4u * i;
-        w_u8(row, 0u); w_u8(row + 1u, r_u8(entry - 2u));
-        w_u8(row + 2u, r_u8(entry - 1u)); w_u8(row + 3u, r_u8(entry));
-    }
-    /* TODO Resolve the remaining car menu preparation helpers */
-    w_u8(0x80079290u, 0u);
-    gtos_arcade_category_image(category, (sint8)r_u8(0x8004E415u), 0u);
-    selected = (sint8)r_u8(0x8004E415u);
-    w_u32(0x8004E3E8u + 12u * (uint32)selected, 0x8004E4E4u);
-    w_u8(0x800792A0u + 4u * (uint32)selected, 0u);
-    gtos_arcade_car_reset();
-    gtos_arcade_car_buffers(0u);
-    if ((sint8)r_u8(0x800762D2u) != 0) {
-        w_u8(0x800762D2u, 0u);
-        w_u8(0x800762D6u, 0u);
-    }
+    category = r_s8(0x800787D3);
+    w_u8(0x800792B0, 1);
+    count = sub_800125CC(category, 0);
+    w_u8(0x80079278, count);
+    selected = sub_80019720((sint8)count, 0, 0);
+    w_u8(0x80079270, selected);
+    w_u16(0x80079274, 3584);
+    gtmain_menu_parameter_selector_reset(0x8004E414);
+    category = r_s8(0x800787D3);
+    sub_80018DF0(0x800792A0, category);
+    category = r_s8(0x800787D3);
+    selected = r_s8(0x8004E415);
+    w_u8(0x80079290, 0);
+    sub_80018D08(category, selected, 0);
+    selected = r_s8(0x8004E415);
+    sub_80018DBC(0x8004E3E4, 0x800792A0, selected, 0);
+    sub_80019924();
+    sub_800197E4(0);
+    sub_80018240(0, 0);
     return 0;
 }
 
-static sint32 gtos_menu_binary_input(uint32 list, uint32 input)
+sint32 sub_8001F24C(uint32 list, uint32 input)
 {
     uint32 pressed, directions;
+    sint32 result = -1;
+    FUNCTION_MARKER(0x8001F24C, "GTOS.EXE");
     if ((sint8)r_u8(list + 13u) > 0) return -1;
     pressed = r_u16(input + 4u);
     directions = pressed | r_u16(input + 8u);
-    if (directions & 128u) { gtos_sound_trigger(0u, 0x4000, 64, 0); w_u8(list + 12u, 0u); }
-    if (directions & 32u) { gtos_sound_trigger(0u, 0x4000, 64, 0); w_u8(list + 12u, 1u); }
+    if (directions & 128u) { sub_80011010(0u, 0x4000, 64, 0); w_u8(list + 12u, 0u); }
+    if (directions & 32u) { sub_80011010(0u, 0x4000, 64, 0); w_u8(list + 12u, 1u); }
     pressed = r_u16(input + 4u);
-    if (pressed & 0x9000u) return -2;
-    return pressed & 0x6000u ? (sint8)r_u8(list + 12u) : -1;
+    if (pressed & 0x6000u) result = r_s8(list + 12u);
+    if (pressed & 0x9000u) result = -2;
+    return result;
 }
 
-static sint32 gtos_menu_category_input(uint32 list, uint32 input)
+sint32 sub_80023D98(uint32 list, uint32 input)
 {
-    sint32 selected = r_u8(list + 1u);
-    uint32 layout = r_u8(list + 12u) & 31u, entries = r_u32(list + 8u);
-    uint32 pressed, directions, back, forward;
-    if ((sint8)r_u8(list + 14u)) {
+    uint32 selected, layout, entries, pressed, directions, back, forward;
+    sint32 active;
+    FUNCTION_MARKER(0x80023D98, "GTOS.EXE");
+    layout = r_u8(list + 12u) & 31u;
+    selected = r_u8(list + 1u);
+    active = r_s8(list + 14u);
+    entries = r_u32(list + 8u);
+    if (active) {
         uint8 tick = (uint8)(r_u8(list + 15u) + 1u);
         w_u8(list + 15u, tick);
         if ((sint8)tick >= 12) { w_u8(list + 14u, 0u); w_u8(list + 15u, 0u); }
@@ -571,38 +505,43 @@ static sint32 gtos_menu_category_input(uint32 list, uint32 input)
     forward = directions & (layout == 1u ? 64u : 32u);
     if (back && forward) return -1;
     if (back) {
-        gtos_sound_trigger(1u, 0x4000, 64, 0);
+        sub_80011010(1u, 0x4000, 64, 0);
         if (layout < 2u) w_u8(list + 14u, layout == 1u ? 3u : 1u);
         do {
             --selected;
             if ((sint8)selected < 0) selected = r_u8(list) - 1;
         } while (r_u8(entries + 12u * (uint32)(sint32)(sint8)selected) & 64u);
     } else if (forward) {
-        gtos_sound_trigger(1u, 0x4000, 64, 0);
+        sub_80011010(1u, 0x4000, 64, 0);
         if (layout < 2u) { w_u8(list + 14u, layout == 1u ? 4u : 2u); w_u8(list + 15u, 0u); }
         do {
             ++selected;
             if ((sint8)selected >= (sint8)r_u8(list)) selected = 0;
         } while (r_u8(entries + 12u * (uint32)(sint32)(sint8)selected) & 64u);
     }
-    w_u8(list + 1u, (uint8)selected);
-    return (sint8)r_u8(list + 13u) == (sint8)selected ? -1 : -3;
+    {
+        sint32 previous = r_s8(list + 13u);
+        w_u8(list + 1u, selected);
+        return previous == (sint8)selected ? -1 : -3;
+    }
 }
 
-static sint32 gtos_arcade_archive_read(sint32 index, uint32 destination)
+sint32 sub_800185E8(sint32 index, uint32 destination)
 {
-    sint32 state = (sint8)r_u8(0x800762C8u);
+    sint32 state = r_s8(0x800762C8);
     if (state == 1) {
         FILE *file = NULL;
-        uint32 entry = r_u32(0x800762A8u) + 12u * (uint32)index;
-        uint32 offset = r_u32(entry + 16u) & 0xFFFFF800u;
-        uint32 bytes = (r_u32(entry + 20u) + 3u) & 0xFFFFFFFCu;
+        uint32 entry, offset, bytes;
         size_t received = 0u;
         uint32 error = 0u;
-        if (fopen_s(&file, "DATA/CARCADE.DAT", "rb") || !file) return -1;
-        if (_fseeki64(file, offset, SEEK_SET)) error = 1u;
+        file = xport_fopen("DATA/CARCADE.DAT", "rb");
+        if (!file) return -1;
+        entry = r_u32(0x800762A8u) + 12u * (uint32)index;
+        offset = r_u32(entry + 16u) & 0xFFFFF800u;
+        bytes = (r_u32(entry + 20u) + 3u) & 0xFFFFFFFCu;
+        if (offset > LONG_MAX || fseek(file, offset, SEEK_SET)) error = 1u;
         else {
-            received = fread(psx_addr(destination, bytes), 1u, bytes, file);
+            received = xport_fread(psx_addr(destination, bytes), 1u, bytes, file);
             if (received != bytes) error = 1u;
         }
         fclose(file);
@@ -621,245 +560,250 @@ static sint32 gtos_arcade_archive_read(sint32 index, uint32 destination)
     return 2;
 }
 
-static sint32 gtos_arcade_car_read_step(sint32 category, uint32 player)
+uint32 sub_8001881C(sint32 category, uint32 player)
 {
-    sint32 state = (sint8)r_u8(0x800762C8u), part = (sint8)r_u8(0x800762D1u);
-    sint32 pair = (sint8)r_u8(0x800762D0u);
-    uint32 row = 0x800787F0u + 80u * player + 20u * (uint32)pair;
+    sint32 state, part, pair;
+    uint32 row, index;
+    FUNCTION_MARKER(0x8001881C, "GTOS.EXE");
+    state = r_s8(0x800762C8);
     if (state < 3) {
         if (state < 0) return 0;
-        if (!state) w_u8(0x800762C8u, 1u);
-        if (part == 0 || part == 1) {
-            sint32 index = 2 * pair + (sint8)r_u8(0x8004E2FCu + (uint32)category) + part;
-            gtos_arcade_archive_read(index, r_u32(row + (part ? 8u : 0u)));
+        if (!state) w_u8(0x800762C8, 1);
+        part = r_s8(0x800762D1);
+        if (!part) {
+            pair = r_s8(0x800762D0);
+            index = r_s8(0x8004E2FC + (uint32)category);
+            row = 0x800787F0 + 80 * player + 20 * (uint32)pair;
+            sub_800185E8((sint32)(2 * (uint32)pair + index), r_u32(row));
+        } else if (part == 1) {
+            pair = r_s8(0x800762D0);
+            index = r_s8(0x8004E2FC + (uint32)category);
+            row = 0x800787F8 + 80 * player + 20 * (uint32)pair;
+            sub_800185E8((sint32)(2 * (uint32)pair + index + 1), r_u32(row));
         }
         return 0;
     }
     if (state != 3) return 0;
-    w_u8(0x800762C8u, 0u);
-    if (!part) w_u8(0x800762D1u, 1u);
-    else if (part == 1) {
-        w_u8(row + 16u, 1u);
-        w_u8(0x800762D1u, 0u);
-        w_u8(0x800762D0u, (uint8)(r_u8(0x800762D0u) + 1u));
+    part = r_s8(0x800762D1);
+    w_u8(0x800762C8, 0);
+    if (!part) {
+        w_u8(0x800762D1, 1);
+    } else if (part == 1) {
+        pair = r_s8(0x800762D0);
+        w_u8(0x80078800 + 20 * (uint32)pair + 80 * player, 1);
+        index = r_u8(0x800762D0);
+        w_u8(0x800762D1, 0);
+        w_u8(0x800762D0, index + 1);
     }
-    if ((sint8)r_u8(0x800762D0u) >= 4) { w_u8(0x8004E2D0u, 0u); return 1; }
-    return 0;
+    if (r_s8(0x800762D0) < 4) return 0;
+    w_u8(0x8004E2D0, 0);
+    return 1;
 }
 
-static sint32 gtos_arcade_car_load_tick(uint32 player)
+uint32 sub_80019824(uint32 player)
 {
     sint32 owner;
-    if ((sint8)r_u8(0x800762E2u + player) != 1) return 0;
-    owner = (sint8)r_u8(0x8004E330u);
-    if (owner == (sint32)(player + 1u)) {
-        if (gtos_arcade_car_read_step((sint8)r_u8(0x800787D3u + player), player) == 1) {
-            w_u8(0x8004E330u, 0u); w_u8(0x800762E2u + player, 2u);
+    FUNCTION_MARKER(0x80019824, "GTOS.EXE");
+    if (r_s8(0x800762E2 + player) != 1) return 0;
+    owner = r_s8(0x8004E330);
+    if ((uint32)owner == player + 1) {
+        if (sub_8001881C(r_s8(0x800787D3 + player), player) == 1) {
+            w_u8(0x8004E330, 0);
+            w_u8(0x800762E2 + player, 2);
             return 1;
         }
     } else if (!owner) {
-        w_u8(0x8004E330u, player + 1u);
-        if ((sint8)r_u8(0x8004E2D0u) != 1) {
-            w_u8(0x800762D0u, 0u); w_u8(0x800762D1u, 0u);
-            w_u8(0x800762C8u, 0u); w_u8(0x8004E2D0u, 1u);
+        w_u8(0x8004E330, player + 1);
+        sub_800186E8();
+    }
+    return 0;
+}
+
+uint32 sub_80018274(sint32 category, sint32 choice, uint32 player)
+{
+    sint32 group, stage, count, index;
+    uint32 row, image, page, palette, source, bytes;
+    FUNCTION_MARKER(0x80018274, "GTOS.EXE");
+    group = r_s8(0x8004E2D4 + 4u * (uint32)category + (uint32)choice);
+    row = 0x800787F0 + 20u * (uint32)group + 80u * player;
+    if (!r_s8(row + 16)) {
+        w_u8(0x800762D4 + player, 0);
+        return 0;
+    }
+    stage = r_s8(0x800762D6 + player);
+    switch (stage) {
+    case 0:
+        w_u8(0x800762D6 + player, 1);
+        break;
+    case 1:
+    case 2:
+    case 3:
+    case 4:
+        w_u8(0x800762D6 + player, r_u8(0x800762D6 + player) + 1);
+        break;
+    case 5:
+        if ((r_u8(0x8004DC78) & 1) != (player != 0)) break;
+        image = player ? 0x80152F7C : 0x80146F7C;
+        source = r_u32(row);
+        bytes = r_u32(row + 4);
+        gtos_data_unpack(image, source, bytes);
+        w_u8(0x800762D6 + player, 6);
+        break;
+    case 6:
+        if ((r_u8(0x8004DC78) & 1) != (player != 0)) break;
+        image = player ? 0x80152F7C : 0x80146F7C;
+        page = player ? 23 : 21;
+        palette = player ? 32 : 24;
+        sub_8002BC3C(image, page);
+        count = r_s16(image + 14);
+        for (index = 0; index < count; ++index)
+            sub_8002BCA0(image, palette | ((256u + 4u * (uint32)index) << 6), index);
+        w_u8(0x800762D6 + player, 7);
+        break;
+    case 7:
+        if ((r_u8(0x8004DC78) & 1) != (player != 0)) break;
+        image = player ? 0x80140F7C : 0x8013AF7C;
+        page = player ? 23 : 21;
+        source = r_u32(row + 8);
+        bytes = r_u32(row + 12);
+        gtos_data_unpack(image, source, bytes);
+        w_u8(0x800762D6 + player, 8);
+        sub_8001C320(image, page);
+        break;
+    }
+    w_u8(0x800762D4 + player, 1);
+    return 1;
+}
+
+sint32 sub_8001A2F8(void)
+{
+    uint32 state, pressed, phase, car;
+    sint32 mode, selected, category, choice, count;
+    FUNCTION_MARKER(0x8001A2F8, "GTOS.EXE");
+    state = r_u32(0x80078588);
+    sub_80012718();
+    sub_80019824(0);
+    category = r_s8(0x800787D3);
+    choice = r_s8(0x8004E415);
+    sub_80018274(category, choice, 0);
+    if (!r_s8(state)) return 0;
+    mode = r_s8(0x800792B0);
+    if (mode == 1) {
+        selected = sub_80023D98(0x8004E414, state + 2);
+        if (selected == -2) {
+            sub_8001409C(2);
+            sub_80019924();
+            sub_800198CC(0);
+            return 1;
+        }
+        if (selected == -1) {
+            pressed = r_u16(state + 6);
+            choice = r_s8(0x80079270);
+            if (pressed & 16) {
+                --choice;
+                if (choice < 0) choice = r_s8(0x80079278) - 1;
+            }
+            if (pressed & 64) {
+                count = r_s8(0x80079278);
+                ++choice;
+                if (choice >= count) choice = 0;
+            }
+            if (choice != r_s8(0x80079270)) sub_8001409C(0);
+            w_u8(0x80079270, choice);
+            return 0;
+        }
+        if (selected == -3) {
+            choice = r_s8(0x8004E415);
+            category = r_s8(0x800787D3);
+            phase = r_u8(0x80079290) ^ 1;
+            w_u8(0x80079290, phase);
+            sub_80018D08(category, choice, (uint32)(sint32)(sint8)phase);
+            phase = r_s8(0x80079290);
+            sub_80018DBC(0x8004E3E4, 0x800792A0, choice, phase);
+            sub_80018240(choice, 0);
+            category = r_s8(0x800787D3);
+            count = sub_800125CC(category, choice);
+            w_u8(0x80079278, count);
+            selected = sub_80019720((sint8)count, choice, 0);
+            w_u8(0x80079270, selected);
+            w_u16(0x80079274, 3584);
+            return 0;
+        }
+        sub_8001409C(5);
+        car = r_u8(0x80079270);
+        w_u8(0x800787D5, selected);
+        w_u8(0x800787D6, selected);
+        w_u8(0x800792B0, 2);
+        w_u8(0x800787D7, car);
+        gtmain_menu_transition_enter(0x8004E464);
+        return 0;
+    }
+    if (mode == 2) {
+        selected = sub_8001F24C(0x8004E464, state + 2);
+        if (selected == -2) {
+            sub_8001409C(3);
+            w_u8(0x800792B0, 1);
+        } else if (selected != -1) {
+            sub_8001409C(5);
+            w_u8(0x800787D9, selected);
+            w_u8(0x800787DA, selected);
+            w_u8(0x800792B0, 24);
+            gtmain_menu_transition_enter(0x8004E474);
+        }
+        return 0;
+    }
+    if (mode == 24) {
+        selected = sub_8001F24C(0x8004E474, state + 2);
+        if (selected == -2) {
+            sub_8001409C(3);
+            w_u8(0x800792B0, 2);
+            sub_8001F240(0x8004E464);
+        } else if (selected != -1) {
+            sub_8001409C(4);
+            sub_80019924();
+            sub_800197E4(0);
+            choice = r_s8(0x8004E415);
+            sub_80018240(choice, 0);
+            w_u8(0x800787DB, selected);
+            w_u8(0x800787DC, selected);
+            sub_80013C00(0x8004E3AC);
+            return 3;
         }
     }
     return 0;
 }
 
-static uint32 gtos_arcade_model_group(uint32 group)
-{
-    uint32 cursor = group + 80u, i;
-    w_u32(group, cursor);
-    cursor += 8u * r_u16(group + 40u);
-    w_u32(group + 4u, cursor);
-    cursor += 8u * r_u16(group + 42u);
-    for (i = 0u; i < 8u; ++i) {
-        w_u32(group + 8u + 4u * i, cursor);
-        cursor += (uint32)r_u16(group + 44u + 2u * i) * r_u16(0x8004C9B8u + 2u * i);
-    }
-    return cursor;
-}
-
-static void gtos_arcade_model_bind(uint32 model, uint32 page)
-{
-    uint32 count = r_u16(model + 60u), cursor = model + 64u + 8u * count;
-    uint32 i, kind, primitive;
-    for (i = 0u; i < count; ++i) {
-        w_u32(model + 68u + 8u * i, cursor);
-        cursor = gtos_arcade_model_group(cursor);
-    }
-    for (i = 0u; i < count; ++i) {
-        uint32 address = model + 64u + 8u * i;
-        uint32 scaled = (uint32)((sint32)r_u32(address) >> 14u);
-        w_u32(address, scaled * scaled);
-    }
-    w_u32(model + 56u, cursor);
-    w_u32(cursor + 24u, cursor + 32u);
-    w_u32(cursor + 28u, cursor + 32u + 24u * r_u16(cursor));
-    for (i = 0u; i < count; ++i) {
-        uint32 group = r_u32(model + 68u + 8u * i);
-        for (kind = 4u; kind < 8u; ++kind) {
-            uint32 packet = r_u32(group + 8u + 4u * kind);
-            uint32 total = r_u16(group + 44u + 2u * kind), stride = r_u16(0x8004C9B8u + 2u * kind);
-            for (primitive = 0u; primitive < total; ++primitive, packet += stride)
-                w_u32(packet + 20u, (r_u32(packet + 20u) & 0xFFE0FFFFu) | ((page & 31u) << 16u));
-        }
-    }
-}
-
-static void gtos_arcade_car_prepare(sint32 category, sint32 choice, uint32 player)
-{
-    sint32 group = (sint8)r_u8(0x8004E2D4u + 4u * (uint32)category + (uint32)choice);
-    uint32 row = 0x800787F0u + 20u * (uint32)group + 80u * player;
-    uint32 stage = (uint32)(sint32)(sint8)r_u8(0x800762D6u + player);
-    uint32 image = player ? 0x80152F7Cu : 0x80146F7Cu;
-    uint32 page = player ? 23u : 21u, i;
-    PSX_RECT rect;
-    if (!r_u8(row + 16u)) { w_u8(0x800762D4u + player, 0u); return; }
-    if (stage < 5u) w_u8(0x800762D6u + player, stage + 1u);
-    else if (stage <= 7u && (r_u8(0x8004DC78u) & 1u) == (player ? 1u : 0u)) {
-        if (stage == 5u) {
-            gtos_data_unpack(image, r_u32(row), r_u32(row + 4u));
-            w_u8(0x800762D6u + player, 6u);
-        } else if (stage == 6u) {
-            sint32 palettes;
-            rect.x = (sint16)((page & 15u) << 6u); rect.y = (sint16)((page >> 4u) << 8u);
-            rect.w = 64; rect.h = 256;
-            DrawSync(0); LoadImagePSX(&rect, (uint32 *)psx_addr(image + 96u, 32768u)); DrawSync(0);
-            palettes = (sint16)r_u16(image + 14u);
-            for (i = 0u; (sint32)i < palettes; ++i) {
-                rect.x = player ? 512 : 384; rect.y = (sint16)(256u + 4u * i);
-                rect.w = 64; rect.h = 4;
-                DrawSync(0); LoadImagePSX(&rect, (uint32 *)psx_addr(image + 32864u + 512u * i, 512u)); DrawSync(0);
-            }
-            w_u8(0x800762D6u + player, 7u);
-        } else {
-            uint32 model = player ? 0x80140F7Cu : 0x8013AF7Cu;
-            gtos_data_unpack(model, r_u32(row + 8u), r_u32(row + 12u));
-            w_u8(0x800762D6u + player, 8u);
-            gtos_arcade_model_bind(model, page);
-        }
-    }
-    w_u8(0x800762D4u + player, 1u);
-}
-
-static sint32 gtos_arcade_car_input(void)
-{
-    uint32 state = r_u32(0x80078588u), mode, list, pulse;
-    sint32 selected, category, choice, count;
-    uint8 frame = (uint8)(r_u8(0x8004DA74u) + 1u);
-    if ((sint8)frame >= 13) frame = 0u;
-    w_u8(0x8004DA74u, frame);
-    w_u32(0x8004DB1Cu, r_u32(0x8004DB28u + 4u * (uint32)(sint32)(sint8)frame));
-    /* TODO Advance original car resource loading and model preparation */
-    gtos_arcade_car_load_tick(0u);
-    category = (sint8)r_u8(0x800787D3u);
-    choice = (sint8)r_u8(0x8004E415u);
-    gtos_arcade_car_prepare(category, choice, 0u);
-    if (!(sint8)r_u8(state)) return 0;
-    mode = (uint32)(sint32)(sint8)r_u8(0x800792B0u);
-    if (mode == 1u) {
-        selected = gtos_menu_category_input(0x8004E414u, state + 2u);
-        if (selected == -2) {
-            gtos_title_sound(2u); gtos_arcade_car_reset();
-            if ((sint8)r_u8(0x8004E330u) == 1) gtos_arcade_car_reset();
-            w_u8(0x800762E2u, 0u);
-            return 1;
-        }
-        if (selected == -3) {
-            choice = (sint8)r_u8(0x8004E415u);
-            pulse = r_u8(0x80079290u) ^ 1u;
-            w_u8(0x80079290u, pulse);
-            gtos_arcade_category_image((sint8)r_u8(0x800787D3u), choice, (uint32)(sint32)(sint8)pulse);
-            w_u32(0x8004E3E8u + 12u * (uint32)choice, 0x8004E4E4u + 16u * pulse);
-            w_u8(0x800792A0u + 4u * (uint32)choice, 0u);
-            if ((sint8)r_u8(0x800762D2u) != choice) {
-                w_u8(0x800762D2u, (uint8)choice); w_u8(0x800762D6u, 0u);
-            }
-            count = (sint8)r_u8(0x80078560u + 4u * (uint32)(sint32)(sint8)r_u8(0x800787D3u) + (uint32)choice);
-            w_u8(0x80079278u, (uint8)count);
-            selected = count - (choice + 1);
-            w_u8(0x80079270u, (uint8)(selected < 0 ? 0 : selected));
-            w_u16(0x80079274u, 3584u);
-            return 0;
-        }
-        if (selected == -1) {
-            uint32 pressed = r_u16(state + 6u);
-            sint32 car = (sint8)r_u8(0x80079270u), previous = car;
-            if (pressed & 16u) { --car; if (car < 0) car = (sint8)r_u8(0x80079278u) - 1; }
-            if (pressed & 64u) { ++car; if (car >= (sint8)r_u8(0x80079278u)) car = 0; }
-            if (car != previous) gtos_title_sound(0u);
-            w_u8(0x80079270u, (uint8)car);
-            return 0;
-        }
-        gtos_title_sound(5u);
-        w_u8(0x800787D5u, (uint8)selected); w_u8(0x800787D6u, (uint8)selected);
-        w_u8(0x800792B0u, 2u); w_u8(0x800787D7u, r_u8(0x80079270u));
-        w_u8(0x8004E470u, 0u); w_u8(0x8004E471u, 12u);
-        return 0;
-    }
-    if (mode != 2u && mode != 24u) return 0;
-    list = mode == 2u ? 0x8004E464u : 0x8004E474u;
-    selected = gtos_menu_binary_input(list, state + 2u);
-    if (selected == -2) {
-        gtos_title_sound(3u);
-        w_u8(0x800792B0u, mode == 2u ? 1u : 2u);
-        if (mode == 24u) w_u8(0x8004E471u, 12u);
-        return 0;
-    }
-    if (selected == -1) return 0;
-    if (mode == 2u) {
-        gtos_title_sound(5u);
-        w_u8(0x800787D9u, (uint8)selected); w_u8(0x800787DAu, (uint8)selected);
-        w_u8(0x800792B0u, 24u);
-        w_u8(0x8004E480u, 0u); w_u8(0x8004E481u, 12u);
-        return 0;
-    }
-    gtos_title_sound(4u); gtos_arcade_car_reset(); gtos_arcade_car_buffers(0u);
-    choice = (sint8)r_u8(0x8004E415u);
-    if ((sint8)r_u8(0x800762D2u) != choice) {
-        w_u8(0x800762D2u, (uint8)choice); w_u8(0x800762D6u, 0u);
-    }
-    w_u8(0x800787DBu, (uint8)selected); w_u8(0x800787DCu, (uint8)selected);
-    gtos_menu_push(0x8004E3ACu);
-    return 3;
-}
-
-sint32 gtos_arcade_track_input(void)
+sint32 sub_8001AB7C(uint32 mode)
 {
     uint32 state = r_u32(0x80078588u), list = 0x8004E20Cu;
     uint32 tracks = 0x8004E184u, label = 36u;
     sint32 selected;
-    /* The descriptor entry at 8001AB74 loads the mode before the exported owner */
-    if ((sint8)r_u8(0x800787D1u) == 6) {
+    FUNCTION_MARKER(0x8001AB7C, "GTOS.EXE");
+    if (mode == 6) {
         list = 0x8004E250u; tracks = 0x8004E21Cu; label = 44u;
     }
     gtos_arcade_track_preview_tick();
     if (!(sint8)r_u8(state)) return 0;
-    selected = gtos_menu_category_input(list, state + 2u);
+    selected = sub_80023D98(list, state + 2u);
     if (selected == -2) {
         gtos_arcade_track_preview_stop();
-        gtos_title_sound(2u);
+        sub_8001409C(2);
         return 1;
     }
     if (selected == -1) return 0;
     if (selected == -3) {
         sint32 index = (sint8)r_u8(list + 1u);
-        gtos_arcade_track_label(label + (uint32)index);
-        gtos_arcade_track_preview_pause();
+        sub_80019758(label + (uint32)index);
+        gtos_arcade_track_preview_stop();
         gtos_arcade_track_preview_request(r_u8(tracks + (uint32)index));
         return 0;
     }
     gtos_arcade_track_preview_stop();
-    gtos_title_sound(4u);
+    sub_8001409C(4);
     w_u8(0x800787DDu, (uint8)selected);
     w_u8(0x800787D0u, 1u);
-    gtos_menu_push(0x8004DD44u);
-    printf("stop midi.\n");
-    if ((sint8)r_u8(0x80076298u)) gtos_midi_stop(0x80075FECu);
-    w_u8(0x80076298u, 0u);
-    printf("stop midi.\n");
+    sub_80013C00(0x8004DD44u);
+    sub_800125EC();
     return 3;
 }
 
@@ -871,25 +815,14 @@ static sint32 gtos_arcade_track_init(void)
         uint32 unlocked = r_u8(progress) && r_u8(progress + 1u) && r_u8(progress + 2u);
         w_u8(entry, unlocked ? r_u8(entry) & 0x3Fu : r_u8(entry) | 0x40u);
     }
-    {
-        uint32 loader = 0x800791F0u, pixels = r_u32(0x8007925Cu), compressed = r_u32(0x80079254u);
-        w_u8(0x80079250u, 0u);
-        memset(psx_addr(loader, 28u), 0, 28u);
-        memset(psx_addr(loader + 28u, 28u), 0, 28u);
-        w_u8(loader + 36u, 1u); w_u8(loader + 37u, 0u);
-        w_u32(0x80079F10u, loader);
-        w_u32(loader + 52u, 0x80018A20u);
-        w_u16(loader + 10u, 4u); w_u32(loader + 12u, 0x80079240u);
-        w_u32(loader + 56u, pixels); w_u32(loader + 60u, pixels + 0x8000u);
-        w_u32(loader + 44u, compressed); w_u32(loader + 48u, compressed + 2560u);
-    }
+    gtos_arcade_track_preview_initialize();
     if ((sint8)r_u8(0x800787D1u) == 6) {
         list = 0x8004E250u; label = 44u; selected = 0x8004E21Cu;
     } else {
         list = 0x8004E20Cu; label = 36u; selected = 0x8004E184u;
     }
     w_u8(list + 1u, 0u); w_u8(list + 13u, 0u); w_u8(list + 14u, 0u);
-    gtos_arcade_track_label(label);
+    sub_80019758(label);
     gtos_arcade_track_preview_request(r_u8(selected));
     return 0;
 }
@@ -905,65 +838,35 @@ static sint32 gtos_menu_callback(uint32 callback)
         w_u8(0x800762A4u, 24u);
         return 0;
     }
-    if (callback == 0x80019BA8u) return gtos_arcade_root_input();
+    if (callback == 0x80019BA8u) return sub_80019BA8();
+    if (callback == 0x8001DE18) return gtos_native_replay_menu_tick();
+    if (callback == 0x8001E0DC) return gtos_native_replay_menu_initialize();
+    if (callback == 0x800229B8) return sub_800229B8();
+    if (callback == 0x800229E4) return gtmain_menu_default_callback();
+    if (callback == 0x800229EC) return sub_800229EC();
+    if (callback == 0x80028088) return sub_80028088();
+    if (callback == 0x80028324) return sub_80028324();
     if (callback == 0x800146ACu) return 0;
-    if (callback == 0x8001AA2Cu) return gtos_arcade_car_init();
-    if (callback == 0x8001A2F8u) return gtos_arcade_car_input();
-    if (callback == 0x8001A07Cu) return gtos_arcade_car_type_input();
-    if (callback == 0x8001A290u) return gtos_arcade_car_type_init();
+    if (callback == 0x8001AA2Cu) return sub_8001AA2C();
+    if (callback == 0x8001C1FCu) return sub_8001C1FC();
+    if (callback == 0x8001A2F8u) return sub_8001A2F8();
+    if (callback == 0x8001BA1Cu) return sub_8001BA1C();
+    if (callback == 0x8001A07Cu) return sub_8001A084(r_u32(0x80078588));
+    if (callback == 0x8001A290u) return sub_8001A290();
     if (callback == 0x8001B338u) return gtos_arcade_track_init();
-    if (callback == 0x8001AB74u || callback == 0x8001AB7Cu) return gtos_arcade_track_input();
-    if (callback == 0x8001A014u) {
-        sint32 count = (sint8)r_u8(0x8004E174u);
-        w_u8(0x8004E175u, (uint8)(count > 1 ? 1 : count - 1));
-        w_u8(0x8004E180u, 0u);
-        w_u8(0x8004E181u, 0u);
-        return 0;
-    }
-    if (callback == 0x80019EE0u) {
-        uint32 state = r_u32(0x80078588u);
-        sint32 selected;
-        gtos_music_tick();
-        if (!r_u8(state)) return 0;
-        selected = gtos_menu_list_input(0x8004E174u, state + 2u);
-        if (selected == -2) { gtos_title_sound(2u); return 1; }
-        if (selected == -1) return 0;
-        gtos_title_sound(4u);
-        w_u8(0x800787D2u, (uint8)selected);
-        gtos_menu_push(0x8004E374u);
-        return 3;
-    }
-    if (callback == 0x8001A050u) {
-        printf("level ret ok\n");
-        w_u8(0x800762E1u, 1u);
-        gtos_music_prepare(23u, 1u);
-        return 0;
-    }
-    if (callback == 0x80019EA0u) {
-        sint32 previous = (sint8)r_u8(0x800762E0u);
-        if (previous > 0 && previous < 3) {
-            w_u8(0x800762E1u, 1u);
-            gtos_music_prepare(23u, 1u);
-            printf("set xa\n");
-        }
-        return -1;
-    }
-    if (callback == 0x80019E70u) {
-        w_u8(0x800762E1u, 1u);
-        gtos_music_prepare(23u, 1u);
-        printf("set xa\n");
-        w_u8(0x8004E0EDu, 0u);
-        w_u8(0x8004E0F8u, 0u);
-        w_u8(0x8004E0F9u, 0u);
-        return 0;
-    }
+    if (callback == 0x8001AB74u) return sub_8001AB7C(r_s8(0x800787D1));
+    if (callback == 0x8001A014u) return sub_8001A014();
+    if (callback == 0x80019EE0u) return sub_80019EE0();
+    if (callback == 0x8001A050u) return sub_8001A050();
+    if (callback == 0x80019EA0u) return sub_80019EA0();
+    if (callback == 0x80019E70u) return sub_80019E70();
     if (callback == 0x80017C5Cu) {
         if (r_u8(0x800762A5u)) {
             uint8 remaining = (uint8)(r_u8(0x800762A4u) - 1u);
             w_u8(0x800762A4u, remaining);
             return (sint8)remaining <= 0 ? 7 : 0;
         } else {
-            gtos_menu_push(r_u32(0x800762A0u));
+            sub_80013C00(r_u32(0x800762A0u));
             return 3;
         }
     }
@@ -1095,7 +998,7 @@ static uint32 gtos_arcade_loop_prepare(void)
         uint32 state = 0x80078590u, input, j;
         w_u32(state + 168u, 0u);
         w_u32(state + 172u, 4097u);
-        if (!gtos_render_node_insert(state + 160u))
+        if (!sub_8002A3AC(state + 160u))
             return gt_draft_unresolved_call(0x8002A3ACu, state + 160u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
         for (input = 0u; input < 2u; ++input) {
             uint32 buffer = state + 2u + 74u * input;
@@ -1114,7 +1017,7 @@ static uint32 gtos_arcade_loop_prepare(void)
         uint32 buffer = r_u32(0x8007A138u), node = r_u32(0x8007A150u);
         uint32 ot = r_u32(0x8007A154u + 4u * buffer), pool = r_u32(0x8007A030u + 4u * buffer);
         ClearOTagR((uint32 *)psx_addr(ot, 20480u), 5120);
-        w_u32(0x80074344u, (r_u32(0x80074330u) & 0xFFFFFFu) | 0x04000000u);
+        w_u32(0x80074344u, 0x04074330u);
         w_u32(ot, 0x00074344u);
         while (node) {
             w_u32(node + 24u, r_u32(node + 16u + 4u * buffer));
@@ -1141,193 +1044,175 @@ static uint32 gtos_arcade_loop_prepare(void)
     return 0xFFFFFFFFu;
 }
 
-static uint32 gtos_arcade_enter(void)
+uint32 sub_80013058(void)
 {
-    printf("ArcMainLoop\n");
-    w_u8(0x800787D0u, 0u);
-    w_u32(0x800762A0u, 0x8004E33Cu);
-    gtos_menu_layout(0x80078590u, 0x8004DD28u);
-    gtos_arcade_sound_bank_load();
-    gtos_arcade_graphics_load();
-    w_u16(0x1F801DAAu, r_u16(0x1F801DAAu) | 1u);
-    gtos_music_location_init();
-    w_u8(0x8004F6A3u, 2u);
-    {
-        uint8 response[8] = { 0 };
-        if (!CdControl(9u, NULL, response))
-            return gt_draft_unresolved_call(0x8002BA84u, 1u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
-        w_u8(0x8004F6A6u, 0u);
-    }
-    gtos_arcade_loop_prepare();
-    {
-        uint8 response[8] = { 0 };
-        if (!CdControl(9u, NULL, response))
-            return gt_draft_unresolved_call(0x8002BA84u, 1u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
-        w_u8(0x8004F6A6u, 0u);
-    }
+    sint32 command;
+    FUNCTION_MARKER(0x80013058, "GTOS.EXE");
+    printf("arc main loop\n");
+    w_u8(0x800787D0, 0);
+    sub_80017B70(0x8004E33C);
+    sub_80017F54(0x80078590, 0x8004DD28);
+    sub_8001276C();
+    sub_800127A8();
+    sub_80029D78();
+    sub_8002BA84(1);
+    sub_80018038();
+    sub_8002BA84(1);
     printf("stoped music\n");
-    if ((sint8)r_u8(0x800787D0u) == 1) {
-        gtos_arcade_race_setup();
+    command = r_s8(0x800787D0);
+    if (command == 1) {
+        sub_80012EEC();
         printf("com : race\n");
-        return 0u;
+        return 0;
     }
-    if ((sint8)r_u8(0x800787D0u) == 2) {
+    if (command == 2) {
         printf("com :ending\n");
-        return 1u;
+        return 1;
     }
-    if (!r_u8(0x800787D0u)) printf("com : exit\n");
-    return 0xFFFFFFFFu;
+    if (!command) printf("com : exit\n");
+    return 0xFFFFFFFF;
 }
 
-static uint32 gtos_replay_restore_player(uint32 destination, uint32 source)
+uint32 sub_80011918(uint32 archive, uint32 name, uint32 destination)
 {
-    uint32 size = (r_u16(source + 844u) + 854u) & 0xFFFFFFFCu, index;
-    memset(psx_addr(destination, 9044u), 0, 9044u);
-    if (destination != source)
-        for (index = 0u; index < size; ++index) w_u8(destination + index, r_u8(source + index));
-    return size;
-}
-
-uint32 gtos_replay_restore(uint32 source)
-{
-    uint32 size = gtos_replay_restore_player(0x80081880u, source);
-    if (r_u8(source + 817u) == 2u) {
-        gtos_replay_restore_player(0x80083BD4u, source + size);
-        return 0x80083BD4u;
-    }
-    return 2u;
-}
-
-uint32 gtos_replay_load_record(uint32 archive, const char *name, uint32 destination)
-{
-    uint32 directory = archive + 512u, count = r_u8(directory), entry, cursor, size, expected;
+    uint32 directory, count, entry, cursor, size, expected;
+    uint32 source, offset, words[4], index, address, lane, upper_lane, high, low;
+    uint32 unaligned;
+    const char *native_name;
     sint32 ordinal = 0, sector;
-    for (entry = 0u; entry < count; ++entry) {
-        uint32 address = directory + 8u + 52u * entry, index = 0u;
-        while (r_u8(address + index) == (uint8)name[index]) {
-            if (!name[index]) break;
-            ++index;
-        }
-        if (!r_u8(address + index) && !name[index]) break;
+    FUNCTION_MARKER(0x80011918, "GTOS.EXE");
+    directory = archive + 512;
+    count = r_u8(directory);
+    native_name = (const char *)psx_addr(name, 32);
+    for (entry = 0; entry < count; ++entry) {
+        if (!gtmain_string_compare(directory + 8 + 52 * entry, name)) break;
     }
     if (entry == count) {
-        printf("file <%s> not found.\n", name);
-        return 0u;
+        printf("file <%s> not found.\n", native_name);
+        return 0;
     }
-    printf("found %u:<%s>\n", entry, name);
+    printf("found %d:<%s>\n", (sint32)entry, native_name);
+    printf("sector : ");
     cursor = destination;
     for (;;) {
-        uint32 source, offset, words[4], index;
-        sector = gtos_replay_sector(archive, entry, ordinal);
+        sector = sub_80013A40(archive, entry, ordinal);
         printf("%d ", sector);
         if (sector < 0) break;
-        source = directory + 5504u + ((uint32)sector << 7u);
-        for (offset = 0u; offset < 128u; offset += 16u) {
-            for (index = 0u; index < 4u; ++index) words[index] = r_u32(source + offset + 4u * index);
-            for (index = 0u; index < 4u; ++index) w_u32(cursor + offset + 4u * index, words[index]);
+        source = directory + 5504 + ((uint32)sector << 7);
+        unaligned = (source | cursor) & 3;
+        for (offset = 0; offset < 128; offset += 16) {
+            if (unaligned) {
+                for (index = 0; index < 4; ++index) {
+                    address = source + offset + 4 * index;
+                    high = r_u32((address + 3) & ~3);
+                    low = r_u32(address & ~3);
+                    lane = address & 3;
+                    words[index] = lane ? (low >> (8 * lane)) | (high << (8 * (4 - lane))) : low;
+                }
+                for (index = 0; index < 4; ++index) {
+                    address = cursor + offset + 4 * index;
+                    lane = address & 3;
+                    upper_lane = (address + 3) & 3;
+                    w_masked_u32((address + 3) & ~3, words[index] >> (8 * (3 - upper_lane)),
+                        (1 << (upper_lane + 1)) - 1);
+                    w_masked_u32(address & ~3, words[index] << (8 * lane), (15 << lane) & 15);
+                }
+            } else {
+                for (index = 0; index < 4; ++index) words[index] = r_u32(source + offset + 4 * index);
+                for (index = 0; index < 4; ++index) w_u32(cursor + offset + 4 * index, words[index]);
+            }
         }
-        cursor += 128u;
-        ++ordinal;
+        cursor += 128;
+        ordinal = (sint32)((uint32)ordinal + 1);
     }
-    size = r_u16(directory + 52u * entry + 42u) << 7u;
-    expected = r_u32(directory + 52u * entry + 56u);
-    if (gtos_replay_checksum(destination, size) != expected) {
-        printf("edc error\n");
-        return 0u;
+    printf("\n");
+    size = r_u16(directory + 52 * entry + 42);
+    expected = r_u32(directory + 52 * entry + 56);
+    size <<= 7;
+    if (gtend_data_checksum(destination, size) != expected) {
+        printf("    edc error.\n");
+        return 0;
     }
-    printf("   edc <%u> ok.\n", expected);
-    gtos_replay_restore(destination);
-    return 1u;
+    printf("   edc <%d> ok.\n", (sint32)expected);
+    sub_80010E78(destination);
+    return 1;
 }
 
-uint32 gtos_replay_checksum(uint32 data, uint32 size)
+sint32 sub_80013A40(uint32 archive, uint32 entry, sint32 ordinal)
 {
-    uint32 sum = 0xAAAAu, polynomial = 0x3770u, index, bit;
-    for (index = 0u; index < size; ++index) {
-        uint32 value = r_u8(data + index);
-        sum = (sum + value) ^ (value << 8u);
-        for (bit = 0u; bit < 8u; ++bit) {
-            polynomial <<= 1u;
-            if (polynomial & 65536u) polynomial ^= 0x11021u;
-            polynomial |= (value >> 7u) & 1u;
-            value <<= 1u;
-        }
-    }
-    return (polynomial & 65535u) | (sum << 16u);
-}
-
-sint32 gtos_replay_sector(uint32 archive, uint32 entry, sint32 ordinal)
-{
-    uint32 directory = archive + 512u;
-    sint32 sector = (sint32)r_u16(directory + 52u * entry + 40u), index = 0;
+    uint32 directory = archive + 512;
+    sint32 sector, index = 0;
+    FUNCTION_MARKER(0x80013A40, "GTOS.EXE");
+    sector = r_u16(directory + 52 * entry + 40);
     if (ordinal <= 0) return sector;
     do {
-        sector = (sint16)r_u16(directory + 3336u + ((uint32)sector << 1u));
+        sector = r_s16(directory + 3336 + (uint32)sector * 2);
         ++index;
         if (sector == -1) return -1;
     } while (index < ordinal);
     return sector;
 }
 
-static uint32 gtos_attract_demo(void)
+uint32 sub_800104C0(void)
 {
-    uint32 archive = 0x8008CF7Cu, size = 0u, demo;
-    size_t bytes = 0u;
-    char name[32];
-    /* Use the shared file adapter for the original fixed-address archive */
-    if (!xport_cd_file_size(0x8004B37Cu, "DATA", &size) ||
-        size > 0x80200000u - archive ||
-        !xport_cd_file_read(0x8004B37Cu, "DATA", archive, size, &bytes) || bytes != size)
-        return gt_draft_unresolved_call(0x80029DD4u, 0x8004B37Cu, archive, size, 0u, 0u, 0u, 0u, 0u);
-    w_u32(0x80073AC0u, 0u);
-    demo = (r_u8(0x8007ABDEu) + 1u) & 255u;
-    w_u8(0x8007ABDEu, demo);
-    sprintf_s(name, sizeof(name), "Demo %u", demo);
-    if (gtos_replay_load_record(archive, name, archive + 0x20000u)) {
-        w_u8(0x80081794u, 4u);
-        return gtos_module_enter(2u);
+    uint32 archive, demo, loaded, result;
+    GT_LOCAL_STACK_FRAME name_frame;
+    FUNCTION_MARKER(0x800104C0, "GTOS.EXE");
+    name_frame = gtos_local_stack_push(0x40, 0x800104C0);
+    archive = sub_80029DD4(0x8004B37C, 0x8008CF7C, 0, 0);
+    demo = r_u8(0x8007ABDE) + 1;
+    w_u8(0x8007ABDE, demo);
+    snprintf((char *)psx_addr(name_frame.address + 0x10, 32), 32, "Demo %d", (sint32)(demo & 255));
+    loaded = sub_80011918(archive, name_frame.address + 0x10, archive + 0x20000);
+    if (loaded) {
+        w_u8(0x80081794, 4);
+        result = sub_80010450(2);
+    } else {
+        w_u8(0x8007ABDE, 0);
+        result = 4;
     }
-    w_u8(0x8007ABDEu, 0u);
-    return 4u;
+    gtos_local_stack_pop(name_frame);
+    return result;
 }
-static uint32 gtos_menu_main(void)
+void sub_800117A8(void)
 {
-    uint32 selection, resume = r_u8(0x8007ABDFu);
-    /* TODO Restore the saved mode-six menu context */
-    if (r_u8(0x8007ABDDu) == 6u)
-        return gt_draft_unresolved_call(0x80012504u, 1u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
-    if (resume == 1u) selection = 0u;
-    else if (resume == 2u) selection = 1u;
-    else {
-        if (!gtos_menu_prepare()) {
-            return gtos_attract_demo();
+    uint32 selection, resume, result;
+    FUNCTION_MARKER(0x800117A8, "GTOS.EXE");
+    if (r_u8(0x8007ABDD) == 6) {
+        sub_8002A138(1);
+        VSync(0);
+        sub_8002A704(0);
+        sub_8002B224();
+        w_u8(0x8007ABDD, 0);
+        sub_80012504_gtos(1);
+    }
+    resume = r_u8(0x8007ABDF);
+    for (;;) {
+        if (resume == 1) selection = 0;
+        else if (resume == 2) selection = 1;
+        else {
+            sub_80011644();
+            selection = r_u32(0x8004DA14);
         }
-        selection = r_u32(0x8004DA14u);
+        resume = 0;
+        if (selection == 0) {
+            sub_80011780();
+            w_u8(0x8007ABDF, 1);
+            w_u8(0x80081794, 1);
+            result = sub_80013058();
+            if (!result) sub_80010450(0);
+            else if (result == 1) sub_80010450(3);
+        } else if (selection == 1) {
+            sub_80011780();
+            w_u8(0x8007ABDF, 2);
+            sub_8001340C();
+        } else if (selection == 2) {
+            sub_80010450(1);
+        } else if (selection == 3) {
+            sub_80011780();
+            sub_80013398();
+        }
     }
-    if (selection == 0u) {
-        uint32 arcade_result;
-        gtos_menu_hide();
-        w_u8(0x8007ABDFu, 1u);
-        w_u8(0x80081794u, 1u);
-        arcade_result = gtos_arcade_enter();
-        if (!arcade_result) return gtos_module_enter(0u);
-        if (arcade_result == 1u) return gtos_module_enter(3u);
-        return arcade_result;
-    }
-    if (selection == 1u) {
-        gtos_menu_hide();
-        w_u8(0x8007ABDFu, 2u);
-        return gt_draft_unresolved_call(0x80017B70u, 0x8004E7DCu, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
-    }
-    if (selection == 2u)
-        return gtos_module_enter(1u);
-    if (selection == 3u) {
-        gtos_menu_hide();
-        printf("OptionMenu\n");
-        return gt_draft_unresolved_call(0x80017B70u, 0x8004E774u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
-    }
-    /* TODO Handle any out-of-range title selection */
-    return gt_draft_unresolved_call(0x800117A8u, selection, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
 }
 
 static uint32 gtos_native_main(void)
@@ -1363,38 +1248,37 @@ static uint32 gtos_native_main(void)
         return gt_draft_unresolved_call(0x80042B90u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
     gtos_sound_init();
     /* Guest BIOS card driver setup is skipped for the native build */
-    memset(psx_addr(0x8007AA30u, 96u), 0, 96u);
-    if (!InitPAD(0x8007AA90u, 64u, 0x8007AAD0u, 64u) || !StartPAD())
-        return gt_draft_unresolved_call(0x8003A6ACu, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
+    sub_8003A6AC();
     /* TODO Adapt SDK port state processing when GTOS begins polling controls */
     gtos_graph_reset(3u);
     gtos_mdec_reset(0u);
     InitGeom();
-    gtos_frame_init(1u);
-    gtos_frame_events_init();
+    sub_8003A6F0(1u);
+    sub_8003A874();
     gtos_saved_data_init(0x8007ABA0u);
     w_u32(0x800756D8u, 0x80010154u);
     w_u32(0x800756DCu, 0xFFFFFFFFu);
-    gtos_frame_callback_insert(0x800756D0u);
+    sub_8003A8F8(0x800756D0u);
     gtos_sequence_init();
     w_u16(0x80076360u, 60u);
     w_u16(0x80076362u, 256u);
     w_u16(0x80076730u, 60u);
     gtos_reverb_init();
     w_u16(0x1F801DAAu, (r_u16(0x1F801DAAu) & 0xFF7Fu) | 0x80u);
-    gtos_audio_settings_init();
+    sub_8001017C();
     gtos_resources_init();
     gtos_sound_bank_load();
     gtos_music_location_init();
     w_u16(0x1F801DAAu, r_u16(0x1F801DAAu) | 1u);
     if (!r_u8(0x8007ABDCu)) {
         w_u8(0x8007ABDCu, 1u);
-        gtos_intro_prepare();
-        gtos_movie_prepare();
+        sub_800106A0();
+        sub_800109A0();
     }
     w_u16(0x1F801D84u, 10922u);
     w_u16(0x1F801D86u, 10922u);
-    return gtos_menu_main();
+    sub_800117A8();
+    return 0;
 }
 
 uint32 gtos_saved_data_store(uint32 state)
@@ -1406,7 +1290,7 @@ uint32 gtos_saved_data_store(uint32 state)
     uint32 channel, registers;
     w_u32(state, 0x47546F73u);
     w_u32(state + 64u, r_u32(state + 64u) + (uint32)increment);
-    w_u32(state + 0xB398u, gtos_replay_checksum(state, 0xB398u));
+    w_u32(state + 0xB398u, gtend_data_checksum(state, 0xB398u));
     for (channel = 0u; channel < 24u; ++channel) {
         w_u16(0x1F801C02u + channel * 16u, 0u);
         w_u16(0x1F801C00u + channel * 16u, 0u);
@@ -1431,73 +1315,35 @@ uint32 gtos_saved_data_store(uint32 state)
     return 1u;
 }
 
-static sint32 gtos_shutdown(void)
+sint32 sub_80010408(void)
 {
-    uint32 i;
-    /* Native services do not install the guest BIOS card or event patches */
-    PadStopCom();
-    if (r_u32(0x80073734u)) {
-        w_u32(0x80073734u, 0u);
-        for (i = 0u; i < 24u; ++i) {
-            uint32 voice = 0x80076364u + 40u * i, owner = r_u32(voice + 20u);
-            w_u8(voice + 5u, 2u); w_u32(voice + 8u, 0u);
-            w_u8(voice + 7u, 1u); w_u8(voice + 6u, 0u);
-            w_u8(voice + 4u, 0u); w_u8(voice, 0u);
-            if (owner) { w_u8(owner, 255u); w_u32(voice + 20u, 0u); }
-        }
-        gtos_voice_tick();
-        if (r_u8(0x8007635Du)) {
-            for (i = 0u; i < 32u; ++i)
-                w_u16(0x1F801DC0u + 2u * i, r_u16(0x80073768u + 2u * i));
-            w_u16(0x1F801D84u, 0u); w_u16(0x1F801D86u, 0u);
-            w_u16(0x1F801DA2u, r_u16(0x80073754u));
-            w_u16(0x1F801DAAu, r_u16(0x1F801DAAu) | 128u);
-            w_u16(0x1F801DAAu, r_u16(0x1F801DAAu) & ~128u);
-        }
-        if (r_u32(0x800741E4u) == 1u) {
-            w_u32(0x800741E4u, 0u); w_u32(0x8007414Cu, 0u); w_u32(0x80074150u, 0u);
-            DMACallback(4u, NULL);
-        }
-    }
-    if (r_u32(0x800736A4u)) { w_u32(0x800736A4u, 0u); VSyncCallback(NULL); }
+    FUNCTION_MARKER(0x80010408, "GTOS.EXE");
+    sub_8003A9A4();
+    gtmain_bios_card_stop();
+    sub_8003AA64();
+    sub_8003CF40();
+    sub_8003AAC8();
     return StopCallback();
 }
 
-static uint32 gtos_module_enter(uint32 mode)
+uint32 sub_80010450(uint32 mode)
 {
-    uint32 start = 0x801B56D0u;
-    uint32 end = ((r_u32(0x8004D924u) - r_u32(0x80073B5Cu)) & ~15u) | 0x80000000u;
-    uint32 size = end - start, path, executable = 0x8008CF7Cu, file_size = 0u;
-    size_t bytes = 0u;
-    if ((sint32)size < 0) size = 0u;
-    w_u32(0x80073ABCu, start); w_u32(0x80073AB8u, size);
-    memset(psx_addr(start, size), 0, size);
-    w_u32(start, 0u); w_u32(start + 4u, 0u);
-    w_u32(start + 8u, size < 16u ? 0u : size - 16u); w_u32(start + 12u, 0u);
-    path = r_u32(0x8004D96Cu + 4u * mode);
-    if (!xport_cd_file_size(path, "DATA", &file_size) || file_size < 2048u ||
-        file_size > 0x80200000u - executable ||
-        !xport_cd_file_read(path, "DATA", executable, file_size, &bytes) || bytes != file_size)
-        return gt_draft_unresolved_call(0x80029DD4u, path, executable, 0u, 0u, 0u, 0u, 0u, 0u);
-    w_u32(0x80073AC0u, 0u);
-    w_u32(0x8007AA24u, 0u);
-    gtos_saved_data_store(0x8007ABA0u);
-    gtos_shutdown();
-    /* Select the native entry from the loaded original executable header */
-    if (memcmp(psx_addr(executable, 8u), "PS-X EXE", 8u) ||
-        r_u32(executable + 16u) != 0x80063CE4u || r_u32(executable + 24u) != 0x80010000u)
-        /* TODO Dispatch the other translated module images */
-        return gt_draft_unresolved_call(0x80029FB8u, executable, mode, 0u, 0u, 0u, 0u, 0u, 0u);
-    /* PSLZ ends with a0=2 and a1=8000FFFF at the decoded GTMAIN entry */
-    gtmain_native_main();
-    return 0u;
+    uint32 path, executable;
+    FUNCTION_MARKER(0x80010450, "GTOS.EXE");
+    sub_80040D90();
+    path = r_u32(0x8004D96C + mode * 4);
+    executable = sub_80029DD4(path, 0x8008CF7C, 0, 0);
+    w_u32(0x8007AA24, 0);
+    gtos_saved_data_store(0x8007ABA0);
+    sub_80010408();
+    return sub_80029FB8(executable);
 }
 
 uint32 gtos_native_transition(uint32 executable)
 {
     uint32 bound = r_u32(0x8008F1D8u);
-    uint32 cursor, start, end, size;
-    uint8 *payload;
+    uint32 cursor;
+    uint8 *payload, trailing;
     FILE *file = NULL;
     size_t received;
     int extra, failed;
@@ -1505,14 +1351,15 @@ uint32 gtos_native_transition(uint32 executable)
     if (memcmp(psx_addr(executable, 8u), "PS-X EXE", 8u) ||
         r_u32(executable + 16u) != 0x80045E80u || r_u32(executable + 24u) != 0x80010000u)
         return gt_draft_unresolved_call(0x8006A334u, executable, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
-    if (fopen_s(&file, "DATA/GTOS.payload.bin", "rb") || !file) goto failed;
+    file = xport_fopen("DATA/GTOS.payload.bin", "rb");
+    if (!file) goto failed;
     payload = (uint8 *)malloc(415744u);
     if (!payload) { fclose(file); goto failed; }
-    received = fread(payload, 1u, 415744u, file);
-    extra = fgetc(file);
+    received = xport_fread(payload, 1u, 415744u, file);
+    extra = xport_fread(&trailing, 1u, 1u, file) != 0;
     failed = ferror(file);
     fclose(file);
-    if (received != 415744u || extra != EOF || failed) { free(payload); goto failed; }
+    if (received != 415744u || extra || failed) { free(payload); goto failed; }
     memcpy(psx_addr(0x80010000u, 415744u), payload, 415744u);
     free(payload);
     /* The native entry loads decoded data without executing the PSLZ or BIOS loader */
@@ -1524,17 +1371,7 @@ uint32 gtos_native_transition(uint32 executable)
     w_u32(0x8004D968u, 0u);
     cursor = 0x801B56C4u;
     do { cursor -= 4u; w_u32(cursor, 0u); } while (cursor >= 0x800756C4u);
-    start = 0x801B56D0u;
-    end = ((bound - r_u32(0x80073B5Cu)) & ~15u) | 0x80000000u;
-    size = end - start;
-    if ((sint32)size < 0) size = 0u;
-    w_u32(0x80073ABCu, start);
-    w_u32(0x80073AB8u, size);
-    memset(psx_addr(start, size), 0, size);
-    w_u32(start, 0u);
-    w_u32(start + 4u, 0u);
-    w_u32(start + 8u, size < 16u ? 0u : size - 16u);
-    w_u32(start + 12u, r_u32(start + 12u) & ~1u);
+    sub_80040D90();
     w_u8(0x801B16C0u, 0u);
     w_u32(0x80073B60u, 1u);
     return gtos_native_main();

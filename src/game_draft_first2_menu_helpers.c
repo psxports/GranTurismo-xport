@@ -1,5 +1,4 @@
-#include "game_first2_registry.h"
-#include "game_draft_registry.h"
+#include "batch.h"
 
 static sint32 menu_high_divide(sint32 value, uint32 multiplier, uint32 shift)
 {
@@ -77,6 +76,10 @@ static uint32 menu_panel_callback_dispatch(uint32 token, uint32 ordering, sint32
         return gt_draft_80045718(ordering, x, y, (sint32)display_y, (sint32)fade);
     case 0x80045CF0u:
         return gt_draft_80045CF0(ordering, x, y, display_y, (sint32)fade);
+    case 0x8004E25C:
+        return sub_8004E25C(ordering, x, y, display_y, (sint32)fade);
+    case 0x8004E67C:
+        return sub_8004E67C(ordering, x, y, display_y, (sint32)fade);
     default:
         /* TODO Bind remaining original five-argument callback targets */
         gt_draft_failure("GTMAIN menu panel callback target", token);

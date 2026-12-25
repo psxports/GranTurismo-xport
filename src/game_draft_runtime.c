@@ -1,5 +1,5 @@
 #include "psx_spu.h"
-#include "game_draft_registry.h"
+#include "batch.h"
 #include "game_startup.h"
 #include <windows.h>
 #include <stdio.h>
@@ -178,7 +178,6 @@ void gtmain_loader_return(GTMainStartupState *state) { gt_draft_failure("GTMAIN 
 
 /* Existing link-only dependencies retain fail-fast behavior */
 uint32 sub_8007BC84(void);
-uint32 sub_80019EC0(uint32 argument0, uint32 argument1);
 uint32 sub_80082928(uint32 result);
 void gtmain_8007BC84(GTMainStartupState *state) { state->result = sub_8007BC84(); }
 void gtmain_80019EC0(GTMainStartupState *state) { state->result = sub_80019EC0(state->argument0, state->argument1); }

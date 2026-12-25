@@ -8,16 +8,24 @@
 }
 
 /* GTMAIN.EXE 8003B91C */
-/* Original: GTMAIN.EXE:sub_8003B91C. */ uint32 gtmain_menu_state_capture(uint32 state)
+uint32 gtmain_menu_state_capture(uint32 state)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x8003B91C
+     * GTOS.EXE:0x80022AAC
+     */
     uint32 value = r_u8(state + 1u);
     w_u8(state + 12u, value);
     return value;
 }
 
 /* GTMAIN.EXE 8003C314 */
-/* Original: GTMAIN.EXE:sub_8003C314. */ void gtmain_menu_resource_request_initialize(uint32 request, sint16 height, sint16 width, uint32 output)
+void gtmain_menu_resource_request_initialize(uint32 request, sint16 height, sint16 width, uint32 output)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x8003C314
+     * GTOS.EXE:0x80028BF0
+     */
     w_u8(output, 0u);
     w_u8(request, 0u);
     w_u8(request + 1u, 0u);
@@ -29,8 +37,12 @@
 }
 
 /* GTMAIN.EXE 8003C37C */
-/* Original: GTMAIN.EXE:sub_8003C37C. */ sint32 gtmain_menu_glyph_index(sint8 column, sint8 row)
+sint32 gtmain_menu_glyph_index(sint8 column, sint8 row)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x8003C37C
+     * GTOS.EXE:0x80028C58
+     */
     if (row >= 6) return -1;
     return (sint32)row * 16 + (sint32)column + 32;
 }
@@ -117,8 +129,12 @@
 }
 
 /* GTMAIN.EXE 8002CB28 */
-/* Original: GTMAIN.EXE:sub_8002CB28. */ uint32 gtmain_race_record_size(uint32 record)
+uint32 gtmain_race_record_size(uint32 record)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x8002CB28
+     * GTOS.EXE:0x80010D74
+     */
     return (r_u16(record + 844u) + 854u) & 0xFFFFFFFCu;
 }
 

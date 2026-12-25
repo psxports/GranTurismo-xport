@@ -1,7 +1,11 @@
 #include "game_first2_registry.h"
 
-/* Original: GTMAIN.EXE:sub_80046F6C. */ uint32 gtmain_menu_saved_entry_delete(uint32 owner, sint32 index)
+uint32 gtmain_menu_saved_entry_delete(uint32 owner, sint32 index)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x80046F6C
+     * GTOS.EXE:0x8001F6C4
+     */
     uint32 entry = owner + 512u;
     sint32 current;
     for (current = 0; current < 120; ++current, entry += 116u)

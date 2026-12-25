@@ -8,8 +8,12 @@
 }
 
 /* GTMAIN.EXE 8007EDF8 */
-/* Original: GTMAIN.EXE:sub_8007EDF8. */ uint32 gtmain_spu_master_volume(sint16 left, sint16 right)
+uint32 gtmain_spu_master_volume(sint16 left, sint16 right)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x8007EDF8
+     * GTOS.EXE:0x8003CF20
+     */
     w_u16(0x1F801D84u, (uint16)left);
     w_u16(0x1F801D86u, (uint16)right);
     return 0x1F801C00u;

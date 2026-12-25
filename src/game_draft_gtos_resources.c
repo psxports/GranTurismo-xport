@@ -1,36 +1,15 @@
-#include "game_draft_registry.h"
+#include "batch.h"
 #include <string.h>
 
-void gtos_music_tick(void)
+uint32 sub_80019AB4(void)
 {
-    uint8 header[8] = { 0 }, response[8] = { 0 };
-    CdlLOC location;
-    uint32 current;
-    if (r_u8(0x800762E1u) != 1u) return;
-    if (!r_u8(0x8004F6A6u)) {
-        if (r_u32(0x8004F6B8u)) {
-            gtos_cd_stream_start();
-            w_u8(0x8004F6A6u, 16u);
-            printf("restart xa\n");
-        }
-        return;
-    }
-    /* Poll the shared native reader instead of guest CD interrupts */
-    if (r_u8(0x8004F6A6u) != 16u || !CdControl(16u, NULL, header)) return;
-    memcpy(&location, header, 3u);
-    location.track = 0u;
-    current = ((uint32)CdPosToInt(&location) & ~r_u32(0x8007A168u)) |
-        (r_u32(0x8007A16Cu) & r_u32(0x8007A168u));
-    w_u32(0x8007A164u, current);
-    if (current < r_u32(0x8007A170u)) return;
-    CdControl(9u, NULL, response);
-    w_u32(0x8007A164u, r_u32(0x8007A16Cu));
-    w_u8(0x8004F6A4u, 1u);
-    w_u8(0x8004F6A6u, 0u);
-    if (r_u16(0x800671F0u)) {
-        gtos_cd_stream_start();
-        w_u8(0x8004F6A6u, 16u);
-    } else w_u8(0x800762E1u, 0u);
+    uint32 result;
+    FUNCTION_MARKER(0x80019AB4, "GTOS.EXE");
+    if (r_s8(0x800762E1) != 1) return 1;
+    result = sub_8002C1D0();
+    if (result) return result;
+    sub_8002C1F0();
+    return (uint32)printf((const char *)psx_addr(0x8004C108, 12));
 }
 
 void gtos_music_prepare(uint32 name_index, uint32 repeat)
@@ -52,7 +31,7 @@ void gtos_music_prepare(uint32 name_index, uint32 repeat)
         gt_draft_unresolved_call(0x800307FCu, wanted, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
         return;
     }
-    gtos_cd_mode(0u);
+    sub_8002AE2C(0);
     entry = r_u32(0x801B16F8u) + 8u * (uint32)found;
     start = r_u32(entry) + r_u32(0x8004F6B4u);
     bytes = r_u32(entry + 4u) << 11u;

@@ -902,8 +902,11 @@ uint32 gtmain_race_tire_wear_update(uint32 car)
 
 sint32 gtmain_settings_range_index(sint32 minimum, sint32 maximum, sint32 value, sint32 count)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x8006BD84
+     * GTOS.EXE:0x8002ED38
+     */
     sint32 span, numerator, index;
-    FUNCTION_MARKER(0x8006BD84, "GTMAIN.EXE");
     span = (sint32)((uint32)maximum - (uint32)minimum);
     if (!span) return 0;
     numerator = (sint32)(((uint32)value - (uint32)minimum) * ((uint32)count - 1));
@@ -1007,8 +1010,11 @@ uint32 gtmain_menu_fixed_text_extent(sint32 font, uint32 text)
 
 uint32 gtmain_text_character_encode(uint16 character)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x80071640
+     * GTOS.EXE:0x8002BF90
+     */
     uint32 high, low, encoded;
-    FUNCTION_MARKER(0x80071640, "GTMAIN.EXE");
     if (character == 0x2D7F) return 0x877F;
     high = character >> 8;
     low = character & 255;
@@ -1351,9 +1357,12 @@ sint32 gtmain_sound_ramp_initialize(uint32 ramp, sint32 current, sint32 target, 
 
 sint32 gtmain_sound_ramp_step(uint32 ramp)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x8007F39C
+     * GTOS.EXE:0x8003D724
+     */
     uint32 remaining;
     sint32 direction, delta, remainder, accumulator, steps;
-    FUNCTION_MARKER(0x8007F39C, "GTMAIN.EXE");
     remaining = r_u16(ramp);
     if (!remaining) return 0;
     direction = r_s16(ramp + 4);

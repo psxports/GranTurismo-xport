@@ -11,9 +11,16 @@ typedef struct {
 uint32 gt_local_stack_top(void);
 GT_LOCAL_STACK_FRAME gt_local_stack_push(uint32 bytes, uint32 owner);
 GT_LOCAL_STACK_FRAME gtmain_cd_decode_stack_push(void);
+GT_LOCAL_STACK_FRAME gtmain_reserved_stack_push(uint32 bytes, uint32 owner);
 void gt_local_stack_pop(GT_LOCAL_STACK_FRAME frame);
 GT_LOCAL_STACK_FRAME gtmenu_local_stack_push(uint32 bytes, uint32 owner);
 void gtmenu_local_stack_pop(GT_LOCAL_STACK_FRAME frame);
+GT_LOCAL_STACK_FRAME gtos_local_stack_push(uint32 bytes, uint32 owner);
+void gtos_local_stack_pop(GT_LOCAL_STACK_FRAME frame);
+GT_LOCAL_STACK_FRAME scus_local_stack_push(uint32 bytes, uint32 owner);
+void scus_local_stack_pop(GT_LOCAL_STACK_FRAME frame);
+GT_LOCAL_STACK_FRAME gtend_local_stack_push(uint32 bytes, uint32 owner);
+void gtend_local_stack_pop(GT_LOCAL_STACK_FRAME frame);
 
 static uint32 gt_local_stack_workspace(uint32 offset, uint32 size, uint32 owner)
 {

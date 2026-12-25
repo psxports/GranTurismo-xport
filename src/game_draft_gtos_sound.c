@@ -1,22 +1,18 @@
-#include "game_draft_registry.h"
+#include "batch.h"
 #include "psx_spu.h"
 #include <string.h>
 
-void gtos_audio_settings_init(void)
+sint32 sub_8001017C(void)
 {
-    uint32 volume = r_u8(0x80081707u);
-    uint32 node = r_u32(0x8007672Cu);
-    w_u32(0x8004F69Cu, r_u8(0x80081708u) * 16384u / 255u);
-    w_u16(0x80076732u, volume * 16384u / 255u);
-    while (node) {
-        /* TODO Apply volume to any active GTOS sequence */
-        gt_draft_unresolved_call(0x8003D21Cu, node, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
-        node = r_u32(node);
-    }
-    volume = volume * 32767u / 255u;
-    w_u16(0x8004F6A0u, volume);
-    w_u16(0x1F801DB0u, volume);
-    w_u16(0x1F801DB2u, volume);
+    uint32 first, second, cd_volume;
+    FUNCTION_MARKER(0x8001017C, "GTOS.EXE");
+    first = r_u8(0x80081708);
+    second = r_u8(0x80081707);
+    cd_volume = second * 32767 / 255;
+    w_u32(0x8004F69C, first * 16384 / 255);
+    sub_8003CB90(second * 16384 / 255);
+    w_u16(0x8004F6A0, cd_volume);
+    return sub_800299F0(0);
 }
 
 void gtos_sequence_init(void)

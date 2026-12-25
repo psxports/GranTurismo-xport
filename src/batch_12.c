@@ -1,4 +1,4 @@
-#include "game_first2_registry.h"
+#include "batch.h"
 #include "game_draft_registry.h"
 #include "game_local_stack.h"
 #include "psx_gte.h"
@@ -1354,7 +1354,7 @@ uint32 gtmenu_font_quad16_draw(uint32 state, uint16 code, uint32 ordering, uint3
         bitmap = Krom2RawAdd2(code);
         colors = r_u32(state + 40);
         pitch = r_s16(state + 44);
-        gtmenu_font_bitmap_unpack(pixels, bitmap, colors, pitch);
+        sub_80035594(pixels, bitmap, colors, pitch);
     }
     x = (sint16)position;
     width = (sint16)size - 1;

@@ -149,8 +149,12 @@ static void gtmain_cd_init_sync_thunk(uint8 status, uint8 *result)
 }
 
 /* GTMAIN.EXE 800790D4 */
-/* Original: GTMAIN.EXE:sub_800790D4. */ uint32 gtmain_cd_sector_end(uint32 sector, uint32 size)
+uint32 gtmain_cd_sector_end(uint32 sector, uint32 size)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x800790D4
+     * GTOS.EXE:0x8003086C
+     */
     return sector + ((size + 2047u) >> 11u);
 }
 

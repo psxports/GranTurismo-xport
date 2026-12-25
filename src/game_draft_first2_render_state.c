@@ -25,8 +25,12 @@
     return gtmain_packed_bytes_entry(r_u32(0x800C0C08u), index) + 1u;
 }
 
-/* Original: GTMAIN.EXE:sub_8006EB0C. */ uint32 gtmain_matrix_bind_packed_negation(const uint8 *matrix)
+uint32 gtmain_matrix_bind_packed_negation(const uint8 *matrix)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x8006EB0C
+     * GTOS.EXE:0x80031B4C
+     */
     uint32 negated = 0u - xport_load_le32(matrix + 8u);
     uint32 word1 = xport_load_le32(matrix + 4u), word0 = xport_load_le32(matrix);
     uint32 word3 = xport_load_le32(matrix + 12u), word4 = xport_load_le32(matrix + 16u);
@@ -38,8 +42,12 @@
     return result;
 }
 
-/* Original: GTMAIN.EXE:sub_8006EB5C. */ uint32 gtmain_lighting_bind(uint32 context)
+uint32 gtmain_lighting_bind(uint32 context)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x8006EB5C
+     * GTOS.EXE:0x80031D64
+     */
     uint32 first = r_u32(context + 116u), second = r_u32(context + 120u);
     gte_ctc2(first, 8u);
     first = r_u32(context + 124u); gte_ctc2(second, 9u);

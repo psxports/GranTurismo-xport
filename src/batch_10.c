@@ -1738,7 +1738,7 @@ uint32 gtmenu_bs_image_upload(uint32 name, uint32 rectangle)
         goto done;
     }
     DecDCTinCallback(gtmenu_bs_input_complete);
-    gtmenu_bs_words_unpack(image, work);
+    sub_80035158(image, work);
     DecDCTReset(1);
     DecDCTin((uint32 *)psx_addr(work, work_bytes), 0);
     gtmenu_heap_free(image);

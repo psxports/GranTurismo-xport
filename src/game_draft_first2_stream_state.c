@@ -49,8 +49,13 @@ static void stream_status_error(uint8 status, uint32 response)
 }
 
 /* GTMAIN.EXE 8006FE9C */
-/* Original: GTMAIN.EXE:sub_8006FE9C. */ sint32 gtmain_stream_state_active(uint32 state)
+sint32 gtmain_stream_state_active(uint32 state)
 {
+    /* original occurrences
+     * GTEND.EXE:0x800149C8
+     * GTMAIN.EXE:0x8006FE9C
+     * GTOS.EXE:0x80030DEC
+     */
     return state == 0u || state - 9u < 10u;
 }
 

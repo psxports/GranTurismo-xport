@@ -1,5 +1,4 @@
-#include "game_draft_registry.h"
-#include "game_first2_registry.h"
+#include "batch.h"
 #include "xport_trace.h"
 #include "psx_spu.h"
 
@@ -7,8 +6,15 @@ void gtmain_load_image(void);
 void gtmain_load_bios_kernel(void);
 uint32 gtmain_launch_stack_bound(void);
 
-/* Original: GTMAIN.EXE:sub_8007BD58. */ uint32 sub_8007BD58(uint32 address, uint32 value, uint32 size)
+uint32 sub_8007BD58(uint32 address, uint32 value, uint32 size)
 {
+    /* original occurrences
+     * GTEND.EXE:0x8001D504
+     * GTMAIN.EXE:0x8007BD58
+     * GTMENU.EXE:0x800453A8
+     * GTOS.EXE:0x80040E20
+     * SCUS_941.94:0x8001623C
+     */
     uint32 cursor = address;
     uint32 pattern = (value & 255u) * 0x01010101u;
     uint32 prefix;
@@ -61,39 +67,10 @@ uint32 gtmain_launch_stack_bound(void);
     return 1u;
 }
 
-static uint32 gtmain_run_constructors(void)
-{
-    uint32 count = r_u32(0x801FB710u);
-    uint32 cursor = 0x801FB710u;
-    uint32 result;
-    if (count == 0xFFFFFFFFu) {
-        count = 0u;
-        if (r_u32(cursor + 4u)) {
-            cursor += 4u;
-            do { cursor += 4u; ++count; } while (r_u32(cursor));
-        }
-    }
-    result = count << 2;
-    if (count) {
-        cursor = 0x801FB710u + result;
-        do {
-            uint32 callback = r_u32(cursor);
-            cursor -= 4u;
-            --count;
-            /* TODO Constructor callbacks need image-qualified native dispatch */
-            result = gt_draft_unresolved_call(callback, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
-        } while (count);
-    }
-    return result;
-}
-
 uint32 sub_80019EC0(uint32 argument0, uint32 argument1)
 {
-    if (!r_u32(0x800B5F3Cu)) {
-        w_u32(0x800B5F3Cu, 1u);
-        gtmain_run_constructors();
-    }
-    /* TODO Draft initialization still contains unresolved SDK boundaries */
+    FUNCTION_MARKER(0x80019EC0, "GTMAIN.EXE");
+    gtmain_runtime_finalize();
     return gt_draft_8001A068();
 }
 

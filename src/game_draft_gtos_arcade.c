@@ -1,6 +1,7 @@
-#include "game_draft_registry.h"
+#include "batch.h"
 #include "psx_spu.h"
 #include "psx_gte.h"
+#include "game_local_stack.h"
 #include <string.h>
 #include <stdio.h>
 
@@ -114,120 +115,164 @@ void gtos_model_multiply(uint8 output[20], const uint8 left[20], const uint8 rig
             xport_store_le16(output + 6u * row + 2u * column, (uint16)results[column][row]);
 }
 
-uint32 gtos_model_wheels(uint32 context, uint32 model, sint32 roll, sint32 steering, sint32 yaw)
+uint32 sub_8002D798(uint32 context, uint32 model, sint32 roll, sint32 steering, sint32 yaw)
 {
     uint32 index;
+    FUNCTION_MARKER(0x8002D798, "GTOS.EXE");
     for (index = 0u; index < 4u; ++index) {
         uint32 dimensions = model + ((index & 2u) ? 52u : 48u);
         uint32 position = model + 16u + 8u * index;
-        sint32 width = (sint16)r_u16(dimensions), radius = (sint16)r_u16(dimensions + 2u);
-        sint32 scale, angle = (index & 2u) ? 0 : steering;
-        sint32 offset;
-        if (!radius) {
-            gt_draft_unresolved_call(0x8002D798u, context, model, index, (uint32)width, 0u, 0u, 0u, 0u);
-            return 0u;
-        }
-        scale = (sint32)((uint32)width << 12u) / radius;
-        if (index & 1u) { angle -= 1024; roll = (sint32)(0u - (uint32)roll); }
-        else angle += 1024;
-        gtos_model_rotation(psx_addr(context + 960u, 20u), (sint16)angle, (sint16)yaw, (sint16)roll);
-        if (index & 1u) roll = (sint32)(0u - (uint32)roll);
-        gtos_model_wheel_scale(context, scale);
-        offset = (index & 1u) ? -width >> 1 : width >> 1;
-        gtos_model_wheel_position(context, (sint16)r_u16(position) + offset,
-            (sint16)r_u16(position + 2u), (sint16)r_u16(position + 4u));
-        gtos_model_wheel_draw(context, (sint32)((uint32)radius << 4u), 0u);
+        sint32 width = r_s16(dimensions), radius, numerator, scale, offset, x, y, z;
+        uint32 angle, spin;
+        numerator = (sint32)((uint32)width << 12u);
+        radius = r_s16(dimensions + 2u);
+        if (!radius) gt_draft_exception(7u);
+        scale = numerator / radius;
+        angle = (index & 2u) ? 0u : (uint32)steering;
+        spin = (uint32)roll;
+        if (index & 1u) {
+            angle -= 1024u;
+            spin = 0u - spin;
+        } else angle += 1024u;
+        sub_8002CEA4(context + 960u, (sint16)angle, (sint16)yaw, (sint16)spin);
+        sub_800381D8(context, scale);
+        x = r_s16(position);
+        y = r_s16(position + 2u);
+        z = r_s16(position + 4u);
+        offset = (index & 1u) ? -width >> 1u : width >> 1u;
+        sub_80038244(context, x + offset, y, z);
+        sub_800382BC(context, (sint32)((uint32)radius << 4u), 0u);
     }
     return 0u;
 }
 
-uint32 gtos_model_wheel_draw(uint32 context, sint32 radius, uint32 kind)
+uint32 sub_800382BC(uint32 context, sint32 radius, uint32 kind)
 {
-    uint32 displacement[3], combined = 0u, i, table, cursor, packet, count, words[6], result;
-    sint32 radius_bits, highest, shift, model_shift, scale_shift, reflection;
-    for (i = 0u; i < 3u; ++i) {
-        displacement[i] = r_u32(context + 940u + 4u * i) - r_u32(context + 44u + 4u * i);
-        w_u32(context + 268u + 4u * i, displacement[i]);
-        combined |= (sint32)displacement[i] < 0 ? 0u - displacement[i] : displacement[i];
-    }
-    radius_bits = 31 - (sint32)gtos_leading_sign_bits((uint32)radius);
-    highest = 31 - (sint32)gtos_leading_sign_bits(combined);
-    if (highest < radius_bits + 1) highest = radius_bits + 1;
-    model_shift = highest - radius_bits - 1; shift = highest - 13;
+    uint32 x, y, z, cx, cy, cz, ax, ay, az, a, b, scale;
+    uint32 table, cursor, packet, ordering, words[6], next[6], count, result, index;
+    uint32 fourth, flags, sum, first_area, second_area, palette, page, link, old;
+    sint32 radius_exponent, exponent, minimum, difference, shift, scale_shift, depth, winding;
+    FUNCTION_MARKER(0x800382BC, "GTOS.EXE");
+    x = r_u32(context + 940);
+    cx = r_u32(context + 44);
+    y = r_u32(context + 944);
+    z = r_u32(context + 948);
+    cy = r_u32(context + 48);
+    cz = r_u32(context + 52);
+    x -= cx; y -= cy; z -= cz;
+    w_u32(context + 268, x);
+    w_u32(context + 272, y);
+    w_u32(context + 276, z);
+    xport_gte_write_data(30, radius);
+    radius_exponent = 31 - (sint32)xport_gte_read_data(31);
+    ax = (sint32)x < 0 ? 0 - x : x;
+    ay = (sint32)y < 0 ? 0 - y : y;
+    az = (sint32)z < 0 ? 0 - z : z;
+    xport_gte_write_data(30, ax | ay | az);
+    exponent = 31 - (sint32)xport_gte_read_data(31);
+    minimum = radius_exponent + 1;
+    if (exponent < minimum) exponent = minimum;
+    difference = exponent - minimum;
+    shift = exponent - 13;
     if (shift < 0) shift = 0;
-    w_u16(context + 40u, shift); w_u16(context + 42u, model_shift);
-    for (i = 0u; i < 3u; ++i) w_u16(context + 280u + 2u * i, (sint32)displacement[i] >> ((uint32)shift & 31u));
-    scale_shift = radius_bits - 12;
-    if (scale_shift > 0) radius >>= (uint32)scale_shift & 31u;
-    else if (scale_shift < 0) radius = (sint32)((uint32)radius << ((0u - (uint32)scale_shift) & 31u));
-    gtos_model_transpose(psx_addr(context + 248u, 20u), psx_addr(context + 960u, 20u));
-    gtos_model_scale(psx_addr(context + 248u, 20u), psx_addr(context + 248u, 20u), (sint16)(0u - (uint32)radius));
-    gtos_model_rotate_short(psx_addr(context + 56u, 8u), psx_addr(context + 248u, 20u), psx_addr(context + 280u, 8u));
-    gtos_model_geometry_rotation(psx_addr(context + 64u, 20u));
-    gte_lwc2(0u, r_u32(context + 280u)); gte_lwc2(1u, r_u32(context + 284u));
-    xport_gte_execute(0x486012u);
-    for (i = 0u; i < 3u; ++i) {
-        uint32 value = xport_gte_read_data(9u + i);
-        w_u32(context + 84u + 4u * i, value); gte_ctc2(value, 5u + i);
-    }
-    gtos_model_multiply(psx_addr(context + 96u, 20u), psx_addr(context + 64u, 20u), psx_addr(context + 960u, 20u));
-    gtos_model_scale(psx_addr(context + 96u, 20u), psx_addr(context + 96u, 20u), (sint16)radius);
-    gtos_model_shift(psx_addr(context + 96u, 20u), psx_addr(context + 96u, 20u), model_shift);
-    gtos_model_bind_geometry_rotation(context, psx_addr(context + 96u, 20u));
-    gtos_model_clip_planes(context);
-    table = r_u32(0x8006D668u + 4u * kind); result = table;
-    count = (uint32)(sint32)(sint16)r_u16(table);
+    x = (sint32)x >> (shift & 31);
+    y = (sint32)y >> (shift & 31);
+    z = (sint32)z >> (shift & 31);
+    scale_shift = radius_exponent - 12;
+    w_u16(context + 40, shift);
+    w_u16(context + 42, difference);
+    w_u16(context + 280, x);
+    w_u16(context + 282, y);
+    w_u16(context + 284, z);
+    scale = radius;
+    if (scale_shift > 0) scale = (sint32)scale >> (scale_shift & 31);
+    else if (scale_shift < 0) scale <<= (0 - (uint32)scale_shift) & 31;
+    gtmain_matrix_transpose(psx_addr(context + 248, 20), psx_addr(context + 960, 20));
+    gtmain_matrix_scale_gte(psx_addr(context + 248, 20), psx_addr(context + 248, 20), (uint16)(0 - scale));
+    gtmain_matrix_rotate_short(psx_addr(context + 56, 8), psx_addr(context + 248, 20), psx_addr(context + 280, 8));
+    gtmain_matrix_bind_packed_negation(psx_addr(context + 64, 20));
+    xport_gte_write_data(0, r_u32(context + 280));
+    xport_gte_write_data(1, r_u32(context + 284));
+    xport_gte_execute(0x486012);
+    w_u32(context + 84, xport_gte_read_data(9));
+    w_u32(context + 88, xport_gte_read_data(10));
+    w_u32(context + 92, xport_gte_read_data(11));
+    a = r_u32(context + 84); b = r_u32(context + 88);
+    gte_ctc2(a, 5);
+    a = r_u32(context + 92);
+    gte_ctc2(b, 6); gte_ctc2(a, 7);
+    gtmain_matrix_multiply(psx_addr(context + 96, 18), psx_addr(context + 64, 20), psx_addr(context + 960, 20));
+    gtmain_matrix_scale_gte(psx_addr(context + 96, 18), psx_addr(context + 96, 20), (uint16)scale);
+    gtmain_matrix_shift(psx_addr(context + 96, 18), psx_addr(context + 96, 18), difference);
+    sub_80031D14(context, context + 96);
+    gtmain_lighting_bind(context);
+    table = r_u32(0x8006D668 + kind * 4);
+    result = table;
+    count = r_s16(table);
+    cursor = table + 4;
     if (!count) return result;
-    cursor = table + 4u; packet = r_u32(0x8007A024u); reflection = (sint16)r_u16(context + 908u);
-    for (i = 0u; i < 6u; ++i) words[i] = r_u32(cursor + 4u * i);
+    ordering = r_u32(context + 928);
+    shift = r_u16(context + 40);
+    winding = r_s16(context + 908);
+    packet = r_u32(0x8007A024);
+    for (index = 0; index < 6; ++index) words[index] = r_u32(cursor + index * 4);
     do {
-        PsxGteSnapshot first, fourth;
-        uint32 next[4], fourth_z, depths, winding, link, old;
-        sint32 depth;
-        gte_lwc2(0u, words[2]); gte_lwc2(1u, words[3]);
-        gte_lwc2(2u, words[4]); gte_lwc2(3u, words[5]);
-        gte_lwc2(4u, words[0]); gte_lwc2(5u, words[1]);
-        /* Preserve SWL writes that also touch the preceding texture byte */
-        for (i = 0u; i < 3u; ++i) w_u8(packet + 11u + i, words[1] >> (8u + 8u * i));
-        for (i = 0u; i < 3u; ++i) w_u8(packet + 19u + i, words[3] >> (8u + 8u * i));
-        xport_gte_execute(0x280030u);
-        for (i = 0u; i < 4u; ++i) next[i] = r_u32(cursor + 32u + 4u * i);
-        fourth_z = r_u32(cursor + 28u); psx_gte_snapshot(&first);
-        w_u32(packet + 16u, xport_gte_read_data(12u));
-        depths = xport_gte_read_data(17u) + xport_gte_read_data(18u) + xport_gte_read_data(19u);
-        for (i = 0u; i < 3u; ++i) w_u8(packet + 35u + i, words[5] >> (8u + 8u * i));
-        for (i = 0u; i < 3u; ++i) w_u8(packet + 27u + i, fourth_z >> (8u + 8u * i));
-        xport_gte_execute(0x1400006u);
-        gte_lwc2(0u, r_u32(cursor + 24u)); gte_lwc2(1u, fourth_z);
-        winding = xport_gte_read_data(24u);
-        w_u32(packet + 4u, 0x2D000000u); w_u32(packet, 0x09000000u);
-        w_u16(packet + 14u, r_u16(context + 936u)); w_u16(packet + 22u, r_u16(context + 938u));
-        if (!reflection) winding = 0u - winding;
-        xport_gte_execute(0x180001u);
-        words[4] = r_u32(cursor + 48u); words[5] = r_u32(cursor + 52u);
-        psx_gte_snapshot(&fourth);
-        result = (uint32)first.flag | (uint32)fourth.flag;
-        depths += xport_gte_read_data(19u);
-        xport_gte_execute(0x1400006u);
+        xport_gte_write_data(0, words[2]); xport_gte_write_data(1, words[3]);
+        xport_gte_write_data(2, words[4]); xport_gte_write_data(3, words[5]);
+        xport_gte_write_data(4, words[0]); xport_gte_write_data(5, words[1]);
+        w_u8(packet + 12, words[1] >> 16); w_u8(packet + 13, words[1] >> 24);
+        w_u8(packet + 20, words[3] >> 16); w_u8(packet + 21, words[3] >> 24);
+        xport_gte_execute(0x280030);
+        for (index = 0; index < 4; ++index) next[index] = r_u32(cursor + 32 + index * 4);
+        fourth = r_u32(cursor + 28);
+        flags = xport_gte_read_control(31);
+        w_u32(packet + 16, xport_gte_read_data(12));
+        sum = xport_gte_read_data(17);
+        sum += xport_gte_read_data(18);
+        sum += xport_gte_read_data(19);
+        w_u8(packet + 36, words[5] >> 16); w_u8(packet + 37, words[5] >> 24);
+        w_u8(packet + 28, fourth >> 16); w_u8(packet + 29, fourth >> 24);
+        xport_gte_execute(0x1400006);
+        xport_gte_write_data(0, r_u32(cursor + 24));
+        xport_gte_write_data(1, fourth);
+        first_area = xport_gte_read_data(24);
+        palette = r_u16(context + 936);
+        page = r_u16(context + 938);
+        xport_gte_execute(0x180001);
+        next[4] = r_u32(cursor + 48); next[5] = r_u32(cursor + 52);
+        w_u32(packet + 4, 0x2D000000);
+        w_u32(packet, 0x09000000);
+        w_u16(packet + 14, palette);
+        w_u16(packet + 22, page);
+        if (!winding) first_area = 0 - first_area;
+        result = flags | xport_gte_read_control(31);
+        a = xport_gte_read_data(19);
+        --count;
+        xport_gte_execute(0x1400006);
+        sum += a;
         if ((sint32)result >= 0) {
-            depth = (sint32)(depths << (r_u16(context + 40u) & 31u)) >> 15;
-            link = r_u32(context + 928u) + (depth >= 4096 ? 16380u : (uint32)depth << 2u);
-            result = xport_gte_read_data(24u);
-            w_u32(packet + 32u, xport_gte_read_data(12u));
-            if (reflection) result = 0u - result;
-            result &= winding;
-            w_u32(packet + 8u, xport_gte_read_data(13u));
+            depth = (sint32)(sum << (shift & 31)) >> 15;
+            link = ordering + (depth >= 4096 ? 16380 : (uint32)depth << 2);
+            second_area = xport_gte_read_data(24);
+            w_u32(packet + 32, xport_gte_read_data(12));
+            if (winding) second_area = 0 - second_area;
+            result = first_area & second_area;
+            w_u32(packet + 8, xport_gte_read_data(13));
             if ((sint32)result >= 0) {
-                w_u32(packet + 24u, xport_gte_read_data(14u));
-                old = r_u32(link) & 0xFFFFFFu;
-                w_u32(link, (r_u32(link) & 0xFF000000u) | (packet & 0xFFFFFFu));
-                w_u32(packet, 0x09000000u | old); result = packet << 8u; packet += 40u;
+                w_u32(packet + 24, xport_gte_read_data(14));
+                result = packet << 8;
+                old = r_u8(link);
+                old |= r_u8(link + 1) << 8;
+                old |= r_u8(link + 2) << 16;
+                w_u8(link, packet); w_u8(link + 1, packet >> 8); w_u8(link + 2, packet >> 16);
+                w_u8(packet, old); w_u8(packet + 1, old >> 8); w_u8(packet + 2, old >> 16);
+                packet += 40;
             }
         }
-        for (i = 0u; i < 4u; ++i) words[i] = next[i];
-        cursor += 32u;
-    } while (--count);
-    w_u32(0x8007A024u, packet);
+        cursor += 32;
+        for (index = 0; index < 6; ++index) words[index] = next[index];
+    } while (count);
+    w_u32(0x8007A024, packet);
     return result;
 }
 
@@ -257,84 +302,115 @@ uint32 gtos_model_wheel_position(uint32 context, sint32 x, sint32 y, sint32 z)
     return r_u32(context + 944u);
 }
 
-sint32 gtos_model_prepare(uint32 context, uint32 levels, uint32 mode, const uint8 *camera)
+sint32 sub_8002D1E8(uint32 context, uint32 levels, uint32 mode)
 {
-    uint32 displacement[3], magnitude[3], combined, metric, range, model, clipping, i, temporary;
-    sint32 detail, highest, precision, model_shift, coordinate_shift, scale = 4096;
-    for (i = 0u; i < 3u; ++i) {
-        displacement[i] = r_u32(context + 864u + 4u * i) - r_u32(context + 44u + 4u * i);
-        w_u32(context + 268u + 4u * i, displacement[i]);
-        magnitude[i] = (sint32)displacement[i] < 0 ? 0u - displacement[i] : displacement[i];
-    }
-    combined = magnitude[0] | magnitude[1] | magnitude[2];
-    if ((sint32)magnitude[0] < (sint32)magnitude[1]) { temporary = magnitude[0]; magnitude[0] = magnitude[1]; magnitude[1] = temporary; }
-    if ((sint32)magnitude[0] < (sint32)magnitude[2]) { temporary = magnitude[0]; magnitude[0] = magnitude[2]; magnitude[2] = temporary; }
-    if ((sint32)magnitude[1] < (sint32)magnitude[2]) { temporary = magnitude[1]; magnitude[1] = magnitude[2]; magnitude[2] = temporary; }
-    metric = magnitude[0] + (uint32)((sint32)magnitude[1] >> 1) + (uint32)((sint32)magnitude[2] >> 2);
-    range = xport_load_le32(camera + 28u) << 4u;
-    detail = gtos_model_select_detail(levels, displacement, (sint32)range);
+    uint32 dx, dy, dz, x, y, z, base_x, base_y, base_z;
+    uint32 ax, ay, az, temporary, metric, range, combined, model, clipping, scale = 4096;
+    uint32 a, b, c, flags, xy0, xy1;
+    sint32 detail, highest, precision, model_shift, coordinate_shift;
+    sint32 x0, x1, y0, y1, z0, z1;
+    FUNCTION_MARKER(0x8002D1E8, "GTOS.EXE");
+    x = r_u32(context + 864); base_x = r_u32(context + 44);
+    y = r_u32(context + 868); z = r_u32(context + 872);
+    dx = x - base_x;
+    base_y = r_u32(context + 48); base_z = r_u32(context + 52);
+    w_u32(context + 268, dx);
+    dy = y - base_y; dz = z - base_z;
+    w_u32(context + 272, dy); w_u32(context + 276, dz);
+    ax = (sint32)dx < 0 ? 0 - dx : dx;
+    ay = (sint32)dy < 0 ? 0 - dy : dy;
+    az = (sint32)dz < 0 ? 0 - dz : dz;
+    if ((sint32)ax < (sint32)ay) { temporary = ax; ax = ay; ay = temporary; }
+    if ((sint32)ax < (sint32)az) { temporary = ax; ax = az; az = temporary; }
+    if ((sint32)ay < (sint32)az) { temporary = ay; ay = az; az = temporary; }
+    metric = ax + (uint32)((sint32)ay >> 1) + (uint32)((sint32)az >> 2);
+    range = r_u32(r_u32(context) + 28) << 4;
+    detail = gtmain_model_range_index(levels, psx_addr(context + 268, 12), range);
     if (detail == -1) return -1;
-    if (mode) detail = mode == 1u ? 0 : 2;
-    model = r_u32(levels + 8u + 8u * (uint32)detail);
-    highest = 31 - (sint32)gtos_leading_sign_bits(combined);
-    precision = (sint16)r_u16(model + 76u) + 1;
+    if (mode) detail = mode == 1 ? 0 : 2;
+    model = r_u32(levels + 8 + 8 * (uint32)detail);
+    ax = (sint32)dx < 0 ? 0 - dx : dx;
+    ay = (sint32)dy < 0 ? 0 - dy : dy;
+    az = (sint32)dz < 0 ? 0 - dz : dz;
+    combined = ax | ay | az;
+    xport_gte_write_data(30, combined);
+    highest = 31 - (sint32)xport_gte_read_data(31);
+    precision = r_s16(model + 76) + 1;
     if (highest < precision) highest = precision;
     model_shift = highest - precision;
     coordinate_shift = highest - 13;
     if (coordinate_shift < 0) coordinate_shift = 0;
-    w_u16(context + 40u, coordinate_shift); w_u16(context + 42u, model_shift);
-    for (i = 0u; i < 3u; ++i)
-        w_u16(context + 280u + 2u * i, (sint32)displacement[i] >> ((uint32)coordinate_shift & 31u));
-    gtos_model_geometry_rotation(psx_addr(context + 64u, 20u));
-    gte_lwc2(0u, r_u32(context + 280u)); gte_lwc2(1u, r_u32(context + 284u));
-    xport_gte_execute(0x486012u);
-    for (i = 0u; i < 3u; ++i) {
-        uint32 value = xport_gte_read_data(9u + i);
-        w_u32(context + 84u + 4u * i, value); gte_ctc2(value, 5u + i);
-    }
-    gtos_model_multiply(psx_addr(context + 948u, 20u), psx_addr(context + 64u, 20u), psx_addr(context + 884u, 20u));
-    gtos_model_scale(psx_addr(context + 96u, 20u), psx_addr(context + 948u, 20u), scale);
-    gtos_model_shift(psx_addr(context + 96u, 20u), psx_addr(context + 96u, 20u), model_shift);
-    gtos_model_bind_geometry_rotation(context, psx_addr(context + 96u, 20u));
-    gtos_model_clip_planes(context);
-    for (i = 0u; i < 8u; ++i) {
-        uint32 point = context + 184u + 8u * i;
-        w_u16(point, r_u16(model + ((i & 1u) ? 68u : 60u)));
-        w_u16(point + 2u, r_u16(model + ((i & 2u) ? 70u : 62u)));
-        w_u16(point + 4u, r_u16(model + ((i & 4u) ? 72u : 64u)));
-    }
-    clipping = gtos_model_clip_points(context, context + 184u, 8u);
-    if (clipping & 31u) return -1;
-    gtos_model_transpose(psx_addr(context + 248u, 20u), psx_addr(context + 884u, 20u));
-    gtos_model_scale(psx_addr(context + 248u, 20u), psx_addr(context + 248u, 20u), -scale);
-    gtos_model_rotate_short(psx_addr(context + 56u, 8u), psx_addr(context + 248u, 20u), psx_addr(context + 280u, 8u));
-    if (r_u32(context + 912u)) {
+    dx = (sint32)dx >> (coordinate_shift & 31);
+    dy = (sint32)dy >> (coordinate_shift & 31);
+    dz = (sint32)dz >> (coordinate_shift & 31);
+    w_u16(context + 40, coordinate_shift); w_u16(context + 42, model_shift);
+    w_u16(context + 280, dx); w_u16(context + 282, dy); w_u16(context + 284, dz);
+    gtmain_matrix_bind_packed_negation(psx_addr(context + 64, 20));
+    xport_gte_write_data(0, r_u32(context + 280));
+    xport_gte_write_data(1, r_u32(context + 284));
+    xport_gte_execute(0x486012);
+    w_u32(context + 84, xport_gte_read_data(9));
+    w_u32(context + 88, xport_gte_read_data(10));
+    w_u32(context + 92, xport_gte_read_data(11));
+    a = r_u32(context + 84); b = r_u32(context + 88);
+    gte_ctc2(a, 5); c = r_u32(context + 92); gte_ctc2(b, 6); gte_ctc2(c, 7);
+    gtmain_matrix_multiply(psx_addr(context + 948, 18), psx_addr(context + 64, 20), psx_addr(context + 884, 20));
+    gtmain_matrix_scale_gte(psx_addr(context + 96, 18), psx_addr(context + 948, 20), scale);
+    gtmain_matrix_shift(psx_addr(context + 96, 18), psx_addr(context + 96, 20), model_shift);
+    sub_80031D14(context, context + 96);
+    gtmain_lighting_bind(context);
+    xy0 = r_u32(model + 60); xy1 = r_u32(model + 68);
+    z0 = r_s16(model + 64); z1 = r_s16(model + 72);
+    x0 = (sint16)xy0; y0 = (sint32)xy0 >> 16;
+    x1 = (sint16)xy1; y1 = (sint32)xy1 >> 16;
+    w_u16(context + 184, x0); w_u16(context + 186, y0); w_u16(context + 188, z0);
+    w_u16(context + 192, x1); w_u16(context + 194, y0); w_u16(context + 196, z0);
+    w_u16(context + 200, x0); w_u16(context + 202, y1); w_u16(context + 204, z0);
+    w_u16(context + 208, x1); w_u16(context + 210, y1); w_u16(context + 212, z0);
+    w_u16(context + 216, x0); w_u16(context + 218, y0); w_u16(context + 220, z1);
+    w_u16(context + 224, x1); w_u16(context + 226, y0); w_u16(context + 228, z1);
+    w_u16(context + 232, x0); w_u16(context + 234, y1); w_u16(context + 236, z1);
+    w_u16(context + 240, x1); w_u16(context + 242, y1); w_u16(context + 244, z1);
+    clipping = gtmain_model_bounds_classify(context, psx_addr(context + 184, 72), 8);
+    if (clipping & 31) return -1;
+    gtmain_matrix_transpose(psx_addr(context + 248, 18), psx_addr(context + 884, 20));
+    gtmain_matrix_scale_gte(psx_addr(context + 248, 18), psx_addr(context + 248, 20), 0 - scale);
+    gtmain_matrix_rotate_short(psx_addr(context + 56, 8), psx_addr(context + 248, 20), psx_addr(context + 280, 8));
+    if (r_u32(context + 912)) {
         sint32 denominator = (sint32)(((sint64)((sint32)range >> 8) * 2560) >> 8);
-        sint32 numerator = (sint32)((uint32)((sint32)metric >> 8) << 12u), attenuation, brightness, quotient;
-        if (!denominator || (denominator == -1 && numerator == (sint32)0x80000000u)) {
-            gt_draft_unresolved_call(0x8002D1E8u, context, levels, mode, (uint32)numerator, (uint32)denominator, 0u, 0u, 0u);
-            return -1;
-        }
+        sint32 numerator = (uint32)((sint32)metric >> 8) << 12;
+        sint32 attenuation, quotient, brightness;
+        if (!denominator) gt_draft_failure("GTOS MIPS break 7", 0x8002D5E0);
+        if (denominator == -1 && numerator == (sint32)0x80000000)
+            gt_draft_failure("GTOS MIPS break 6", 0x8002D5F8);
         quotient = numerator / denominator;
-        attenuation = 4096 - (sint16)r_u16(context + 924u);
+        attenuation = 4096 - r_s16(context + 924);
         if (attenuation < 0) attenuation = 0;
-        brightness = (sint32)((uint32)(80 - ((sint32)((uint32)quotient * 80u) >> 12)) * (uint32)attenuation) >> 12;
+        brightness = (sint32)((uint32)(80 - ((sint32)((uint32)quotient * 80) >> 12)) * (uint32)attenuation) >> 12;
         if (brightness < 0) brightness = 0;
         if (brightness >= 64) brightness = 64;
-        temporary = (uint32)brightness * 0x010101u;
-        w_u32(context + 968u, temporary | 0x26000000u); w_u32(context + 972u, temporary | 0x2E000000u);
-        gtos_model_shift(psx_addr(context + 948u, 20u), psx_addr(context + 948u, 20u), (sint16)r_u16(context + 910u));
-        if (!r_u16(context + 908u)) gtos_model_reflect(psx_addr(context + 948u, 20u), psx_addr(context + 948u, 20u));
-        gte_ctc2((uint32)(sint32)(sint16)r_u16(context + 920u), 13u);
-        gte_ctc2((uint32)(sint32)(sint16)r_u16(context + 922u), 14u);
-        for (i = 0u; i < 5u; ++i) gte_ctc2(r_u32(context + 948u + 4u * i), 8u + i);
+        temporary = brightness | ((uint32)brightness << 16) | ((uint32)brightness << 8);
+        w_u32(context + 968, temporary | 0x26000000); w_u32(context + 972, temporary | 0x2E000000);
+        gtmain_matrix_shift(psx_addr(context + 948, 18), psx_addr(context + 948, 20), r_s16(context + 910));
+        if (!r_s16(context + 908)) gtmain_matrix_negate_axes(psx_addr(context + 948, 18), psx_addr(context + 948, 20));
+        a = r_s16(context + 920); b = r_s16(context + 922);
+        gte_ctc2(a, 13); gte_ctc2(b, 14);
+        a = r_u32(context + 948); b = r_u32(context + 952);
+        gte_ctc2(a, 8); a = r_u32(context + 956); gte_ctc2(b, 9);
+        b = r_u32(context + 960); gte_ctc2(a, 10);
+        a = r_u32(context + 964); gte_ctc2(b, 11); gte_ctc2(a, 12);
     }
-    for (i = 0u; i < 5u; ++i) gte_ctc2(r_u32(context + 96u + 4u * i), i);
-    w_u32(context + 936u, model); w_u32(context + 940u, r_u32(model)); w_u32(context + 944u, r_u32(model + 4u));
-    w_u32(context + 932u, r_u32(0x8007A024u));
-    if ((clipping >> 16u) & 63u) gtos_model_polygons_clipped(model, context);
+    a = r_u32(context + 96); b = r_u32(context + 100);
+    gte_ctc2(a, 0); a = r_u32(context + 104); gte_ctc2(b, 1);
+    b = r_u32(context + 108); gte_ctc2(a, 2);
+    a = r_u32(context + 112); gte_ctc2(b, 3); gte_ctc2(a, 4);
+    w_u32(context + 936, model);
+    a = r_u32(model); flags = r_u32(0x8007A024);
+    w_u32(context + 940, a); a = r_u32(model + 4); w_u32(context + 944, a);
+    w_u32(context + 932, flags);
+    if ((clipping >> 16) & 63) sub_80033DDC(model, context);
     else gtos_model_polygons(model, context);
-    w_u32(0x8007A024u, r_u32(context + 932u));
+    flags = r_u32(context + 932); w_u32(0x8007A024, flags);
     return detail;
 }
 
@@ -535,25 +611,6 @@ void gtos_model_camera_context(uint32 context, uint32 camera)
     for (i = 0u; i < 5u; ++i) w_u32(context + 64u + 4u * i, r_u32(camera + 160u + 4u * i));
 }
 
-void gtos_model_camera_context_native(uint32 context, const uint8 camera[180])
-{
-    uint32 i;
-    /* Native callers carry the camera pointer explicitly instead of storing it in guest memory */
-    for (i = 0u; i < 10u; ++i)
-        w_u32(context + 116u + 4u * i, xport_load_le32(camera + 76u + 4u * i));
-    w_u16(context + 8u, xport_load_le16(camera + 116u));
-    w_u16(context + 10u, xport_load_le16(camera + 118u));
-    w_u32(context + 24u, (uint32)(sint32)(sint16)xport_load_le16(camera + 8u) << 16u);
-    w_u32(context + 28u, (uint32)(sint32)(sint16)xport_load_le16(camera + 10u) << 16u);
-    w_u16(context + 32u, xport_load_le16(camera + 12u));
-    w_u16(context + 4u, xport_load_le16(camera + 18u));
-    w_u16(context + 6u, xport_load_le16(camera + 20u));
-    for (i = 0u; i < 3u; ++i)
-        w_u32(context + 44u + 4u * i, xport_load_le32(camera + 120u + 4u * i));
-    for (i = 0u; i < 5u; ++i)
-        w_u32(context + 64u + 4u * i, xport_load_le32(camera + 160u + 4u * i));
-}
-
 void gtos_model_screen_bounds(uint8 *camera)
 {
     sint32 x0 = (sint16)xport_load_le16(camera), y0 = (sint16)xport_load_le16(camera + 2u);
@@ -588,53 +645,59 @@ void gtos_model_screen_bounds(uint8 *camera)
     xport_store_le16(camera + 74u, (uint16)y1);
 }
 
-uint32 gtos_model_square_root(uint32 value, uint32 fractional_bits)
+uint32 sub_8003A5C0(uint32 value, uint32 fractional_bits)
 {
-    uint32 digits = 16u, root = 0u, trial = 0u, remainder = 0u, i;
-    if (!value) return 0u;
+    uint32 digits = 16, root = 0, trial = 0, remainder = 0, i;
+    FUNCTION_MARKER(0x8003A5C0, "GTOS.EXE");
+    if (!value) return 0;
     if ((sint32)value >= 0) {
-        digits = (((31u - gtos_leading_sign_bits(value)) & ~1u) + 2u) >> 1u;
+        xport_gte_write_data(30, value);
+        digits = (((31 - xport_gte_read_data(31)) & ~1) + 2) >> 1;
     }
-    value <<= (32u - 2u * digits) & 31u;
-    for (i = 0u; i < digits; ++i) {
+    value <<= (32 - 2 * digits) & 31;
+    for (i = 0; i < digits; ++i) {
         uint32 candidate;
-        root <<= 1u;
-        remainder = (remainder << 2u) | (value >> 30u);
-        trial <<= 1u;
-        candidate = trial + 1u;
+        root <<= 1;
+        remainder = (remainder << 2) | (value >> 30);
+        trial <<= 1;
+        candidate = trial + 1;
         remainder -= candidate;
-        value <<= 2u;
+        value <<= 2;
         if ((sint32)remainder < 0) remainder += candidate;
-        else { ++root; trial = candidate + 1u; }
+        else { ++root; trial = candidate + 1; }
     }
-    for (i = 0u; i < fractional_bits; ++i) {
+    for (i = 0; i < fractional_bits; ++i) {
         uint32 candidate;
-        remainder <<= 2u;
-        trial <<= 1u;
-        candidate = trial + 1u;
+        remainder <<= 2;
+        trial <<= 1;
+        candidate = trial + 1;
         remainder -= candidate;
-        root <<= 1u;
+        root <<= 1;
         if ((sint32)remainder < 0) remainder += candidate;
-        else { ++root; trial = candidate + 1u; }
+        else { ++root; trial = candidate + 1; }
     }
     return root;
 }
 
-uint32 gtos_model_normalize_pair(sint16 output[2], const sint16 input[2])
+uint32 sub_8003A49C(sint16 output[2], const sint16 input[2])
 {
     sint32 x = input[0], y = input[1];
-    uint32 length = 0u;
+    uint32 length = 0;
+    FUNCTION_MARKER(0x8003A49C, "GTOS.EXE");
     if (x || y) {
         sint32 ax = x < 0 ? -x : x, ay = y < 0 ? -y : y;
-        uint32 maximum = (uint32)(ax >= ay ? ax : ay);
-        while (maximum < 4096u) { maximum <<= 1u; x *= 2; y *= 2; }
-        length = gtos_model_square_root((uint32)x * (uint32)x + (uint32)y * (uint32)y, 0u);
-        if (!length) {
-            gt_draft_unresolved_call(0x8003A49Cu, (uint32)x, (uint32)y, 0u, 0u, 0u, 0u, 0u, 0u);
-            return 0u;
-        }
-        x = (sint32)((uint32)x << 12u) / (sint32)length;
-        y = (sint32)((uint32)y << 12u) / (sint32)length;
+        sint32 maximum = ax >= ay ? ax : ay, numerator, divisor;
+        while (maximum < 4096) { maximum *= 2; x *= 2; y *= 2; }
+        length = sub_8003A5C0((uint32)x * (uint32)x + (uint32)y * (uint32)y, 0);
+        divisor = (sint32)length;
+        numerator = (sint32)((uint32)x << 12);
+        if (!divisor) gt_draft_exception(7);
+        if (divisor == -1 && (uint32)numerator == 0x80000000) gt_draft_exception(6);
+        x = numerator / divisor;
+        numerator = (sint32)((uint32)y << 12);
+        if (!divisor) gt_draft_exception(7);
+        if (divisor == -1 && (uint32)numerator == 0x80000000) gt_draft_exception(6);
+        y = numerator / divisor;
     }
     output[0] = (sint16)x; output[1] = (sint16)y;
     return length;
@@ -650,12 +713,12 @@ static void gtos_model_camera_planes(uint8 *camera, uint32 vertical)
     sint16 vector[2];
     sint16 distance = (sint16)xport_load_le16(camera + 12u);
     vector[0] = (sint16)(first - center - margin); vector[1] = distance;
-    gtos_model_normalize_pair(vector, vector);
+    sub_8003A49C(vector, vector);
     xport_store_le16(camera + base, vertical ? 0u : (uint16)vector[1]);
     xport_store_le16(camera + base + 2u, vertical ? (uint16)vector[1] : 0u);
     xport_store_le16(camera + base + 4u, (uint16)-vector[0]);
     vector[0] = (sint16)(last - center + margin); vector[1] = distance;
-    gtos_model_normalize_pair(vector, vector);
+    sub_8003A49C(vector, vector);
     xport_store_le16(camera + base + 6u, vertical ? 0u : (uint16)-vector[1]);
     xport_store_le16(camera + base + 8u, vertical ? (uint16)-vector[1] : 0u);
     xport_store_le16(camera + base + 10u, (uint16)vector[0]);
@@ -686,27 +749,28 @@ void gtos_model_camera_initialize(uint8 *camera)
     gtos_model_screen_bounds(camera);
 }
 
-static sint32 gtos_model_asin(sint32 value)
+sint32 sub_80038F60(sint16 value)
 {
-    value = (sint16)value;
+    FUNCTION_MARKER(0x80038F60, "GTOS.EXE");
     if (value < -4095) return -1024;
     if (value >= 4096) return 1024;
-    if (value < 0) return (sint16)-(sint16)r_u16(0x8006F698u + 2u * (uint32)-value);
-    return (sint16)r_u16(0x8006F698u + 2u * (uint32)value);
+    if (value < 0) return (sint16)(0 - r_u16(0x8006F698 + 2 * (uint32)-value));
+    return r_s16(0x8006F698 + 2 * (uint32)value);
 }
 
-static sint32 gtos_model_atan(sint32 y, sint32 x)
+sint32 sub_80038FE4(sint16 y, sint16 x)
 {
-    sint32 ax, ay, ratio;
+    sint32 ax, ay, ratio, offset, sign, angle;
     uint32 quadrant;
-    x = (sint16)x; y = (sint16)y;
+    FUNCTION_MARKER(0x80038FE4, "GTOS.EXE");
     if (!(x | y)) return 0;
     ax = x < 0 ? -x : x; ay = y < 0 ? -y : y;
     ratio = ax < ay ? (ax << 12) / ay : (ay << 12) / ax;
-    quadrant = (y < 0 ? 4u : 0u) | (x < 0 ? 2u : 0u) | (ax < ay ? 1u : 0u);
-    return (sint16)(((sint32)(sint16)r_u16(0x8007169Cu + 2u * (uint32)ratio) ^
-        (sint32)(sint8)r_u8(0x8006F680u + quadrant)) +
-        (sint32)(sint16)r_u16(0x8006F688u + 2u * quadrant));
+    quadrant = (y < 0 ? 4 : 0) | (x < 0 ? 2 : 0) | (ax < ay ? 1 : 0);
+    offset = r_s16(0x8006F688 + 2 * quadrant);
+    sign = r_s8(0x8006F680 + quadrant);
+    angle = r_s16(0x8007169C + 2 * (uint32)ratio);
+    return (sint16)((angle ^ sign) + offset);
 }
 
 void gtos_model_camera_orientation(uint8 *camera, const uint8 *adjustment)
@@ -715,12 +779,12 @@ void gtos_model_camera_orientation(uint8 *camera, const uint8 *adjustment)
     sint32 component = (sint16)xport_load_le16(matrix + 14u), roll = 0, yaw;
     sint32 magnitude = component < 0 ? -component : component;
     sint32 cosine = magnitude < 4096 ? (sint16)r_u16(0x8006D67Cu + 2u * (uint32)magnitude) : 0;
-    xport_store_le16(camera + 132u, (uint16)gtos_model_asin((sint16)xport_load_le16(matrix + 10u)));
+    xport_store_le16(camera + 132u, (uint16)sub_80038F60((sint16)xport_load_le16(matrix + 10u)));
     if (cosine) {
-        roll = gtos_model_atan((sint16)xport_load_le16(matrix + 6u), (sint16)xport_load_le16(matrix + 8u));
-        yaw = gtos_model_atan((sint16)xport_load_le16(matrix + 4u), (sint16)xport_load_le16(matrix + 16u));
+        roll = sub_80038FE4((sint16)xport_load_le16(matrix + 6u), (sint16)xport_load_le16(matrix + 8u));
+        yaw = sub_80038FE4((sint16)xport_load_le16(matrix + 4u), (sint16)xport_load_le16(matrix + 16u));
     } else {
-        yaw = gtos_model_atan((sint16)-xport_load_le16(matrix + 2u), (sint16)-xport_load_le16(matrix + 14u));
+        yaw = sub_80038FE4((sint16)-xport_load_le16(matrix + 2u), (sint16)-xport_load_le16(matrix + 14u));
     }
     xport_store_le16(camera + 134u, (uint16)yaw);
     xport_store_le16(camera + 136u, (uint16)roll);
@@ -804,20 +868,52 @@ void gtos_menu_text(uint32 tag, sint32 x, sint32 y, uint32 text)
     gtos_menu_text_spacing(tag, x, y, text, 1u);
 }
 
+uint32 sub_8002A050(uint32 ordering, uint32 corners, uint32 color)
+{
+    uint32 first, second, packet, reverse_x, reverse_y, lane, mask, next;
+    sint32 x0, y0, x1, y1;
+    FUNCTION_MARKER(0x8002A050, "GTOS.EXE");
+    first = r_u32(corners);
+    second = r_u32(corners + 4);
+    x0 = (sint16)first;
+    y0 = (sint32)first >> 16;
+    x1 = (sint16)second;
+    y1 = (sint32)second >> 16;
+    reverse_y = y1 < y0;
+    if (reverse_y) ++y0;
+    else ++y1;
+    packet = r_u32(0x8007A024);
+    w_u32(packet, 0x05000000);
+    reverse_x = x1 < x0;
+    if (reverse_x) ++x0;
+    else ++x1;
+    w_u32(packet + 4, color ^ 0x29000000);
+    w_u16(packet + 8, x0);
+    w_u16(packet + 10, y0);
+    w_u16(packet + 12, x1);
+    w_u16(packet + 14, y0);
+    w_u16(packet + 16, x0);
+    w_u16(packet + 18, y1);
+    w_u16(packet + 20, x1);
+    w_u16(packet + 22, y1);
+    lane = (ordering + 2) & 3;
+    mask = (1u << (lane + 1)) - 1;
+    next = ((uint32)x1 & (0x00FFFFFFu >> (lane * 8))) |
+        (r_masked_u32((ordering + 2) & ~3u, mask) << ((3 - lane) * 8));
+    w_masked_u32((ordering + 2) & ~3u, (packet << 8) >> ((3 - lane) * 8), mask);
+    w_masked_u32(packet, next >> 8, 7);
+    w_u32(0x8007A024, packet + 24);
+    return packet;
+}
+
 void gtos_menu_rectangle(uint32 tag, sint32 x0, sint32 y0, sint32 x1, sint32 y1, uint32 color)
 {
-    uint32 packet = r_u32(0x8007A024u), reverse_x = (sint16)x1 < (sint16)x0;
-    uint32 reverse_y = (sint16)y1 < (sint16)y0;
-    x0 = (sint16)x0 + reverse_x; x1 = (sint16)x1 + !reverse_x;
-    y0 = (sint16)y0 + reverse_y; y1 = (sint16)y1 + !reverse_y;
-    w_u32(packet, 0x05000000u);
-    w_u32(packet + 4u, color ^ 0x29000000u);
-    w_u16(packet + 8u, x0); w_u16(packet + 10u, y0);
-    w_u16(packet + 12u, x1); w_u16(packet + 14u, y0);
-    w_u16(packet + 16u, x0); w_u16(packet + 18u, y1);
-    w_u16(packet + 20u, x1); w_u16(packet + 22u, y1);
-    gtos_packet_link(tag, packet);
-    w_u32(0x8007A024u, packet + 24u);
+    GT_LOCAL_STACK_FRAME frame = gtos_local_stack_push(0x20, 0x8002A050);
+    uint32 corners = frame.address + 0x10;
+    w_u32(corners, ((uint32)x0 & 0xFFFF) | ((uint32)y0 << 16));
+    w_u32(corners + 4, ((uint32)x1 & 0xFFFF) | ((uint32)y1 << 16));
+    sub_8002A050(tag, corners, color);
+    gtos_local_stack_pop(frame);
 }
 
 void gtos_menu_outline(uint32 tag, sint32 x0, sint32 y0, sint32 x1, sint32 y1, uint32 color)
@@ -869,12 +965,19 @@ void gtos_menu_clip(uint32 tag, uint32 offset, uint32 top_left, uint32 bottom_ri
     w_u32(0x8007A024u, packet + 16u);
 }
 
-static uint32 gtos_menu_color(uint32 index, uint32 intensity)
+uint32 sub_80013CBC(uint32 index, sint32 intensity)
 {
-    uint32 table = 0x8004DBB0u + 3u * index;
-    return ((intensity * r_u8(table) / 255u) & 255u) |
-        (((intensity * r_u8(table + 1u) / 255u) & 255u) << 8u) |
-        (((intensity * r_u8(table + 2u) / 255u) & 255u) << 16u);
+    uint32 address, red_product, green_product, blue_product;
+    uint32 red, green, blue;
+    FUNCTION_MARKER(0x80013CBC, "GTOS.EXE");
+    address = 0x8004DBB0 + index * 3;
+    red_product = (uint32)intensity * r_u8(address);
+    green_product = (uint32)intensity * r_u8(address + 1);
+    blue_product = (uint32)intensity * r_u8(address + 2);
+    red = (uint8)((sint32)red_product / 255);
+    green = (uint8)((sint32)green_product / 255);
+    blue = (uint8)((sint32)blue_product / 255);
+    return red | (green << 8) | (blue << 16);
 }
 
 static void gtos_menu_sprite(uint32 tag, uint32 xy, uint32 uv_clut, uint32 size, uint32 color)
@@ -905,256 +1008,381 @@ typedef struct GTOSListDrawOutput {
     sint16 x[24], y[24];
 } GTOSListDrawOutput;
 
-void gtos_menu_binary_draw(uint32 tag, uint32 list, sint32 x, sint32 y,
-    sint32 intensity, uint32 color_flag, uint32 left_motion, uint32 title_below)
+uint32 sub_8001F314(uint32 ordering, uint32 descriptor, sint32 x, sint32 y,
+    sint32 intensity, uint32 color_flag, uint32 reverse, uint32 lower_title)
 {
-    sint32 delay = (sint8)r_u8(list + 13u), gray, center, border;
-    uint32 text, pulse, table;
-    if (delay > 0) w_u8(list + 13u, --delay);
-    x = (sint32)((uint32)x + (uint32)(left_motion ? -(160 * delay / 12) : 160 * delay / 12));
-    center = (sint16)x;
-    y = (sint16)y;
-    gray = (sint32)((uint32)(intensity >> 1) * (uint32)(12 - delay)) / 12;
-    gtos_menu_font(1u, 0u, ((uint32)gray & 255u) * 0x010101u);
-    text = r_u32(list);
-    gtos_menu_text(tag, center - ((sint32)gtos_menu_text_width(1u, text) >> 1),
-        y + (title_below ? 20 : -12), text);
-    text = r_u32(list + 4u);
-    gtos_menu_text(tag, center - (((sint32)gtos_menu_text_width(1u, text) + 96) >> 1), y + 3, text);
-    text = r_u32(list + 8u);
-    gtos_menu_text(tag, center + ((96 - (sint32)gtos_menu_text_width(1u, text)) >> 1), y + 3, text);
-    border = (sint32)((uint32)gray * 51u) >> 7;
-    gtos_menu_outline(tag, x - 96, y, x - 1, y + 15, ((uint32)border & 255u) * 0x010101u);
-    gtos_menu_outline(tag, x, y, x + 95, y + 15, ((uint32)border & 255u) * 0x010101u);
-    if (!delay) {
-        table = 0x8004DC32u + 3u * (uint32)(sint32)(sint8)r_u8(0x8004DC70u);
-        pulse = (uint32)((sint32)((uint32)intensity * r_u8(table)) / 255) & 255u;
-        if (color_flag == 1u) pulse <<= 16u;
-        if (r_u8(list + 12u)) gtos_menu_rectangle(tag, x, y, x + 95, y + 15, pulse);
-        else gtos_menu_rectangle(tag, x - 96, y, x - 1, y + 15, pulse);
+    GT_LOCAL_STACK_FRAME frame;
+    sint32 step, offset, fade, outline_intensity;
+    sint16 left, middle_left, right;
+    uint32 center, center16, text, width, title_y, text_y, corners, color, result;
+    FUNCTION_MARKER(0x8001F314, "GTOS.EXE");
+    frame = gtos_local_stack_push(0x18, 0x8001F314);
+    corners = frame.address + 0x10;
+    step = r_s8(descriptor + 13);
+    if (step > 0) w_u8(descriptor + 13, step - 1);
+    step = r_s8(descriptor + 13);
+    offset = 160 * step / 12;
+    center = reverse ? (uint32)x - (uint32)offset : (uint32)x + (uint32)offset;
+    step = r_s8(descriptor + 13);
+    fade = (sint32)((uint32)(intensity >> 1) * (uint32)(12 - step)) / 12;
+    sub_8002B544(gtmain_menu_gray(fade));
+    sub_8002B460(1);
+    sub_8002B530(0);
+    text = r_u32(descriptor);
+    width = sub_8002B5D0(1, text);
+    title_y = (sint16)y + (lower_title ? 20 : -12);
+    center16 = (sint16)center;
+    sub_8002B6E0(ordering, center16 - (uint32)((sint32)width >> 1), title_y, text);
+    left = center - 96;
+    middle_left = center - 1;
+    text = r_u32(descriptor + 4);
+    right = center + 95;
+    width = sub_8002B5D0(1, text);
+    text_y = (sint16)y + 3;
+    sub_8002B6E0(ordering, center16 - (uint32)((sint32)(width + 96) >> 1), text_y, text);
+    text = r_u32(descriptor + 8);
+    width = sub_8002B5D0(1, text);
+    sub_8002B6E0(ordering, center16 + (uint32)((sint32)(96 - width) >> 1), text_y, text);
+    outline_intensity = (sint32)((uint32)fade * 51) >> 7;
+    w_u16(corners, left);
+    w_u16(corners + 2, y);
+    w_u16(corners + 4, middle_left);
+    w_u16(corners + 6, (uint32)y + 15);
+    color = gtmain_menu_gray(outline_intensity);
+    sub_8002CB00(ordering, corners, color);
+    w_u16(corners, center);
+    w_u16(corners + 2, y);
+    w_u16(corners + 4, right);
+    w_u16(corners + 6, (uint32)y + 15);
+    color = gtmain_menu_gray(outline_intensity);
+    sub_8002CB00(ordering, corners, color);
+    if (!r_s8(descriptor + 13)) {
+        if (r_s8(descriptor + 12)) {
+            w_u16(corners, center);
+            w_u16(corners + 4, right);
+        } else {
+            w_u16(corners, left);
+            w_u16(corners + 4, middle_left);
+        }
+        w_u16(corners + 2, y);
+        w_u16(corners + 6, (uint32)y + 15);
+        color = sub_80013F2C(2, intensity) & 255;
+        if (color_flag == 1) color <<= 16;
+        sub_8002A050(ordering, corners, color);
     }
-    gtos_menu_rectangle(tag, x - 96, y, x + 95, y + 15, 0x02000000u);
-    gtos_menu_draw_mode(tag, 512u);
+    w_u16(corners, center - 96);
+    w_u16(corners + 2, y);
+    w_u16(corners + 4, center + 95);
+    w_u16(corners + 6, (uint32)y + 15);
+    sub_8002A050(ordering, corners, 0x02000000);
+    result = sub_8002A00C(ordering, 512);
+    gtos_local_stack_pop(frame);
+    return result;
 }
 
-static uint32 gtos_menu_selection_color(uint32 intensity)
+uint32 sub_80013E60(sint32 intensity)
 {
-    uint32 table = 0x8004DC30u + 3u * (uint32)(sint32)(sint8)r_u8(0x8004DC70u);
-    return ((intensity * r_u8(table) / 255u) & 255u) |
-        (((intensity * r_u8(table + 1u) / 255u) & 255u) << 8u) |
-        (((intensity * r_u8(table + 2u) / 255u) & 255u) << 16u);
+    uint32 address, red_product, green_product, blue_product;
+    uint32 red, green, blue;
+    FUNCTION_MARKER(0x80013E60, "GTOS.EXE");
+    address = 0x8004DC30 + (uint32)r_s8(0x8004DC70) * 3;
+    red_product = (uint32)intensity * r_u8(address);
+    green_product = (uint32)intensity * r_u8(address + 1);
+    blue_product = (uint32)intensity * r_u8(address + 2);
+    red = (uint8)((sint32)red_product / 255);
+    green = (uint8)((sint32)green_product / 255);
+    blue = (uint8)((sint32)blue_product / 255);
+    return red | (green << 8) | (blue << 16);
 }
 
 static void gtos_menu_arrow(uint32 tag, sint32 x, sint32 y, uint32 color, uint32 down)
 {
-    uint32 packet = r_u32(0x8007A024u);
-    w_u32(packet, 0x04000000u);
-    w_u32(packet + 4u, (color & 0xFFFFFFu) | 0x20000000u);
-    if (down) {
-        w_u16(packet + 8u, x - 6); w_u16(packet + 10u, y - 6);
-        w_u16(packet + 12u, x + 6); w_u16(packet + 14u, y - 6);
-        w_u16(packet + 16u, x); w_u16(packet + 18u, y);
-    } else {
-        w_u16(packet + 8u, x); w_u16(packet + 10u, y);
-        w_u16(packet + 12u, x + 6); w_u16(packet + 14u, y + 6);
-        w_u16(packet + 16u, x - 6); w_u16(packet + 18u, y + 6);
-    }
-    gtos_packet_link(tag, packet);
-    w_u32(0x8007A024u, packet + 20u);
+    if (down) sub_8001EDAC(tag, x, y, color);
+    else sub_8001ED64(tag, x, y, color);
 }
 
-static void gtos_menu_image(uint32 data, uint32 tag, sint32 x, sint32 y, uint32 intensity)
+uint32 sub_8001E4F4(uint32 image, uint32 ordering, sint32 x, sint32 y, uint32 intensity)
 {
-    uint32 color = (intensity & 255u) * 0x010101u | 0x01000000u;
-    gtos_menu_sprite(tag, ((uint32)y << 16u) | (uint16)x,
-        r_u32(data + 4u), r_u32(data + 12u), color);
-    gtos_menu_draw_mode(tag, r_u16(data) | 0x220u);
+    uint32 color, texture, size;
+    FUNCTION_MARKER(0x8001E4F4, "GTOS.EXE");
+    color = (intensity & 255) * 0x010101 | 0x01000000;
+    texture = r_u32(image + 4);
+    size = r_u32(image + 12);
+    sub_8002C26C(ordering, ((uint32)y << 16) | (uint16)x, texture, size, color);
+    return sub_8002A00C(ordering, r_u16(image) | 0x220);
 }
 
-static void gtos_menu_scaled_image(uint32 data, uint32 tag, sint32 x, sint32 y,
-    uint32 intensity, uint32 scale)
+uint32 sub_8001E56C(uint32 descriptor, uint32 ordering, sint16 x, sint16 y, uint8 intensity, sint32 scale)
 {
-    uint32 packet = r_u32(0x8007A024u), uv = r_u32(data + 4u);
-    uint32 width = r_u16(data + 8u), height = r_u16(data + 10u);
-    uint32 u = uv & 255u, v = (uv >> 8u) & 255u;
-    uint32 right_u = (u + width - 1u) & 255u, bottom_v = (v + height - 1u) & 255u;
-    sint32 right = x + ((sint32)(scale * width) >> 7u);
-    sint32 bottom = y + ((sint32)(scale * height) >> 7u);
-    w_u32(packet, 0x09000000u);
-    w_u32(packet + 4u, (intensity & 255u) * 0x010101u | 0x2C000000u);
-    w_u16(packet + 8u, (uint16)x); w_u16(packet + 10u, (uint16)y);
-    w_u32(packet + 12u, uv);
-    w_u16(packet + 16u, (uint16)right); w_u16(packet + 18u, (uint16)y);
-    w_u32(packet + 20u, right_u | (v << 8u) | ((uint32)r_u16(data) << 16u));
-    w_u16(packet + 24u, (uint16)x); w_u16(packet + 26u, (uint16)bottom);
-    w_u32(packet + 28u, u | (bottom_v << 8u));
-    w_u16(packet + 32u, (uint16)right); w_u16(packet + 34u, (uint16)bottom);
-    w_u32(packet + 36u, right_u | (bottom_v << 8u));
-    gtos_packet_link(tag, packet);
-    w_u32(0x8007A024u, packet + 40u);
+    uint32 width, uv, height, packet, product_x, product_y, u, v, result, clut;
+    FUNCTION_MARKER(0x8001E56C, "GTOS.EXE");
+    width = r_u16(descriptor + 8);
+    uv = r_u32(descriptor + 4);
+    product_x = (uint32)scale * width;
+    height = r_u16(descriptor + 10);
+    packet = r_u32(0x8007A024);
+    w_u32(packet, 0x09000000);
+    w_u32(packet + 4, (uint32)intensity * 0x010101 | 0x2C000000);
+    w_u16(packet + 8, x);
+    product_y = (uint32)scale * height;
+    w_u16(packet + 10, y);
+    w_u16(packet + 18, y);
+    w_u16(packet + 24, x);
+    w_u32(packet + 12, uv);
+    w_u16(packet + 16, (uint32)(sint32)x + (uint32)((sint32)product_x >> 7));
+    w_u16(packet + 32, (uint32)(sint32)x + (uint32)((sint32)product_x >> 7));
+    u = uv & 255;
+    v = (uv >> 8) & 255;
+    w_u16(packet + 26, (uint32)(sint32)y + (uint32)((sint32)product_y >> 7));
+    w_u16(packet + 34, (uint32)(sint32)y + (uint32)((sint32)product_y >> 7));
+    width = r_u16(descriptor + 8);
+    clut = (uint32)r_s16(descriptor);
+    w_u32(packet + 20, ((u + width - 1) & 255) | (v << 8) | (clut << 16));
+    height = r_u16(descriptor + 10);
+    w_u32(packet + 28, u | (((v + height - 1) & 255) << 8));
+    width = r_u16(descriptor + 8);
+    height = r_u16(descriptor + 10);
+    w_u32(packet + 36, ((u + width - 1) & 255) | (((v + height - 1) & 255) << 8));
+    result = gt_packet_partial_ordering_link(ordering, packet);
+    w_u32(0x8007A024, packet + 40);
+    return result;
 }
 
 static void gtos_menu_horizontal_arrow(uint32 tag, sint32 x, sint32 y, uint32 color, uint32 right)
 {
-    uint32 packet = r_u32(0x8007A024u);
-    w_u32(packet, 0x04000000u);
-    w_u32(packet + 4u, (color & 0xFFFFFFu) | 0x20000000u);
-    w_u16(packet + 8u, right ? x - 6 : x);
-    w_u16(packet + 10u, right ? y - 6 : y);
-    w_u16(packet + 12u, right ? x : x + 6);
-    w_u16(packet + 14u, right ? y : y - 6);
-    w_u16(packet + 16u, right ? x - 6 : x + 6);
-    w_u16(packet + 18u, y + 6);
-    gtos_packet_link(tag, packet);
-    w_u32(0x8007A024u, packet + 20u);
+    if (right) sub_8001EDF4(tag, x, y, color);
+    else sub_8001EE3C(tag, x, y, color);
 }
 
-void gtos_menu_category_draw(GTOSCategoryDrawOutput *output, uint32 tag, uint32 list,
+uint32 sub_80024170(uint32 output, uint32 ordering, uint32 selector,
     sint32 x, sint32 y, sint32 intensity, uint32 flags)
 {
-    sint32 old_x = (sint16)x, old_y = (sint16)y;
-    sint32 current_x = old_x, current_y = old_y, old_intensity = 0, current_intensity = intensity;
-    sint32 motion = (sint8)r_u8(list + 14u), timer = (sint8)r_u8(list + 15u);
-    sint32 width = (sint16)r_u16(list + 2u), height = (sint16)r_u16(list + 4u);
-    uint32 items = r_u32(list + 8u), color = gtos_menu_selection_color((uint32)intensity);
-    output->previous = -1;
-    if (motion) {
-        output->previous = (sint8)r_u8(list + 13u);
-        if (motion >= 1 && motion <= 4) {
-            old_intensity = (sint32)((uint32)intensity * (uint32)(12 - timer)) / 12;
-            if (motion == 1) { old_x = (sint16)(x + width * timer / 12); current_x = (sint16)(old_x - width); }
-            if (motion == 2) { old_x = (sint16)(x - width * timer / 12); current_x = (sint16)(old_x + width); }
-            if (motion == 3) { old_y = (sint16)(y + height * timer / 12); current_y = (sint16)(old_y - height); }
-            if (motion == 4) { old_y = (sint16)(y - height * timer / 12); current_y = (sint16)(old_y + height); }
+    sint16 previous_x = x, current_x = x, previous_y = y, current_y = y;
+    sint32 previous_intensity = 0, current_intensity = intensity;
+    sint32 mode, stride, step, offset;
+    uint32 color, descriptor, coordinate, orientation, result;
+    FUNCTION_MARKER(0x80024170, "GTOS.EXE");
+    color = sub_80013CBC(0, intensity);
+    w_u8(output + 1, 255);
+    mode = r_s8(selector + 14);
+    if (mode) {
+        w_u8(output + 1, r_u8(selector + 13));
+        mode = r_s8(selector + 14);
+        if (mode >= 1 && mode <= 4) {
+            stride = r_s16(selector + (mode <= 2 ? 2 : 4));
+            step = r_s8(selector + 15);
+            offset = stride * step / 12;
+            previous_intensity = (sint32)((uint32)intensity * (uint32)(12 - step)) / 12;
+            if (mode == 1) {
+                coordinate = (uint32)x + (uint32)offset;
+                previous_x = coordinate;
+                current_x = coordinate - (uint32)stride;
+            } else if (mode == 2) {
+                coordinate = (uint32)x - (uint32)offset;
+                previous_x = coordinate;
+                current_x = coordinate + (uint32)stride;
+            } else if (mode == 3) {
+                coordinate = (uint32)y + (uint32)offset;
+                previous_y = coordinate;
+                current_y = coordinate - (uint32)stride;
+            } else {
+                coordinate = (uint32)y - (uint32)offset;
+                previous_y = coordinate;
+                current_y = coordinate + (uint32)stride;
+            }
         }
-        gtos_menu_category_entry(tag, items + 12u * (uint32)(sint32)output->previous,
-            old_x, old_y, (uint32)(old_intensity >> 1));
-        current_intensity = 255 * timer / 12;
-    } else if (!(r_u8(list + 12u) & 32u) && r_u8(0x8004DC79u) && (flags & 1u)) {
-        uint32 orientation = r_u8(list + 12u) & 31u;
-        if (orientation == 0u) {
-            gtos_menu_horizontal_arrow(tag, (sint16)x - (width >> 1) - 12, (sint16)y, color, 0u);
-            gtos_menu_horizontal_arrow(tag, (sint16)x + (width >> 1) + 12, (sint16)y, color, 1u);
-        } else if (orientation == 1u) {
-            gtos_menu_arrow(tag, (sint16)x, (sint16)y - (height >> 1) - 12, color, 0u);
-            gtos_menu_arrow(tag, (sint16)x, (sint16)y + (height >> 1) + 12, color, 1u);
-        }
-        gtos_menu_draw_mode(tag, 544u);
-    }
-    output->current = (sint8)r_u8(list + 1u);
-    gtos_menu_category_entry(tag, items + 12u * (uint32)(sint32)output->current,
-        current_x, current_y, (uint32)(current_intensity >> 1));
-    output->x = current_x; output->y = current_y;
-    output->previous_x = old_x; output->previous_y = old_y;
-    output->intensity = (uint8)current_intensity;
-    output->previous_intensity = (uint8)old_intensity;
-}
-
-void gtos_menu_category_entry(uint32 tag, uint32 entry, sint32 x, sint32 y, uint32 intensity)
-{
-    uint32 kind = r_u8(entry) & 63u, image = r_u32(entry + 4u);
-    sint32 width, height;
-    if (kind > 2u) return;
-    width = r_u16(image + 8u);
-    height = r_u16(image + 10u);
-    if (kind == 0u) {
-        uint32 scale = r_u32(entry + 8u);
-        sint32 dx = (sint32)(scale * (uint32)(width >> 1)) >> 7;
-        sint32 dy = (sint32)(scale * (uint32)(height >> 1)) >> 7;
-        gtos_menu_scaled_image(image, tag, (sint32)((uint32)x - (uint32)dx),
-            (sint32)((uint32)y - (uint32)dy), intensity, scale);
-    } else if (kind == 1u) {
-        gtos_menu_image(image, tag, x - (width >> 1), y - (height >> 1), intensity);
+        step = r_s8(selector + 13);
+        descriptor = r_u32(selector + 8) + (uint32)step * 12;
+        sub_80023FD0(ordering, descriptor, previous_x, previous_y, previous_intensity >> 1);
+        step = r_s8(selector + 15);
+        current_intensity = 255 * step / 12;
     } else {
-        uint32 text = r_u32(entry + 8u);
-        sint32 left = x - (((sint32)gtos_menu_text_width(2u, text) + width) >> 1);
-        sint32 top = y - (height >> 1);
-        gtos_menu_font(2u, 2u, (intensity & 255u) * 0x010101u);
-        gtos_menu_text(tag, left + width, top, text);
-        gtos_menu_image(image, tag, left, top, intensity);
+        orientation = r_u8(selector + 12);
+        if (!(orientation & 32) && r_s8(0x8004DC79) && (flags & 1)) {
+            orientation &= 31;
+            if (orientation == 1) {
+                offset = r_s16(selector + 4) >> 1;
+                sub_8001ED64(ordering, (sint16)x, (sint16)y - offset - 12, color);
+                offset = r_s16(selector + 4) >> 1;
+                sub_8001EDAC(ordering, (sint16)x, (sint16)y + offset + 12, color);
+            } else if (!orientation) {
+                offset = r_s16(selector + 2) >> 1;
+                sub_8001EE3C(ordering, (sint16)x - offset - 12, (sint16)y, color);
+                offset = r_s16(selector + 2) >> 1;
+                sub_8001EDF4(ordering, (sint16)x + offset + 12, (sint16)y, color);
+            }
+            sub_8002A00C(ordering, 544);
+        }
     }
+    step = r_s8(selector + 1);
+    descriptor = r_u32(selector + 8) + (uint32)step * 12;
+    sub_80023FD0(ordering, descriptor, current_x, current_y, current_intensity >> 1);
+    result = r_u8(selector + 1);
+    w_u16(output + 2, current_x);
+    w_u16(output + 4, current_y);
+    w_u8(output + 10, current_intensity);
+    w_u16(output + 6, previous_x);
+    w_u16(output + 8, previous_y);
+    w_u8(output + 11, previous_intensity);
+    w_u8(output, result);
+    return result;
 }
 
-void gtos_menu_drivetrain(uint32 kind, uint32 tag, sint32 x, sint32 y, uint32 intensity)
+uint32 sub_80023FD0(uint32 ordering, uint32 descriptor, sint32 x, sint32 y, sint32 intensity)
 {
-    uint32 image;
+    uint32 kind, sprite, width, height, scale, text, text_width;
+    sint32 left, top;
+    FUNCTION_MARKER(0x80023FD0, "GTOS.EXE");
+    kind = r_u8(descriptor) & 63;
+    if (!kind) {
+        sprite = r_u32(descriptor + 4);
+        width = r_u16(sprite + 8);
+        scale = r_u32(descriptor + 8);
+        height = r_u16(sprite + 10);
+        left = (uint32)x - (uint32)((sint32)(scale * (width >> 1)) >> 7);
+        top = (uint32)y - (uint32)((sint32)(scale * (height >> 1)) >> 7);
+        return sub_8001E56C(sprite, ordering, (sint16)left, (sint16)top, intensity, scale);
+    }
+    if (kind == 1) {
+        sprite = r_u32(descriptor + 4);
+        width = r_u16(sprite + 8);
+        height = r_u16(sprite + 10);
+        left = (uint32)x - (width >> 1);
+        top = (uint32)y - (height >> 1);
+        return sub_8001E4F4(sprite, ordering, left, top, intensity);
+    }
+    if (kind != 2) return 2;
+    sub_8002B544(gtmain_menu_gray(intensity));
+    sub_8002B460(2);
+    sub_8002B530(2);
+    text = r_u32(descriptor + 8);
+    sprite = r_u32(descriptor + 4);
+    text_width = sub_8002B5D0(2, text);
+    width = r_u16(sprite + 8);
+    height = r_u16(sprite + 10);
+    left = (uint32)x - (uint32)((sint32)(text_width + width) >> 1);
+    top = (uint32)y - (height >> 1);
+    sub_8002B6E0(ordering, (uint32)left + width, top, text);
+    return sub_8001E4F4(sprite, ordering, left, top, intensity);
+}
+
+uint32 sub_800191F8(uint32 kind, uint32 ordering, sint32 x, sint32 y, uint32 intensity)
+{
+    uint32 image, width, second_width;
+    FUNCTION_MARKER(0x800191F8, "GTOS.EXE");
+    if (kind >= 5) return 0;
     switch (kind) {
-    case 4u:
-        gtos_menu_image(0x8004DEC0u, tag,
-            x - r_u16(0x8004DEC8u) - r_u16(0x8004DEB8u), y, intensity);
-        image = 0x8004DEB0u;
+    case 0: return 0x800192D0;
+    case 4:
+        width = r_u16(0x8004DEC8);
+        second_width = r_u16(0x8004DEB8);
+        sub_8001E4F4(0x8004DEC0, ordering,
+            (sint32)((uint32)x - width - second_width), y, intensity);
+        image = 0x8004DEB0;
         break;
-    case 1u: image = 0x8004DEB0u; break;
-    case 2u: image = 0x8004DEC0u; break;
-    case 3u: image = 0x8004DED0u; break;
-    default: return;
+    case 1: image = 0x8004DEB0; break;
+    case 2: image = 0x8004DEC0; break;
+    default: image = 0x8004DED0; break;
     }
-    gtos_menu_image(image, tag, x - r_u16(image + 8u), y, intensity);
+    width = r_u16(image + 8);
+    return sub_8001E4F4(image, ordering, (sint32)((uint32)x - width), y, intensity);
 }
 
-void gtos_menu_stat_bar(uint32 tag, sint32 x, sint32 y, sint32 intensity,
-    sint32 value, sint32 limit)
+uint32 sub_80018E4C(uint32 ordering, sint32 x, sint32 y, sint32 intensity, sint32 value, sint32 limit)
 {
-    sint32 amount = value < limit ? value : limit;
-    sint32 shade = (sint32)((uint32)intensity * 40u) / 255;
-    uint32 gray = ((uint32)shade & 255u) * 0x010101u, i;
-    for (i = 1u; i <= 4u; ++i) {
-        sint32 marker = (sint32)((uint32)x + 8u * i);
-        gtos_menu_rectangle(tag, marker, y, marker, (sint32)((uint32)y + 6u), gray);
+    GT_LOCAL_STACK_FRAME frame;
+    uint32 corners, line, color, red, blue, result, width;
+    sint32 amount, shade;
+    FUNCTION_MARKER(0x80018E4C, "GTOS.EXE");
+    amount = limit < value ? limit : value;
+    shade = (sint32)((uint32)intensity * 40) / 255;
+    frame = gtos_local_stack_push(0x18, 0x80018E4C);
+    corners = frame.address + 0x10;
+    for (line = 1; line <= 4; ++line) {
+        w_u16(corners, (uint32)x + line * 8);
+        w_u16(corners + 2, y);
+        w_u16(corners + 4, (uint32)x + line * 8);
+        w_u16(corners + 6, (uint32)y + 6);
+        color = gtmain_menu_gray(shade);
+        sub_8002A050(ordering, corners, color);
     }
     if (amount > 0) {
-        sint32 width = (sint32)((uint32)amount * 40u) / 255;
-        uint32 red = (uint32)((sint32)((uint32)amount * (uint32)intensity) / 255) & 255u;
-        uint32 blue = (uint32)((sint32)((255u - (uint32)amount) * (uint32)intensity) / 255) & 255u;
-        gtos_menu_rectangle(tag, x, y, (sint32)((uint32)x + (uint32)width - 1u),
-            (sint32)((uint32)y + 6u), red | (blue << 16u));
+        width = (uint32)((sint32)((uint32)amount * 40) / 255);
+        w_u16(corners, x);
+        w_u16(corners + 2, y);
+        w_u16(corners + 6, (uint32)y + 6);
+        w_u16(corners + 4, (uint32)x + width - 1);
+        red = (uint8)((sint32)((uint32)amount * (uint32)intensity) / 255);
+        blue = (uint8)((sint32)((255u - (uint32)amount) * (uint32)intensity) / 255);
+        sub_8002A050(ordering, corners, red | (blue << 16));
     }
-    gtos_menu_rectangle(tag, x, y, (sint32)((uint32)x + 39u),
-        (sint32)((uint32)y + 6u), gray);
+    w_u16(corners, x);
+    w_u16(corners + 2, y);
+    w_u16(corners + 4, (uint32)x + 39);
+    w_u16(corners + 6, (uint32)y + 6);
+    color = gtmain_menu_gray((sint32)((uint32)intensity * 40) / 255);
+    result = sub_8002A050(ordering, corners, color);
+    gtos_local_stack_pop(frame);
+    return result;
 }
 
-void gtos_menu_stats(uint32 tag, uint32 rows, sint32 x, sint32 y, sint32 intensity, sint32 selected)
+uint32 sub_80019084(uint32 ordering, uint32 rows, sint32 x, sint32 y, sint32 intensity, sint32 selected)
 {
-    uint32 row = rows + 4u * (uint32)selected, counter = r_u8(row), i;
+    uint32 row, counter, value;
     sint32 limit;
-    if (counter < 27u) w_u8(row, ++counter);
+    FUNCTION_MARKER(0x80019084, "GTOS.EXE");
+    row = rows + 4 * (uint32)selected;
+    counter = r_u8(row);
+    if (counter < 27) w_u8(row, counter + 1);
+    counter = r_u8(row);
     limit = (sint32)counter - 12;
     if (limit < 0) limit = 0;
     limit *= 17;
-    for (i = 0u; i < 3u; ++i)
-        gtos_menu_stat_bar(tag, (sint32)((uint32)x + 75u),
-            (sint32)((uint32)y + 9u * i), intensity, r_u8(row + i + 1u), limit);
-    gtos_menu_font(1u, 0u, ((uint32)(intensity >> 2) & 255u) * 0x010101u);
-    gtos_menu_text_spacing(tag, x - 2, y - 1, 0x80078AABu, 0u);
-    gtos_menu_text_spacing(tag, x - 2, y + 8, 0x80078AB9u, 0u);
-    gtos_menu_text_spacing(tag, x - 2, y + 17, 0x80078AC6u, 0u);
+    value = r_u8(row + 1);
+    sub_80018E4C(ordering, (sint32)((uint32)x + 75), y, intensity, value, limit);
+    value = r_u8(row + 2);
+    sub_80018E4C(ordering, (sint32)((uint32)x + 75), (sint32)((uint32)y + 9), intensity, value, limit);
+    value = r_u8(row + 3);
+    sub_80018E4C(ordering, (sint32)((uint32)x + 75), (sint32)((uint32)y + 18), intensity, value, limit);
+    sub_8002B544(gtmain_menu_gray(intensity >> 2));
+    sub_8002B460(1);
+    sub_8002B530(0);
+    sub_8001F16C(ordering, (sint32)((uint32)x - 2), (sint32)((uint32)y - 1), 0x80078AAB, 0);
+    sub_8001F16C(ordering, (sint32)((uint32)x - 2), (sint32)((uint32)y + 8), 0x80078AB9, 0);
+    return sub_8001F16C(ordering, (sint32)((uint32)x - 2), (sint32)((uint32)y + 17), 0x80078AC6, 0);
 }
 
-void gtos_menu_number(char *output, sint32 value, uint32 suffix)
+uint32 sub_8001E1BC(uint32 destination, sint32 value, uint32 suffix)
 {
-    sint32 digit, written = 0;
-    uint32 character;
-    /* Preserve the original conversion before extracting decimal digits */
-    value = (sint32)((uint32)value * 1000u) / 1014;
-    digit = value / 1000;
-    if (digit > 0) { *output++ = (char)(digit + 48); value -= 1000 * digit; written = 1; }
-    digit = value / 100;
-    if (digit >= 1 || written) { *output++ = (char)(digit + 48); value %= 100; written = 1; }
-    digit = value / 10;
-    if (digit >= 1 || written) { *output++ = (char)(digit + 48); value %= 10; }
-    *output++ = (char)(value + 48);
-    do { character = r_u8(suffix++); *output++ = (char)character; } while (character);
+    sint32 product, high, scaled, thousands;
+    sint64 wide;
+    FUNCTION_MARKER(0x8001E1BC, "GTOS.EXE");
+    product = (sint32)((uint32)value * 1000);
+    wide = (sint64)product * 0x2050C9F9;
+    high = (sint32)((uint64)wide >> 32);
+    scaled = (sint32)((uint32)(high >> 7) - (uint32)(product >> 31));
+    wide = (sint64)scaled * 0x10624DD3;
+    high = (sint32)((uint64)wide >> 32);
+    thousands = (sint32)((uint32)(high >> 6) - (uint32)(scaled >> 31));
+    return sub_8001E1FC(destination, scaled, suffix, thousands);
 }
 
-void gtos_menu_text_cells(uint32 tag, sint32 x, sint32 y, const char *text, sint32 cell_width, uint32 font)
+uint32 sub_8001E108(uint32 ordering, sint32 x, sint32 y, uint32 text, sint32 cell_width, sint32 font)
 {
-    while (*text) {
-        sint32 width;
-        w_u8(0x8004C210u, (uint8)*text++);
-        width = (sint32)gtos_menu_text_width(font, 0x8004C210u);
-        gtos_menu_text(tag, (sint32)((uint32)x + (uint32)((cell_width - width) >> 1)), y, 0x8004C210u);
+    sint32 character, gap;
+    uint32 width;
+    FUNCTION_MARKER(0x8001E108, "GTOS.EXE");
+    character = r_s8(text);
+    while (character) {
+        w_u8(0x8004C210, character);
+        ++text;
+        width = sub_8002B5D0(font, 0x8004C210);
+        gap = (sint32)((uint32)cell_width - width);
+        sub_8002B6E0(ordering, (uint32)x + (uint32)(gap >> 1), y, 0x8004C210);
         x = (sint32)((uint32)x + (uint32)cell_width);
+        character = r_s8(text);
     }
+    return 0;
 }
 
 static void gtos_menu_character(uint32 tag, sint32 x, sint32 y, uint8 character)
@@ -1172,158 +1400,240 @@ static void gtos_menu_character(uint32 tag, sint32 x, sint32 y, uint8 character)
     w_u32(0x8007A024u, packet + 20u);
 }
 
-void gtos_menu_car_facts(uint32 tag, sint32 category, sint32 selected,
-    sint32 number_x, sint32 number_y, sint32 class_x, sint32 class_y, sint32 intensity, uint32 small)
+uint32 sub_800192F0(uint32 ordering, sint32 category, sint32 selected, sint32 number_x,
+    sint32 number_y, sint32 class_x, sint32 class_y, sint32 intensity, uint32 small)
 {
-    uint32 data = 0x8004DF2Cu + 40u * (uint32)category + 10u * (uint32)selected;
-    uint32 flags = r_u8(data + 1u), badge = 0x8004DEE0u + (flags & 48u);
-    uint32 label_font = small ? 1u : 2u, class_font = small ? 2u : 3u;
-    uint32 cursor = 0x80078AA4u, length = 0u;
-    sint32 label_width;
-    char number[16];
-    gtos_menu_font(2u, 0u, ((uint32)intensity & 255u) * 0x010101u);
-    gtos_menu_number(number, (sint16)r_u16(data + 8u), 0x80077AEEu);
-    gtos_menu_text_cells(tag, number_x, number_y, number, 10, 2u);
-    gtos_menu_image(badge, tag, number_x - r_u16(badge + 8u), number_y, (uint32)intensity);
-    gtos_menu_font(label_font, 0u, ((uint32)(intensity >> 1) & 255u) * 0x010101u);
-    gtos_menu_text_spacing(tag, class_x, class_y, cursor, 0u);
-    while (r_u8(cursor++)) ++length;
-    label_width = (sint32)(gtos_menu_text_width(label_font, 0x80078AA4u) - length);
-    gtos_menu_font(class_font, 0u, ((uint32)intensity & 255u) * 0x010101u);
-    gtos_menu_character(tag, class_x + label_width + 2, class_y - 7, (uint8)((flags >> 6u) + 65u));
+    GT_LOCAL_STACK_FRAME frame;
+    uint32 data, flags, badge, label_font, class_font, text, width, result;
+    FUNCTION_MARKER(0x800192F0, "GTOS.EXE");
+    label_font = small ? 1 : 2;
+    class_font = small ? 2 : 3;
+    data = 0x8004DF2C + 40 * (uint32)category + 10 * (uint32)selected;
+    flags = r_u8(data + 1);
+    frame = gtos_local_stack_push(0x28, 0x800192F0);
+    text = frame.address + 0x18;
+    sub_8002B544(gtmain_menu_gray(intensity));
+    sub_8002B460(2);
+    sub_8002B530(0);
+    sub_8001E1BC(text, r_s16(data + 8), 0x80077AEE);
+    sub_8001E108(ordering, number_x, number_y, text, 10, 2);
+    badge = 0x8004DEE0 + (flags & 0x30);
+    width = r_u16(badge + 8);
+    sub_8001E4F4(badge, ordering, (sint32)((uint32)number_x - width), number_y, intensity);
+    w_u8(text, (flags >> 6) + 65);
+    w_u8(text + 1, 0);
+    sub_8002B544(gtmain_menu_gray(intensity >> 1));
+    sub_8002B460(label_font);
+    sub_8001F16C(ordering, class_x, class_y, 0x80078AA4, 0);
+    width = sub_8001F1B4(label_font, 0x80078AA4, 0);
+    sub_8002B460(class_font);
+    sub_8002B544(gtmain_menu_gray(intensity));
+    result = sub_8002B6E0(ordering, (uint32)class_x + width + 2, (uint32)class_y - 7, text);
+    gtos_local_stack_pop(frame);
+    return result;
 }
 
-void gtos_menu_car_details(uint32 tag, const GTOSCategoryDrawOutput *output, uint32 rows,
-    uint32 player, uint32 badges, sint32 badge_x, sint32 badge_y, sint32 number_x,
-    sint32 number_y, uint32 small, sint32 class_x, sint32 class_y, sint32 stats_x, sint32 stats_y)
+uint32 sub_800194B8(uint32 ordering, uint32 output, uint32 rows, uint32 player,
+    uint32 badges, sint32 badge_x, sint32 badge_y, sint32 number_x, sint32 number_y,
+    uint32 small, sint32 class_x, sint32 class_y, sint32 stats_x, sint32 stats_y)
 {
-    sint32 category = (sint8)r_u8(0x800787D3u + player), pass;
-    for (pass = 0; pass < 2; ++pass) {
-        sint32 selected = pass ? output->current : output->previous;
-        sint32 x = pass ? output->x : output->previous_x;
-        uint32 intensity = pass ? output->intensity : output->previous_intensity;
-        if (!pass && selected < 0) continue;
+    uint32 intensity, flags;
+    sint32 selected, category, position;
+    FUNCTION_MARKER(0x800194B8, "GTOS.EXE");
+    intensity = r_u8(output + 11) >> 1;
+    selected = r_s8(output + 1);
+    if (selected >= 0) {
         if (badges) {
-            uint32 data = 0x8004DF2Du + 40u * (uint32)category + 10u * (uint32)selected;
-            gtos_menu_drivetrain(r_u8(data) & 15u, tag, x + badge_x, badge_y, intensity >> 1u);
+            category = r_s8(0x800787D3 + player);
+            position = r_s16(output + 6);
+            flags = r_u8(0x8004DF2D + 40 * (uint32)category + 10 * (uint32)selected);
+            sub_800191F8(flags & 15, ordering, (sint32)((uint32)position + (uint32)badge_x), badge_y, intensity);
         }
-        if ((sint8)r_u8(0x800792B0u + player) == 1) {
-            gtos_menu_car_facts(tag, category, selected, x + number_x, number_y,
-                x + class_x, class_y, (sint32)(intensity >> 1u), small);
-            gtos_menu_stats(tag, rows, x + stats_x, stats_y, (sint32)intensity, selected);
+        if (r_s8(0x800792B0 + player) == 1) {
+            category = r_s8(0x800787D3 + player);
+            selected = r_s8(output + 1);
+            position = r_s16(output + 6);
+            sub_800192F0(ordering, category, selected, (sint32)((uint32)position + (uint32)number_x), number_y,
+                (sint32)((uint32)r_s16(output + 6) + (uint32)class_x), class_y, intensity, small);
+            position = r_s16(output + 6);
+            flags = r_u8(output + 11);
+            selected = r_s8(output + 1);
+            sub_80019084(ordering, rows, (sint32)((uint32)position + (uint32)stats_x), stats_y, flags, selected);
         }
     }
+    intensity = r_u8(output + 10) >> 1;
+    if (badges) {
+        selected = r_s8(output);
+        category = r_s8(0x800787D3 + player);
+        position = r_s16(output + 2);
+        flags = r_u8(0x8004DF2D + 40 * (uint32)category + 10 * (uint32)selected);
+        sub_800191F8(flags & 15, ordering, (sint32)((uint32)position + (uint32)badge_x), badge_y, intensity);
+    }
+    if (r_s8(0x800792B0 + player) != 1) return 1;
+    category = r_s8(0x800787D3 + player);
+    selected = r_s8(output);
+    position = r_s16(output + 2);
+    sub_800192F0(ordering, category, selected, (sint32)((uint32)position + (uint32)number_x), number_y,
+        (sint32)((uint32)r_s16(output + 2) + (uint32)class_x), class_y, intensity, small);
+    position = r_s16(output + 2);
+    flags = r_u8(output + 10);
+    selected = r_s8(output);
+    return sub_80019084(ordering, rows, (sint32)((uint32)position + (uint32)stats_x), stats_y, flags, selected);
 }
 
-static void gtos_menu_list_draw(uint32 tag, uint32 list, sint32 x, sint32 y,
-    uint32 intensity, GTOSListDrawOutput *output)
+sint32 sub_80022BC0(uint32 ordering, uint32 selector, uint32 x, uint32 y,
+    uint32 framebuffer, sint32 intensity, uint32 publish, uint32 output)
 {
-    sint32 visible = (sint8)r_u8(list + 2u), selected = (sint8)r_u8(list + 1u);
-    sint32 count = (sint8)r_u8(list), first = selected - visible / 2, old_first;
-    sint32 last, delta = (sint8)r_u8(list + 9u) + (sint8)r_u8(list + 10u);
-    sint32 extra = (sint8)r_u8(list + 3u), fade_out = 0, fade_in = 0, scroll_offset = 0;
-    uint32 alignment = r_u8(list + 8u) & 31u, row = 0u;
-    sint32 cursor_y = (uint16)y, index;
-    w_u8(0x80079FFFu, 0x64u);
-    if (first < 0) first = 0;
-    if (count < first + visible) first = count - visible;
-    last = first + visible;
-    old_first = (sint8)r_u8(list + 12u) - visible / 2;
-    if (old_first < 0) old_first = 0;
-    if (count < old_first + visible) old_first = count - visible;
-    if (first != old_first) {
-        w_u8(list + 13u, old_first < first ? 3u : 4u);
-        w_u8(list + 14u, 8u);
+    GT_LOCAL_STACK_FRAME frame;
+    sint32 count, half, selected, stride, spacing, start, end, target, total;
+    sint32 first = 0, last = 0, offset = 0, remaining, direction, brightness, font;
+    uint32 position, align, muted, cursor, index = 0, type, resource, width, scale;
+    uint32 draw_x, color, corners;
+    FUNCTION_MARKER(0x80022BC0, "GTOS.EXE");
+    frame = gtos_local_stack_push(0x20, 0x80022BC0);
+    corners = frame.address + 0x18;
+    sub_8002B530(0);
+    count = r_s8(selector + 2);
+    position = (uint16)y;
+    half = count / 2;
+    selected = r_s8(selector + 1);
+    stride = r_s8(selector + 9);
+    stride += r_s8(selector + 10);
+    align = r_u8(selector + 8);
+    muted = align & 0x20;
+    align &= 0x1F;
+    spacing = r_s8(selector + 3);
+    start = selected - half;
+    if (start < 0) start = 0;
+    total = r_s8(selector);
+    if (total < start + count) start = total - count;
+    end = start + count;
+    target = r_s8(selector + 12) - half;
+    if (target < 0) target = 0;
+    if (total < target + count) target = total - count;
+    if (start != target) {
+        w_u8(selector + 13, target < start ? 3 : 4);
+        w_u8(selector + 14, 8);
     }
-    if (r_u8(list + 13u)) {
-        sint32 remaining = (sint8)(uint8)(r_u8(list + 14u) - 1u);
-        w_u8(list + 14u, (uint8)remaining);
-        if (remaining <= 0) {
-            w_u8(list + 13u, 0u); w_u8(list + 14u, 0u);
+    if (r_s8(selector + 13)) {
+        remaining = (sint8)(r_u8(selector + 14) - 1);
+        w_u8(selector + 14, remaining);
+        if (remaining > 0) {
+            direction = r_s8(selector + 13);
+            if (direction == 3) {
+                --start;
+                offset = stride * (8 - remaining) / 8;
+                position -= (uint32)offset;
+                first = start;
+                last = end - 1;
+            } else if (direction == 4) {
+                ++end;
+                offset = stride * remaining / 8;
+                position -= (uint32)offset;
+                last = start;
+                first = end - 1;
+            }
+            offset -= stride;
         } else {
-            if (r_u8(list + 13u) == 3u) {
-                --first;
-                scroll_offset = delta * (8 - remaining) / 8;
-                cursor_y -= scroll_offset;
-                fade_out = first; fade_in = last - 1;
-            } else if (r_u8(list + 13u) == 4u) {
-                ++last;
-                scroll_offset = delta * remaining / 8;
-                cursor_y -= scroll_offset;
-                fade_in = first; fade_out = last - 1;
+            w_u8(selector + 13, 0);
+            w_u8(selector + 14, 0);
+        }
+    }
+    target = start;
+    cursor = r_u32(selector + 4) + (uint32)start * 8;
+    while (start < end) {
+        if (publish) w_u8(output + index + 2, start);
+        brightness = intensity;
+        if (r_u8(cursor) & 0x40) brightness >>= 1;
+        if (r_s8(selector + 13)) {
+            if (start == first)
+                brightness = (sint32)((uint32)brightness * (uint32)r_s8(selector + 14)) / 8;
+            else if (start == last)
+                brightness = (sint32)((uint32)brightness -
+                    (uint32)((sint32)((uint32)brightness * (uint32)r_s8(selector + 14)) / 8));
+        }
+        type = r_u8(cursor) & 0x3F;
+        if (type < 2 || (type >= 4 && (type >= 12 || type < 10))) {
+            color = start == selected && !muted ? sub_80013E60(brightness >> 1) :
+                gtmain_menu_gray(brightness >> 1);
+            sub_8002B544(color);
+        } else if (start == selected && !muted) brightness = sub_80013F2C(0, brightness);
+        type = r_u8(cursor) & 0x3F;
+        draw_x = x;
+        if (type == 8 || type == 9 || type == 10 || type == 11) {
+            if (type == 9 || type == 11) position += (uint32)spacing;
+        } else if (type == 2 || type == 3 || type == 6 || type == 7) {
+            if (type == 6 || type == 7) position += (uint32)spacing;
+            resource = r_u32(cursor + 4);
+            if (type == 3 || type == 7) {
+                if (!align || align == 2) {
+                    width = r_u16(resource + 8);
+                    scale = r_u8(cursor + 1);
+                    draw_x = x - ((width * scale) >> (align ? 7 : 8));
+                }
+                scale = r_u8(cursor + 1);
+                resource = r_u32(cursor + 4);
+                sub_8001E56C(resource, ordering + 4, (sint16)draw_x, (sint16)position,
+                    brightness >> 1, scale);
+            } else {
+                if (!align || align == 2) {
+                    width = r_u16(resource + 8);
+                    if (!align) width >>= 1;
+                    draw_x = x - width;
+                }
+                sub_8001E4F4(resource, ordering + 4, (sint16)draw_x, (sint16)position,
+                    brightness >> 1);
             }
-            scroll_offset -= delta;
-        }
-    }
-    for (index = first; index < last; ++index, ++row, cursor_y += delta) {
-        uint32 entry = r_u32(list + 4u) + 8u * (uint32)index;
-        uint32 flags = r_u8(entry), kind = flags & 63u, data = r_u32(entry + 4u);
-        uint32 level = flags & 64u ? intensity >> 1u : intensity, color, font = 3u;
-        sint32 draw_x = x, width;
-        if (row >= 24u) {
-            /* TODO Handle list layouts exceeding the original local output capacity */
-            gt_draft_unresolved_call(0x80022BC0u, list, row, 0u, 0u, 0u, 0u, 0u, 0u);
-        }
-        if (r_u8(list + 13u)) {
-            uint32 remaining = r_u8(list + 14u);
-            if (index == fade_out) level = level * remaining / 8u;
-            else if (index == fade_in) level -= level * remaining / 8u;
-        }
-        color = (level >> 1u) * 0x010101u;
-        if (kind < 2u || (kind >= 4u && (kind >= 12u || kind < 10u))) {
-            if (index == selected && !(r_u8(list + 8u) & 32u)) color = gtos_menu_selection_color(level >> 1u);
-            w_u8(0x80079FFCu, color); w_u8(0x80079FFDu, color >> 8u); w_u8(0x80079FFEu, color >> 16u);
-        } else if (index == selected && !(r_u8(list + 8u) & 32u)) {
-            uint32 pulse = 0x8004DC30u + 3u * (uint32)(sint32)(sint8)r_u8(0x8004DC70u);
-            level = level * r_u8(pulse) / 255u;
-        }
-        if (kind == 4u || kind == 5u || kind == 6u || kind == 7u || kind == 9u || kind == 11u || kind == 13u)
-            cursor_y += extra;
-        if (kind == 2u || kind == 6u || kind == 3u || kind == 7u) {
-            width = r_u16(data + 8u);
-            if (kind == 3u || kind == 7u) width = (width * r_u8(entry + 1u)) >> (alignment == 2u ? 7u : 8u);
-            else if (!alignment) width >>= 1;
-            if (!alignment || alignment == 2u) draw_x -= width;
-            if (kind == 2u || kind == 6u)
-                gtos_menu_image(data, tag + 4u, (sint16)draw_x, (sint16)cursor_y, level >> 1u);
-            else gtos_menu_scaled_image(data, tag + 4u, (sint16)draw_x, (sint16)cursor_y,
-                level >> 1u, r_u8(entry + 1u));
-        } else if (kind != 8u && kind != 9u && kind != 10u && kind != 11u) {
-            if (kind == 1u || kind == 5u || (kind >= 12u && kind <= 14u)) font = 2u;
-            if (kind >= 12u && kind <= 14u) {
-                uint32 line_color = gtos_menu_color(r_u8(entry + 1u), level);
-                width = kind == 14u ? (sint32)gtos_menu_text_width(2u, data) : 320;
-                gtos_menu_rectangle(tag + 4u, x, cursor_y + 17, x + width - 1, cursor_y + 17, line_color | 0x02000000u);
-                gtos_menu_rectangle(tag + 4u, x - 20, cursor_y + 3, x - 10, cursor_y + 13, line_color);
+        } else {
+            if (type == 4 || type == 5 || type == 13) position += (uint32)spacing;
+            resource = r_u32(cursor + 4);
+            if (type == 12 || type == 13 || type == 14) {
+                width = type == 14 ? sub_8002B5D0(2, resource) : 320;
+                w_u16(corners, draw_x);
+                w_u16(corners + 2, position + 17);
+                w_u16(corners + 4, draw_x + width - 1);
+                w_u16(corners + 6, position + 17);
+                color = sub_80013CBC(r_u8(cursor + 1), brightness);
+                sub_8002A050(ordering + 4, corners, color | 0x02000000);
+                w_u16(corners, draw_x - 20);
+                w_u16(corners + 2, position + 3);
+                w_u16(corners + 4, draw_x - 10);
+                w_u16(corners + 6, position + 13);
+                color = sub_80013CBC(r_u8(cursor + 1), brightness);
+                sub_8002A050(ordering + 4, corners, color);
+                font = 2;
+            } else font = type == 1 || type == 5 ? 2 : 3;
+            sub_8002B460(font);
+            if (!align || align == 2) {
+                width = sub_8002B5D0(font, resource);
+                if (!align) width = (sint32)width >> 1;
+                draw_x = x - width;
             }
-            /* Font selection preserves the color and packet flags */
-            gtos_menu_font(font, r_u8(0x80079FFFu) & 3u, r_u32(0x80079FFCu) & 0xFFFFFFu);
-            width = (sint32)gtos_menu_text_width(font, data);
-            if (!alignment) draw_x -= width >> 1;
-            else if (alignment == 2u) draw_x -= width;
-            gtos_menu_text(tag + 4u, (sint16)draw_x, (sint16)cursor_y, data);
+            sub_8002B6E0(ordering + 4, (sint16)draw_x, (sint16)position, resource);
         }
-        if (output) {
-            output->items[row] = (sint8)index;
-            output->intensity[row] = (uint8)(level >> 1u);
-            output->x[row] = (sint16)draw_x; output->y[row] = (sint16)cursor_y;
+        if (publish) {
+            w_u8(output + index + 0x1A, brightness >> 1);
+            w_u16(output + 2 * index + 0x32, draw_x);
+            w_u16(output + 2 * index + 0x62, position);
         }
+        ++start;
+        position += (uint32)stride;
+        cursor += 8;
+        ++index;
     }
-    if (r_u8(0x8004DC79u)) {
-        uint32 color = gtos_menu_color(0u, intensity);
-        if (first) gtos_menu_arrow(tag, (sint16)x, (sint16)(y - 8), color, 0u);
-        if (last != count) gtos_menu_arrow(tag, (sint16)x,
-            (sint16)cursor_y + scroll_offset + 9, color, 1u);
-        gtos_menu_draw_mode(tag, 544u);
+    if (r_s8(0x8004DC79)) {
+        color = sub_80013CBC(0, intensity);
+        if (target) sub_8001ED64(ordering, x, y - 8, color);
+        if (end != r_s8(selector))
+            sub_8001EDAC(ordering, x, (uint32)(sint16)position + (uint32)offset + 9, color);
+        sub_8002A00C(ordering, 544);
     }
-    if (output) {
-        output->offset = (sint16)scroll_offset;
-        if (row < 24u) output->items[row] = -1;
-        else {
-            /* The original terminator aliases the first intensity byte */
-            output->intensity[0] = 255u;
-        }
+    if (publish) {
+        w_u16(output, offset);
+        w_u8(output + index + 2, 255);
     }
+    gtos_local_stack_pop(frame);
+    return -1;
 }
 
 static void gtos_menu_background(uint32 tag, sint32 x, sint32 y, uint32 intensity)
@@ -1335,410 +1645,544 @@ static void gtos_menu_background(uint32 tag, sint32 x, sint32 y, uint32 intensit
     gtos_menu_draw_mode(tag, 686u);
 }
 
-static void gtos_arcade_level_draw(uint32 tag, sint32 x, sint32 y, uint32 intensity)
+sint32 sub_80019F7C(uint32 ordering, uint32 x, uint32 y, uint32 framebuffer, sint32 intensity)
 {
-    GTOSListDrawOutput output;
-    gtos_menu_list_draw(tag + 4u, 0x8004E174u, x + 160, y + 88, intensity, &output);
-    gtos_menu_background(tag + 8u, x, y, intensity >> 1u);
+    GT_LOCAL_STACK_FRAME frame;
+    sint32 half;
+    FUNCTION_MARKER(0x80019F7C, "GTOS.EXE");
+    frame = gtos_local_stack_push(0xB8, 0x80019F7C);
+    sub_80022BC0(ordering + 4, 0x8004E174, x + 160, y + 88, framebuffer,
+        intensity, 1, frame.address + 0x20);
+    half = intensity >> 1;
+    sub_80018080(ordering + 8, x, y, half, half, half);
+    gtos_local_stack_pop(frame);
+    return 0;
 }
 
-static void gtos_arcade_root_draw(uint32 tag, sint32 x, sint32 y, uint32 intensity)
+sint32 sub_80019D74(uint32 ordering, uint32 x, uint32 y, uint32 framebuffer, sint32 intensity)
 {
-    GTOSListDrawOutput output;
-    uint32 i = 0u;
-    gtos_menu_list_draw(tag + 4u, 0x8004E0ECu, x + 160, y + 56, intensity, &output);
-    while (i < 24u && output.items[i] >= 0) {
-        sint32 icon_x = (sint16)(x + 48), icon_y = (sint16)(output.y[i] + 5);
-        gtos_menu_rectangle(tag, icon_x + 1, icon_y + 1, icon_x + 12, icon_y + 12,
-            gtos_menu_color(r_u8(0x8004E334u + i), intensity));
-        gtos_menu_rectangle(tag, icon_x, icon_y, icon_x + 13, icon_y + 13, 0u);
-        ++i;
+    GT_LOCAL_STACK_FRAME frame;
+    uint32 items, positions, palette, color;
+    sint32 icon_y, half;
+    FUNCTION_MARKER(0x80019D74, "GTOS.EXE");
+    frame = gtos_local_stack_push(0xB8, 0x80019D74);
+    sub_80022BC0(ordering + 4, 0x8004E0EC, x + 160, y + 56, framebuffer,
+        intensity, 1, frame.address + 0x20);
+    items = frame.address + 0x22;
+    positions = frame.address + 0x82;
+    palette = 0x8004E334;
+    while (r_s8(items) >= 0) {
+        color = r_u8(palette);
+        ++palette;
+        icon_y = r_s16(positions);
+        positions += 2;
+        ++items;
+        sub_80019974(ordering, x + 48, icon_y + 5, color, intensity);
     }
-    gtos_menu_background(tag + 8u, x, y, intensity >> 1u);
+    half = intensity >> 1;
+    sub_80018080(ordering + 8, x, y, half, half, half);
+    gtos_local_stack_pop(frame);
+    return 0;
 }
 
-static void gtos_arcade_car_type_draw(uint32 tag, sint32 x, sint32 y, uint32 intensity)
+sint32 sub_8001A130(uint32 ordering, uint32 x, uint32 y, uint32 framebuffer, sint32 intensity)
 {
-    GTOSListDrawOutput output;
-    uint32 i;
-    gtos_menu_list_draw(tag, 0x8004E14Cu, x + 160, y + 60, intensity, &output);
-    if (r_u8(0x8007ABDDu)) return;
-    for (i = 0u; i < 24u && output.items[i] >= 0; ++i) {
-        if (output.items[i] == 1) {
-            uint32 level = output.intensity[i];
-            sint32 first_width = r_u16(0x8004DD78u), second_width = r_u16(0x8004DE28u);
-            if ((sint8)r_u8(0x8004E14Du) == 1) {
-                uint32 pulse = 0x8004DC30u + 3u * (uint32)(sint32)(sint8)r_u8(0x8004DC70u);
-                level = level * r_u8(pulse) / 255u;
+    GT_LOCAL_STACK_FRAME frame;
+    uint32 output, index, level, first_width, second_width, position;
+    sint32 item;
+    FUNCTION_MARKER(0x8001A130, "GTOS.EXE");
+    frame = gtos_local_stack_push(0xB8, 0x8001A130);
+    output = frame.address + 0x20;
+    sub_80022BC0(ordering, 0x8004E14C, x + 160, y + 60, framebuffer,
+        intensity, 1, output);
+    if (!r_u8(0x8007ABDD)) {
+        index = 0;
+        item = r_s8(output + 2);
+        while (item >= 0) {
+            if (item == 1) {
+                level = r_u8(output + 0x1A + index);
+                first_width = r_u16(0x8004DD78);
+                second_width = r_u16(0x8004DE28);
+                if (r_s8(0x8004E14D) == 1) level = sub_80013F2C(0, level);
+                position = output + 2 * index;
+                x = r_s16(position + 0x32);
+                y = r_s16(position + 0x62);
+                sub_8001E4F4(0x8004DD70, ordering + 4, x - ((first_width + second_width) >> 1),
+                    y, level);
+                x = r_s16(position + 0x32);
+                y = r_s16(position + 0x62);
+                sub_8001E4F4(0x8004DE20, ordering + 4,
+                    x - (uint32)((sint32)(second_width - first_width) >> 1), y, level);
             }
-            gtos_menu_image(0x8004DD70u, tag + 4u,
-                output.x[i] - ((first_width + second_width) >> 1), output.y[i], level);
-            gtos_menu_image(0x8004DE20u, tag + 4u,
-                output.x[i] - ((second_width - first_width) >> 1), output.y[i], level);
+            ++index;
+            item = r_s8(output + 2 + index);
         }
     }
+    gtos_local_stack_pop(frame);
+    return 0;
 }
 
-static uint32 gtos_car_renderer(uint32 tag, sint32 x, sint32 y, sint32 rotation,
-    uint32 model, uint32 texture, uint32 palette, uint32 depth, uint32 color,
+uint32 sub_8001C340(uint32 tag, sint32 x, sint32 y, sint32 rotation,
+    uint32 model, uint32 page, uint32 palette, uint32 texture, uint32 color,
     sint32 distance, uint32 flags)
 {
-    uint8 camera[180];
-    uint32 vector[3], i, context = 0x1F800000u;
-    sint32 height;
-    /* Keep the camera vector and matrices in one native object */
-    xport_store_le16(camera, 0u); xport_store_le16(camera + 2u, 0u);
-    xport_store_le16(camera + 4u, 320u); xport_store_le16(camera + 6u, 240u);
-    xport_store_le16(camera + 8u, (uint16)x); xport_store_le16(camera + 10u, (uint16)y);
-    xport_store_le16(camera + 12u, (uint16)distance);
-    xport_store_le16(camera + 14u, 64u); xport_store_le16(camera + 16u, 64u);
-    gtos_model_camera_initialize(camera);
-    gtos_model_camera_initialize(camera);
-    gtos_model_transform_identity(camera + 120u);
-    gtos_model_rotation(camera + 140u, (sint16)(rotation + 2048), (sint16)r_u16(0x8004E524u), 0);
-    vector[0] = 0u; vector[1] = 52428u; vector[2] = (uint32)-786432;
-    gtos_model_rotate_vector(vector, camera + 140u, vector);
-    for (i = 0u; i < 3u; ++i) xport_store_le32(camera + 120u + 4u * i, vector[i]);
-    gtos_model_camera_orientation(camera, psx_addr(0x8004FB44u, 20u));
-    gtos_model_camera_context_native(context, camera);
-    gtos_model_depth_cue(context, 0u, 256, 0u);
-    gte_ctc2(r_u16(context + 32u), 26u);
-    gte_ctc2(r_u32(context + 24u), 24u); gte_ctc2(r_u32(context + 28u), 25u);
-    w_u32(context + 916u, (color & 65535u) | ((texture | 32u) << 16u));
-    w_u16(context + 920u, 64u); w_u16(context + 922u, 64u); w_u16(context + 924u, 0u);
-    w_u32(context + 904u, (palette & 65535u) << 16u);
-    w_u32(context + 912u, 0x10000000u); w_u16(context + 910u, 6u);
-    gtos_model_transform_identity(psx_addr(context + 864u, 40u));
-    height = 16 * ((sint16)r_u16(model + 50u) - (sint16)r_u16(model + 18u));
-    w_u16(context + 908u, 0u); w_u32(context + 928u, tag); w_u32(context + 868u, (uint32)height);
-    gtos_model_prepare(context, model + 60u, 1u, camera);
-    w_u16(context + 936u, palette); w_u16(context + 938u, depth);
-    gtos_model_wheels(context, model, (sint16)r_u16(0x8004E526u), 0, 0);
-    w_u32(context + 868u, 0u);
-    gtos_model_secondary(context, r_u32(model + 56u));
-    if (flags & 1u) {
-        w_u32(context + 868u, 0u - (uint32)height);
-        gtos_model_reflect(psx_addr(context + 884u, 20u), psx_addr(context + 884u, 20u));
-        w_u16(context + 908u, 65535u); w_u32(context + 928u, tag + 8192u);
-        gtos_model_prepare(context, model + 60u, 1u, camera);
-        w_u16(context + 936u, palette); w_u16(context + 938u, depth);
-        gtos_model_wheels(context, model, (sint16)r_u16(0x8004E526u), 0, 0);
+    GT_LOCAL_STACK_FRAME frame;
+    uint32 camera, vector, matrix, word, first, second, height, result;
+    uint32 context = 0x1F800000;
+    sint32 high, low;
+    FUNCTION_MARKER(0x8001C340, "GTOS.EXE");
+    frame = gtos_local_stack_push(0x110, 0x8001C340);
+    camera = frame.address + 0x18;
+    vector = frame.address + 0x90;
+    matrix = frame.address + 0xA4;
+    w_u16(camera + 4, 320);
+    w_u16(camera, 0);
+    w_u16(camera + 2, 0);
+    w_u16(camera + 6, 240);
+    w_u16(camera + 8, x);
+    w_u16(camera + 10, y);
+    w_u16(camera + 14, 64);
+    w_u16(camera + 16, 64);
+    w_u16(camera + 12, distance);
+    sub_8002CE3C(camera);
+    sub_8002CE3C(camera);
+    sub_8002CE68(vector);
+    sub_8002CEA4(matrix, (sint16)((uint32)rotation + 2048), r_s16(0x8004E524), 0);
+    w_u32(vector, 0);
+    w_u32(vector + 4, 52428);
+    w_u32(vector + 8, 0xFFF40000);
+    gtmain_model_rotate_vector(psx_addr(vector, 12), psx_addr(matrix, 20), psx_addr(vector, 12));
+    sub_8002D0C8(camera, 0x8004FB44);
+    sub_8002D130(context, camera);
+    gtmain_render_fog_set(context, 0, 256, 0);
+    word = r_u16(context + 32);
+    first = r_u32(context + 24);
+    gte_ctc2(word, 26);
+    second = r_u32(context + 28);
+    gte_ctc2(first, 24);
+    gte_ctc2(second, 25);
+    w_u32(context + 916, (color & 65535) | ((texture | 32) << 16));
+    w_u16(context + 920, 64);
+    w_u16(context + 922, 64);
+    w_u16(context + 924, 0);
+    w_u32(context + 904, (palette & 65535) << 16);
+    w_u32(context + 912, 0x10000000);
+    w_u16(context + 910, 6);
+    sub_8002CE68(context + 864);
+    high = r_s16(model + 50);
+    low = r_s16(model + 18);
+    w_u16(context + 908, 0);
+    height = ((uint32)high - (uint32)low) << 4;
+    w_u32(context + 928, tag);
+    w_u32(context + 868, height);
+    sub_8002D1E8(context, model + 60, 1);
+    word = r_s16(0x8004E526);
+    w_u16(context + 936, palette);
+    w_u16(context + 938, page);
+    sub_8002D798(context, model, (sint32)word, 0, 0);
+    w_u32(context + 868, 0);
+    sub_8002D91C(context, r_u32(model + 56));
+    if (flags & 1) {
+        w_u32(context + 868, 0u - height);
+        gtmain_matrix_negate_axes(psx_addr(context + 884, 20), psx_addr(context + 884, 20));
+        w_u16(context + 908, 65535);
+        w_u32(context + 928, tag + 8192);
+        sub_8002D1E8(context, model + 60, 1);
+        word = r_s16(0x8004E526);
+        w_u16(context + 936, palette);
+        w_u16(context + 938, page);
+        sub_8002D798(context, model, (sint32)word, 0, 0);
     }
-    if (flags & 2u) {
-        uint32 magnitude = 0u, center, previous, next, packet, shadow_tag = tag + 4096u;
-        sint32 highest, coordinate_shift, table_shift;
-        gtos_model_rotation(camera + 140u, 0, (sint16)r_u16(0x8004E524u), 0);
-        vector[0] = 0u; vector[1] = 52428u; vector[2] = (uint32)-786432;
-        gtos_model_rotate_vector(vector, camera + 140u, vector);
-        for (i = 0u; i < 3u; ++i) xport_store_le32(camera + 120u + 4u * i, vector[i]);
-        gtos_model_camera_orientation(camera, psx_addr(0x8004FB44u, 20u));
-        for (i = 0u; i < 3u; ++i) {
-            vector[i] = 0u - vector[i];
-            magnitude |= (sint32)vector[i] < 0 ? 0u - vector[i] : vector[i];
-        }
-        highest = 31 - (sint32)gtos_leading_sign_bits(magnitude);
+    result = flags & 2;
+    if (result) {
+        uint32 value[3], magnitude = 0, i, center, previous, next, packet;
+        uint32 sin_value, cos_value, shadow_tag = tag + 4096;
+        sint32 highest, table_shift, coordinate_shift;
+        sub_8002CEA4(matrix, 0, r_s16(0x8004E524), 0);
+        w_u32(vector, 0);
+        w_u32(vector + 4, 52428);
+        w_u32(vector + 8, 0xFFF40000);
+        gtmain_model_rotate_vector(psx_addr(vector, 12), psx_addr(matrix, 20), psx_addr(vector, 12));
+        sub_8002D0C8(camera, 0x8004FB44);
+        value[0] = 0u - r_u32(vector);
+        value[1] = 0u - r_u32(vector + 4);
+        value[2] = 0u - r_u32(vector + 8);
+        for (i = 0; i < 3; ++i)
+            magnitude |= (sint32)value[i] < 0 ? 0u - value[i] : value[i];
+        gte_lwc2(30, magnitude);
+        highest = 31 - (sint32)xport_gte_read_data(31);
         if (highest < 18) highest = 18;
-        table_shift = (highest - 18) & 31; coordinate_shift = (highest - 12) & 31;
-        gte_lwc2(0u, ((uint32)((sint32)vector[0] >> coordinate_shift) & 65535u) |
-            ((uint32)((sint32)vector[1] >> coordinate_shift) << 16u));
-        gte_lwc2(1u, (uint32)((sint32)vector[2] >> coordinate_shift));
-        gtos_model_reflected_rotation(camera + 160u);
-        xport_gte_execute(0x486012u);
-        for (i = 0u; i < 3u; ++i) gte_ctc2(xport_gte_read_data(25u + i), 5u + i);
-        gte_lwc2(0u, 0u); gte_lwc2(1u, 0u); xport_gte_execute(0x180001u);
-        center = xport_gte_read_data(14u);
-        gte_lwc2(0u, (uint16)((sint16)r_u16(0x8004FB58u) >> table_shift));
-        gte_lwc2(1u, (uint32)((sint16)r_u16(0x80050358u) >> table_shift));
-        xport_gte_execute(0x180001u); previous = xport_gte_read_data(14u);
-        packet = r_u32(0x8007A024u);
-        for (i = 64u; i <= 4096u; i += 64u) {
-            uint32 angle = i & 4095u;
-            gte_lwc2(0u, (uint16)((sint16)r_u16(0x8004FB58u + 2u * angle) >> table_shift));
-            gte_lwc2(1u, (uint32)((sint16)r_u16(0x80050358u + 2u * angle) >> table_shift));
-            xport_gte_execute(0x180001u); next = xport_gte_read_data(14u);
-            w_u32(packet, 0x06000000u); w_u32(packet + 4u, 0x32404040u);
-            w_u32(packet + 8u, center); w_u32(packet + 12u, 0u);
-            w_u32(packet + 16u, previous); w_u32(packet + 20u, 0u); w_u32(packet + 24u, next);
-            gtos_packet_link(shadow_tag, packet);
-            previous = next; packet += 28u;
+        table_shift = highest - 18;
+        coordinate_shift = highest - 12;
+        gte_lwc2(0, ((uint32)((sint32)value[0] >> coordinate_shift) & 65535) |
+            ((uint32)((sint32)value[1] >> coordinate_shift) << 16));
+        gte_lwc2(1, (sint32)value[2] >> coordinate_shift);
+        gtmain_matrix_bind_negated_axes(psx_addr(frame.address + 0xB8, 20));
+        xport_gte_execute(0x486012);
+        first = xport_gte_read_data(25);
+        second = xport_gte_read_data(26);
+        word = xport_gte_read_data(27);
+        gte_ctc2(first, 5);
+        gte_ctc2(second, 6);
+        gte_ctc2(word, 7);
+        gte_lwc2(0, 0);
+        gte_lwc2(1, 0);
+        xport_gte_execute(0x180001);
+        sin_value = (uint16)(r_s16(0x8004FB58) >> table_shift);
+        cos_value = r_s16(0x80050358) >> table_shift;
+        center = xport_gte_read_data(14);
+        gte_lwc2(0, sin_value);
+        gte_lwc2(1, cos_value);
+        xport_gte_execute(0x180001);
+        packet = r_u32(0x8007A024);
+        sin_value = (uint16)(r_s16(0x8004FBD8) >> table_shift);
+        cos_value = r_s16(0x800503D8) >> table_shift;
+        previous = xport_gte_read_data(14);
+        for (i = 64; i <= 4096; i += 64) {
+            uint32 angle = (i + 64) & 4095;
+            gte_lwc2(0, sin_value);
+            gte_lwc2(1, cos_value);
+            xport_gte_execute(0x180001);
+            sin_value = (uint16)(r_s16(0x8004FB58 + 2 * angle) >> table_shift);
+            cos_value = r_s16(0x80050358 + 2 * angle) >> table_shift;
+            next = xport_gte_read_data(14);
+            w_u32(packet, 0x06000000);
+            w_u32(packet + 16, previous);
+            w_u32(packet + 4, 0x32404040);
+            w_u32(packet + 8, center);
+            w_u32(packet + 12, 0);
+            w_u32(packet + 20, 0);
+            w_u32(packet + 24, next);
+            word = r_masked_u32(shadow_tag, 7);
+            w_masked_u32(shadow_tag, packet, 7);
+            w_masked_u32(packet, word, 7);
+            previous = next;
+            packet += 28;
         }
-        w_u32(0x8007A024u, packet); gtos_menu_draw_mode(shadow_tag, 544u);
-        if (!(flags & 4u)) {
-            gtos_menu_rectangle(shadow_tag, (sint16)r_u16(0x8004E528u), (sint16)r_u16(0x8004E52Au),
-                (sint16)r_u16(0x8004E52Cu), (sint16)r_u16(0x8004E52Eu), 0x02000000u);
-            gtos_menu_draw_mode(shadow_tag, 512u);
+        w_u32(0x8007A024, packet);
+        sub_8002A00C(shadow_tag, 544);
+        if (!(flags & 4)) {
+            sub_8002A050(shadow_tag, 0x8004E528, 0x02000000);
+            sub_8002A00C(shadow_tag, 512);
         }
-        packet = r_u32(0x8007A024u); gtos_menu_draw_mode(shadow_tag, 576u);
-        return packet;
+        result = sub_8002A00C(tag + 4096, 576);
     }
-    return flags & 2u;
+    gtos_local_stack_pop(frame);
+    return result;
 }
 
-/* Original: GTOS.EXE:sub_8001813C. */ static void gtos_arcade_car_model(uint32 tag, sint32 x, sint32 y, uint32 player,
+uint32 gtos_arcade_car_model(uint32 tag, sint32 x, sint32 y, uint32 player,
     sint32 selected, sint32 rotation, sint32 distance, uint32 flags)
 {
-    if (!(sint8)r_u8(0x800762D4u + player)) {
-        gtos_menu_scaled_image(0x8004DB18u, tag, x - (r_u16(0x8004DB20u) >> 1u), y, 128u, 128u);
-    } else if ((sint8)r_u8(0x800762D6u + player) == 8) {
-        uint32 model = player == 1u ? 0x80140F7Cu : 0x8013AF7Cu;
-        uint32 palette = (((uint32)selected << 8u) + 0x4000u) | (player == 1u ? 32u : 24u);
-        gtos_car_renderer(tag, x, y, rotation, model, 29u,
-            palette & 65535u, player == 1u ? 23u : 21u, 0x7C38u, distance, flags);
+    FUNCTION_MARKER(0x8001813C, "GTOS.EXE");
+    if (!r_s8(0x800762D4 + player))
+        return sub_8001E56C(0x8004DB18, tag, (sint32)((uint32)x - (r_u16(0x8004DB20) >> 1)), y, 128, 128);
+    if (r_s8(0x800762D6 + player) == 8) {
+        uint32 model = player == 1 ? 0x80140F7C : 0x8013AF7C;
+        uint32 palette = (((uint32)selected << 8) + 0x4000) | (player == 1 ? 32 : 24);
+        return sub_8001C340(tag, x, y, rotation, model, player == 1 ? 23 : 21,
+            palette & 65535, 29, 0x7C38, distance, flags);
     }
+    return 8;
 }
 
-static void gtos_arcade_car_draw(uint32 tag, sint32 x, sint32 y, uint32 intensity)
+uint32 sub_8001A694(uint32 tag, sint32 x, sint32 y, sint32 intensity)
 {
-    GTOSCategoryDrawOutput output;
-    sint32 mode = (sint8)r_u8(0x800792B0u), category = (sint8)r_u8(0x800787D3u), pass;
-    gtos_menu_category_draw(&output, tag, 0x8004E414u, x + 160, y + 94, (sint32)intensity, mode == 1);
+    GT_LOCAL_STACK_FRAME frame;
+    uint32 output, image, offset, level, color;
+    uint32 x_bits = x, y_bits = y;
+    sint32 mode, selected, category, coordinate, rotation;
+    FUNCTION_MARKER(0x8001A694, "GTOS.EXE");
+    frame = gtos_local_stack_push(0x60, 0x8001A694);
+    output = frame.address + 0x38;
+    mode = r_s8(0x800792B0);
+    sub_80024170(output, tag, 0x8004E414, (sint32)(x_bits + 160),
+        (sint32)(y_bits + 94), intensity, mode == 1);
     if (mode != 1)
-        gtos_menu_binary_draw(tag, mode == 2 ? 0x8004E464u : 0x8004E474u,
-            x + 160, y + 200, (sint32)intensity, mode == 2, 0u, 0u);
-    gtos_menu_car_details(tag, &output, 0x800792A0u, 0u, 1u, 128, y + 118,
-        -32, y + 208, 0u, -144, y + 208, 27, y + 198);
-    for (pass = 0; pass < 2; ++pass) {
-        sint32 selected = pass ? output.current : output.previous;
-        sint32 position = pass ? output.x : output.previous_x;
-        uint32 fade = pass ? output.intensity : output.previous_intensity;
-        uint32 data, image;
-        if (!pass && selected < 0) continue;
-        data = 0x8004DF2Cu + 40u * (uint32)category + 10u * (uint32)selected;
-        image = 0x8004DD60u + 16u * (uint32)(sint32)(sint8)r_u8(data);
-        gtos_menu_image(image, tag, position - (r_u16(image + 8u) >> 1u), y + 46, fade >> 1u);
+        sub_8001F314(tag, mode == 2 ? 0x8004E464 : 0x8004E474,
+            (sint32)(x_bits + 160), (sint32)(y_bits + 200), intensity, mode == 2, 0, 0);
+    sub_800194B8(tag, output, 0x800792A0, 0, 1, 128, (sint32)(y_bits + 118),
+        -32, (sint32)(y_bits + 208), 0, -144, (sint32)(y_bits + 208), 27, (sint32)(y_bits + 198));
+    selected = r_s8(output + 1);
+    if (selected >= 0) {
+        level = r_u8(output + 11) >> 1;
+        category = r_s8(0x800787D3);
+        offset = 40u * (uint32)category + 10u * (uint32)selected;
+        image = 0x8004DD60 + 16u * (uint32)r_s8(0x8004DF2C + offset);
+        coordinate = r_s16(output + 6);
+        offset = r_u16(image + 8) >> 1;
+        sub_8001E4F4(image, tag, (sint32)((uint32)coordinate - offset), (sint32)(y_bits + 46), level);
     }
-    if (mode == 1 && (sint8)r_u8(0x80079278u) >= 2) {
-        uint32 color = gtos_menu_selection_color(intensity);
-        if (r_u8(0x8004DC79u)) {
-            gtos_menu_arrow(tag, output.x - 136, y + 180, color, 0u);
-            gtos_menu_arrow(tag, output.x - 136, y + 204, color, 1u);
+    level = r_u8(output + 10) >> 1;
+    selected = r_s8(output);
+    category = r_s8(0x800787D3);
+    offset = 40u * (uint32)category + 10u * (uint32)selected;
+    image = 0x8004DD60 + 16u * (uint32)r_s8(0x8004DF2C + offset);
+    coordinate = r_s16(output + 2);
+    offset = r_u16(image + 8) >> 1;
+    sub_8001E4F4(image, tag, (sint32)((uint32)coordinate - offset), (sint32)(y_bits + 46), level);
+    if (r_s8(0x800792B0) == 1) {
+        color = sub_80013CBC(0, intensity);
+        if (r_s8(0x80079278) >= 2) {
+            if (r_s8(0x8004DC79)) {
+                coordinate = r_s16(output + 2);
+                sub_8001ED64(tag, (sint32)((uint32)coordinate - 136), (sint32)(y_bits + 180), color);
+                coordinate = r_s16(output + 2);
+                sub_8001EDAC(tag, (sint32)((uint32)coordinate - 136), (sint32)(y_bits + 204), color);
+            }
+            sub_8002B544(gtmain_menu_gray(intensity >> 2));
+            sub_8002B460(1);
+            sub_8002B530(0);
+            coordinate = r_s16(output + 2);
+            sub_8001F16C(tag, (sint32)((uint32)coordinate - 144), (sint32)(y_bits + 188), 0x80078B1B, 0);
         }
-        gtos_menu_font(1u, 0u, ((intensity >> 2u) & 255u) * 0x010101u);
-        gtos_menu_text_spacing(tag, output.x - 144, y + 188, 0x80078B1Bu, 0u);
     }
-    gtos_arcade_car_model(tag, output.x, y + 148, 0u,
-        (sint8)r_u8(0x80079270u), (sint16)r_u16(0x80079274u), 570, 3u);
-    w_u16(0x80079274u, r_u16(0x80079274u) + 10u);
-    if ((sint16)r_u16(0x80079274u) >= 4096) w_u16(0x80079274u, 0u);
+    coordinate = r_s16(output + 2);
+    selected = r_s8(0x80079270);
+    rotation = r_s16(0x80079274);
+    gtos_arcade_car_model(tag, coordinate, (sint32)(y_bits + 148), 0, selected, rotation, 570, 3);
+    rotation = (sint16)(r_u16(0x80079274) + 10);
+    w_u16(0x80079274, rotation);
+    if (rotation >= 4096) w_u16(0x80079274, 0);
+    gtos_local_stack_pop(frame);
+    return 0;
 }
 
-
-static sint32 gtos_track_text_width(uint32 text, uint32 spacing)
-{
-    uint32 count = 0u, cursor = text;
-    while (r_u8(cursor++)) ++count;
-    return (sint32)(gtos_menu_text_width(1u, text) + count * (spacing - 1u));
-}
-
-static void gtos_track_record_draw(uint32 tag, sint32 x, sint32 y,
+uint32 sub_8001ACE0(uint32 tag, sint32 x, sint32 y,
     uint32 intensity, uint32 record, uint32 line_color)
 {
-    uint32 milliseconds = r_u32(record + 4u), name, index, i;
-    sint32 name_width, car_width, gap;
-    char clock[16];
-    gtos_menu_font(1u, 0u, gtos_menu_color(0u, intensity));
+    GT_LOCAL_STACK_FRAME frame;
+    uint32 milliseconds, name, car_width, name_width, gap, result;
+    uint32 x_bits = x, y_bits = y;
+    FUNCTION_MARKER(0x8001ACE0, "GTOS.EXE");
+    frame = gtos_local_stack_push(0x58, 0x8001ACE0);
+    sub_8002B544(sub_80013CBC(0, intensity));
+    milliseconds = r_u32(record + 4);
     if (!milliseconds) {
-        gtos_menu_text_spacing(tag, x - 40, y, 0x80078C46u, 0u);
-        return;
-    }
-    /* Preserve the original time cap and both display formats */
-    if (milliseconds == 0xFFFFFFFFu) strcpy(clock, "--:--:---");
-    else {
-        uint32 seconds, minutes, hours;
-        if (milliseconds > 35999999u) milliseconds = 35999999u;
-        seconds = milliseconds / 1000u;
-        minutes = seconds / 60u;
-        hours = minutes / 60u;
-        if (hours) sprintf(clock, "%u-%02u'%02u\"%u", hours, minutes % 60u,
-            seconds % 60u, milliseconds % 1000u / 100u);
-        else sprintf(clock, "%2u:%02u:%03u", minutes % 60u, seconds % 60u, milliseconds % 1000u);
-    }
-    {
-        uint32 advances = (uint8)clock[0] - 48u < 10u && clock[1] == '-' ? 0x8004E804u : 0x8004E7F8u;
-        sint32 position = x - 40;
-        for (i = 0u; i < 9u && clock[i]; ++i) {
-            w_u8(0x8004C210u, (uint8)clock[i]);
-            gtos_menu_text(tag, position + (clock[i] == '1' ? 2 : 0), y, 0x8004C210u);
-            position = (sint32)((uint32)position + (uint32)(sint32)(sint8)r_u8(advances + i));
+        result = sub_8001F16C(tag, (sint32)(x_bits - 40), y, 0x80078C46, 0);
+    } else {
+        sub_8002C9B4(frame.address + 0x20, milliseconds);
+        sub_8001E32C(tag, (sint32)(x_bits - 40), y, frame.address + 0x20);
+        sub_8002B544(gtmain_menu_gray(intensity));
+        name = sub_8002BC10(r_u16(record + 8));
+        car_width = sub_8001F1B4(1, name, 0);
+        name_width = sub_8001F1B4(1, record, 1);
+        sub_8001F16C(tag, (sint32)(x_bits - (car_width - 128)), (sint32)(y_bits + 10), name, 0);
+        sub_8001F16C(tag, (sint32)(x_bits - 120), (sint32)(y_bits + 10), record, 1);
+        gap = 246 - name_width - car_width;
+        result = name_width - 120;
+        if ((sint32)(gap - 2) > 0) {
+            uint32 first_x = x_bits + result;
+            uint32 packed_y = (y_bits + 17) << 16;
+            w_u32(frame.address + 0x18, packed_y | ((first_x + 2) & 65535));
+            w_u32(frame.address + 0x1C, packed_y | ((first_x + gap - 1) & 65535));
+            result = sub_8002CB00(tag, frame.address + 0x18, line_color);
         }
     }
-    gtos_menu_font(1u, 0u, (intensity & 255u) * 0x010101u);
-    name = r_u32(0x801B16ECu);
-    index = r_u16(record + 8u);
-    while (index--) name += r_u8(name) + 1u;
-    ++name;
-    car_width = gtos_track_text_width(name, 0u);
-    name_width = gtos_track_text_width(record, 1u);
-    gtos_menu_text_spacing(tag, x - (car_width - 128), y + 10, name, 0u);
-    gtos_menu_text_spacing(tag, x - 120, y + 10, record, 1u);
-    gap = 246 - name_width - car_width;
-    if (gap - 2 > 0)
-        gtos_menu_outline(tag, x + name_width - 118, y + 17,
-            x + name_width - 120 + gap - 1, y + 17, line_color);
+    gtos_local_stack_pop(frame);
+    return result;
 }
 
-static void gtos_track_details_draw(uint32 tag, sint32 x, sint32 y, uint32 intensity,
+uint32 sub_8001AE80(uint32 tag, sint32 x, sint32 y, uint32 intensity,
     sint32 selected, uint32 preview, sint32 vertical, uint32 parity_offset)
 {
-    sint32 mode = (sint8)r_u8(0x800787D1u);
-    uint32 record = mode == 1 ? 0x80080F1Cu + 180u * (uint32)selected :
-        mode == 6 ? 0x800814BCu + 180u * (uint32)selected : 0x80080DDCu + 40u * (uint32)selected;
-    uint32 color = gtos_menu_color(r_u8(0x8004E3C4u), intensity), text;
-    gtos_menu_font(1u, 0u, gtos_menu_color(7u, intensity));
-    if (mode != 2) {
-        gtos_menu_text_spacing(tag, x - 144, y + 176, 0x80078C0Au, 0u);
-        gtos_menu_text_spacing(tag, x - 144, y + 200, 0x80078C18u, 0u);
-        gtos_track_record_draw(tag, x, y + 176, intensity, record + 20u, color);
-        gtos_track_record_draw(tag, x, y + 200, intensity, record, color);
+    sint32 mode;
+    uint32 record, color, text, width, result;
+    uint32 x_bits = x, y_bits = y;
+    FUNCTION_MARKER(0x8001AE80, "GTOS.EXE");
+    mode = r_s8(0x800787D1);
+    record = mode == 1 ? 0x80080F1C + 180u * (uint32)selected :
+        mode == 6 ? 0x800814BC + 180u * (uint32)selected : 0x80080DDC + 40u * (uint32)selected;
+    color = sub_80013CBC(r_u8(0x8004E3C4), intensity);
+    sub_8002B544(sub_80013CBC(7, intensity));
+    sub_8002B460(1);
+    sub_8002B530(0);
+    if (r_s8(0x800787D1) != 2) {
+        sub_8001F16C(tag, (sint32)(x_bits - 144), (sint32)(y_bits + 176), 0x80078C0A, 0);
+        sub_8001F16C(tag, (sint32)(x_bits - 144), (sint32)(y_bits + 200), 0x80078C18, 0);
+        sub_8001ACE0(tag, x, (sint32)(y_bits + 176), intensity, record + 20, color);
+        sub_8001ACE0(tag, x, (sint32)(y_bits + 200), intensity, record, color);
     }
-    gtos_menu_font(2u, 0u, (intensity & 255u) * 0x010101u);
-    text = r_u32((mode == 6 ? 0x8004E220u : 0x8004E18Cu) + 4u * (uint32)selected);
-    gtos_menu_text(tag, x - ((sint32)gtos_menu_text_width(2u, text) >> 1), y + 68, text);
+    sub_8002B460(2);
+    sub_8002B544(gtmain_menu_gray(intensity));
+    mode = r_s8(0x800787D1);
+    text = r_u32((mode == 6 ? 0x8004E220 : 0x8004E18C) + 4u * (uint32)selected);
+    width = sub_8002B5D0(2, text);
+    result = sub_8002B6E0(tag, x_bits - (uint32)((sint32)width >> 1), y_bits + 68, text);
     if (preview) {
-        uint32 parity = (parity_offset + (uint32)selected) & 1u;
-        uint32 xy = ((uint32)(y + vertical + 88) << 16u) | (uint16)(x - 16);
-        uint32 uv = 20480u * parity | ((0x7DC0u | ((896u + 16u * parity) >> 4u)) << 16u);
-        gtos_menu_sprite(tag + 8u, xy, uv, 0x005000A0u,
-            0x01000000u | (intensity & 255u) * 0x010101u);
-        gtos_menu_draw_mode(tag + 8u, 570u);
+        uint32 parity = (parity_offset + (uint32)selected) & 1;
+        uint32 xy = ((y_bits + (uint32)vertical + 88) << 16) | ((x_bits - 16) & 65535);
+        uint32 uv = 20480u * parity | ((0x7DC0u | ((896u + 16u * parity) >> 4)) << 16);
+        sub_8002C26C(tag + 8, xy, uv, 0x005000A0, 0x01000000 | (intensity & 255) * 0x010101);
+        return sub_8002A00C(tag + 8, 570);
     }
+    return result;
 }
 
-void gtos_arcade_track_draw(uint32 tag, sint32 x, sint32 y, uint32 intensity)
+uint32 sub_8001B14C(uint32 tag, sint32 x, sint32 y, uint32 intensity)
 {
-    GTOSCategoryDrawOutput output;
-    sint32 mode = (sint8)r_u8(0x800787D1u), vertical = mode == 2 ? 16 : 0;
-    uint32 list = mode == 6 ? 0x8004E250u : 0x8004E20Cu;
-    uint32 labels = mode == 6 ? 0x800786F0u : 0x80078750u;
-    uint32 parity_offset = mode == 6 ? 44u : 36u, level;
-    sint32 visible;
-    gtos_menu_category_draw(&output, tag, list, x + 160, y + 62, (sint32)intensity, 1u);
-    if (output.previous >= 0) {
-        level = output.previous_intensity >> 1u;
-        gtos_track_details_draw(tag, output.previous_x, y, level, output.previous, 0u, vertical, parity_offset);
-        gtos_menu_image(labels + 16u * (uint32)(sint32)output.previous, tag,
-            output.previous_x - 144, y + vertical + 84, level);
+    GT_LOCAL_STACK_FRAME frame;
+    uint32 output, list = 0x8004E20C, labels = 0x80078750, parity_offset = 36;
+    uint32 level, second_tag, xy;
+    uint32 y_bits = y;
+    sint32 mode, vertical = 0, previous, label_index, coordinate, visible;
+    FUNCTION_MARKER(0x8001B14C, "GTOS.EXE");
+    frame = gtos_local_stack_push(0x50, 0x8001B14C);
+    output = frame.address + 0x20;
+    mode = r_s8(0x800787D1);
+    if (mode == 2) vertical = 16;
+    else if (mode == 6) { list = 0x8004E250; labels = 0x800786F0; parity_offset = 44; }
+    sub_80024170(output, tag, list, (sint32)((uint32)x + 160), (sint32)(y_bits + 62), (sint32)intensity, 1);
+    previous = r_s8(output + 1);
+    if (previous >= 0) {
+        level = r_u8(output + 11) >> 1;
+        coordinate = r_s16(output + 6);
+        sub_8001AE80(tag, coordinate, y, level, previous, 0, vertical, parity_offset);
+        label_index = r_s8(output + 1);
+        coordinate = r_s16(output + 6);
+        sub_8001E4F4(labels + 16u * (uint32)label_index, tag, (sint32)((uint32)coordinate - 144),
+            (sint32)(y_bits + (uint32)vertical + 84), level);
     }
-    level = output.intensity >> 1u;
-    visible = gtos_arcade_track_preview_visible();
-    gtos_track_details_draw(tag + 4u, output.x, y, level, output.current,
-        (uint32)visible >> 31u, vertical, parity_offset);
-    gtos_menu_image(labels + 16u * (uint32)(sint32)output.current, tag + 4u,
-        output.x - 144, y + vertical + 84, level);
+    level = r_u8(output + 10) >> 1;
+    visible = sub_80018ADC();
+    second_tag = tag + 4;
+    coordinate = r_s16(output + 2);
+    label_index = r_s8(output);
+    sub_8001AE80(second_tag, coordinate, y, level, label_index, (uint32)visible >> 31, vertical, parity_offset);
+    label_index = r_s8(output);
+    coordinate = r_s16(output + 2);
+    sub_8001E4F4(labels + 16u * (uint32)label_index, second_tag, (sint32)((uint32)coordinate - 144),
+        (sint32)(y_bits + (uint32)vertical + 84), level);
     if (visible >= 0) {
-        uint32 xy = ((uint32)(y + vertical + 88) << 16u) | (uint16)(output.x - 16);
-        gtos_menu_sprite(tag + 4u, xy, 0x3FF00000u | (((uint32)visible << 15u) & 0x8000u),
-            0x005000A0u, 0u);
-        gtos_menu_draw_mode(tag + 4u, 807u);
+        coordinate = r_s16(output + 2);
+        xy = ((y_bits + (uint32)vertical + 88) << 16) | (((uint32)coordinate - 16) & 65535);
+        sub_8002C26C(second_tag, xy, 0x3FF00000 | (((uint32)visible << 15) & 0x8000), 0x005000A0, 0);
+        sub_8002A00C(second_tag, 807);
     }
+    gtos_local_stack_pop(frame);
+    return 0;
 }
 
-void gtos_menu_page_draw(uint32 state, sint32 x, sint32 y, uint32 previous)
+static void gtos_page_draw_rectangle(uint32 ordering, uint32 corners, uint32 x0, uint32 y0, uint32 x1, uint32 y1, uint32 color)
 {
-    uint32 tag = r_u32(state + 184u) + 4u, framebuffer = r_u32(0x8007A13Cu) ? 0u : 240u;
-    uint32 descriptor = previous == 1u ? r_u32(state + 188u) :
-        r_u32(state + 192u + 4u * (uint32)(sint32)(sint8)r_u8(state + 256u));
-    uint32 text = r_u32(descriptor + 4u), font_style = r_u8(state + 274u);
-    uint32 distance = y < 0 ? 0u - (uint32)y : (uint32)y, intensity, centered_line = 0u;
-    sint32 width, title_x, title_y, alignment = (sint8)r_u8(descriptor + 1u);
-    if (distance >= 181u) distance = 180u;
-    intensity = 255u * (180u - distance) / 180u;
+    w_u16(corners, x0);
+    w_u16(corners + 2, y0);
+    w_u16(corners + 4, x1);
+    w_u16(corners + 6, y1);
+    sub_8002A050(ordering, corners, color);
+}
+
+uint32 gtos_menu_page_draw(uint32 state, sint32 x, sint32 y, uint32 previous)
+{
+    GT_LOCAL_STACK_FRAME frame;
+    uint32 tag, framebuffer, descriptor, text, font_style, corners, color, result;
+    uint32 xb = x, yb = y, title_x, title_y, centered = 0, flags, kind, row, position;
+    sint32 distance, intensity, width, alignment, depth;
+    FUNCTION_MARKER(0x8001E6D0, "GTOS.EXE");
+    frame = gtos_local_stack_push(8, 0x8001E6D0);
+    corners = frame.address;
+    tag = r_u32(state + 184) + 4;
+    framebuffer = r_u32(0x8007A13C) == 0 ? 240 : 0;
+    font_style = r_u8(state + 274);
+    distance = y;
+    if (distance < 0) distance = 0 - (uint32)distance;
+    if (distance >= 181) distance = 180;
+    depth = r_s8(state + 256);
+    descriptor = r_u32(state + 192 + (uint32)depth * 4);
+    intensity = (sint32)((180 - (uint32)distance) * 255) / 180;
+    if (previous == 1) descriptor = r_u32(state + 188);
+    text = r_u32(descriptor + 4);
     if (text) {
-        gtos_menu_font(3u, 2u, (intensity >> 1u) * 0x010101u);
-        width = (sint32)gtos_menu_text_width(3u, text);
         if (font_style) {
-            title_x = x + ((320 - width) >> 1);
-            title_y = y + 17;
-            if (!alignment) title_x = x + 16;
-            else if (alignment == 3) { title_y = y + 109; centered_line = 1u; }
-            gtos_menu_text(tag + 16u, title_x, title_y, text);
-            gtos_menu_rectangle(tag + 16u, title_x, title_y + 24, title_x + (sint16)width - 1,
-                title_y + 24, intensity & 255u);
-        } else {
-            uint32 cursor = text;
-            while (r_u8(cursor)) { ++cursor; --width; }
-            title_x = x + 16;
-            if (alignment == 2) title_x = x - ((width >> 1) - 160);
-            else if (alignment) title_x = x - (width - 304);
-            title_y = y + 19;
-            gtos_menu_rectangle(tag + 16u, title_x, y + 38, title_x + (sint16)width - 1,
-                y + 38, intensity & 255u);
-            gtos_menu_text_spacing(tag + 16u, title_x, y + 14, text, 0u);
-        }
-        {
-            uint32 color = gtos_menu_color(r_u8(descriptor + 24u), intensity);
-            if (centered_line) {
-                gtos_menu_rectangle(tag + 16u, x, title_y + 13, title_x - 3, title_y + 14, color);
-                gtos_menu_rectangle(tag + 16u, x - (title_x - x - 322), title_y + 13,
-                    x + 319, title_y + 14, color);
-            } else gtos_menu_rectangle(tag + 16u, x, y, x + 319, y + 27, color);
-        }
-        if (r_u32(descriptor + 12u) == 0x80019D74u) gtos_arcade_root_draw(tag + 32u, x, y, intensity);
-        else if (r_u32(descriptor + 12u) == 0x80019F7Cu) gtos_arcade_level_draw(tag + 32u, x, y, intensity);
-        else if (r_u32(descriptor + 12u) == 0x8001A130u) gtos_arcade_car_type_draw(tag + 32u, x, y, intensity);
-        else if (r_u32(descriptor + 12u) == 0x8001A694u) gtos_arcade_car_draw(tag + 32u, x, y, intensity);
-        else if (r_u32(descriptor + 12u) == 0x8001B14Cu) gtos_arcade_track_draw(tag + 32u, x, y, intensity);
-        else {
-            /* TODO Translate the remaining page drawing callbacks */
-            gt_draft_unresolved_call(r_u32(descriptor + 12u), tag + 32u, (uint32)x, (uint32)y,
-                framebuffer, intensity, 0u, 0u, 0u);
-        }
-        if (!font_style) {
-            gtos_menu_clip(tag + 64u, framebuffer << 11u, framebuffer << 10u, ((framebuffer + 207u) << 10u) | 319u);
-            if (!previous) {
-                uint32 flags = r_u8(state + 258u), kind = flags & 15u, row, position = 192u;
-                if (kind == 2u || kind == 3u)
-                    gtos_menu_sprite(tag, 0xD00000u | (kind == 2u ? 112u : 120u), r_u32(0x8004EDFCu), r_u32(0x8004EDF8u), 0x808080u);
-                row = (r_u8(r_u32(state + 152u) + 1u) & 0xF0u) == 0x20u;
-                if (flags & 16u) { position = 160u; row += 2u; }
-                gtos_menu_sprite(tag, 0xD00000u | position, r_u32(0x8004EDBCu + 16u * row),
-                    r_u32(0x8004EDB8u + 16u * row), 0x808080u);
+            sub_8002B460(3);
+            sub_8002B530(2);
+            sub_8002B544(gtmain_menu_gray(intensity >> 1));
+            width = sub_8002B5D0(3, text);
+            title_x = xb + ((sint32)(320 - (uint32)width) >> 1);
+            alignment = r_s8(descriptor + 1);
+            title_y = yb + 17;
+            if (!alignment) title_x = xb + 16;
+            else if (alignment == 3) {
+                title_y = yb + 109;
+                centered = 1;
             }
-            gtos_menu_rectangle(tag, 0, 208, 319, 208, 0x333333u);
-            gtos_menu_draw_mode(tag, (uint32)(sint32)(sint8)(r_u8(0x8004EDB1u) | 32u) | 512u);
+            sub_8002B6E0(tag + 16, title_x, title_y, text);
+            gtos_page_draw_rectangle(tag + 16, corners, title_x, title_y + 24,
+                title_x + (uint32)width - 1, title_y + 24, (uint8)intensity);
+        } else {
+            width = sub_8001F1B4(3, text, 0);
+            alignment = r_s8(descriptor + 1);
+            title_x = xb + 16;
+            if (alignment == 2) title_x = xb - ((uint32)(width >> 1) - 160);
+            else if (alignment) title_x = xb - ((uint32)width - 304);
+            title_y = yb + 19;
+            gtos_page_draw_rectangle(tag + 16, corners, title_x, title_y + 19,
+                title_x + (uint32)width - 1, title_y + 19, (uint8)intensity);
+            sub_8002B460(3);
+            sub_8002B530(2);
+            sub_8002B544(gtmain_menu_gray(intensity >> 1));
+            sub_8001F16C(tag + 16, title_x, yb + 14, text, 0);
         }
-        gtos_menu_clip(tag + 16u, framebuffer << 11u, framebuffer << 10u, ((framebuffer + 239u) << 10u) | 319u);
+        color = sub_80013CBC(r_u8(descriptor + 24), intensity);
+        if (centered) {
+            gtos_page_draw_rectangle(tag + 16, corners, xb, title_y + 13,
+                title_x - 3, title_y + 14, color);
+            gtos_page_draw_rectangle(tag + 16, corners, xb - (title_x - xb - 322),
+                title_y + 13, xb + 319, title_y + 14, color);
+        } else {
+            gtos_page_draw_rectangle(tag + 16, corners, xb, yb, xb + 319, yb + 27, color);
+        }
+        sub_8001E694(gtos_page_callback_resolve(r_u32(descriptor + 12)),
+            tag + 32, x, y, framebuffer, intensity, color);
+        if (!font_style) {
+            sub_8002E720(tag + 64, framebuffer << 11, framebuffer << 10,
+                ((framebuffer + 207) << 10) | 319);
+            if (!previous) {
+                kind = r_u8(state + 258) & 15;
+                if (kind == 2 || kind == 3) {
+                    uint32 texture = r_u32(0x8004EDFC);
+                    uint32 size = r_u32(0x8004EDF8);
+                    sub_8002C26C(tag, kind == 2 ? 0xD00070 : 0xD00078, texture, size, 0x808080);
+                }
+                row = (r_u8(r_u32(state + 152) + 1) & 240) == 32;
+                flags = r_u8(state + 258);
+                position = 192;
+                if (flags & 16) {
+                    position = 160;
+                    row += 2;
+                }
+                {
+                    uint32 texture = r_u32(0x8004EDBC + row * 16);
+                    uint32 size = r_u32(0x8004EDB8 + row * 16);
+                    sub_8002C26C(tag, position | 0xD00000, texture, size, 0x808080);
+                }
+            }
+            gtos_page_draw_rectangle(tag, corners, 0, 208, 319, 208, 0x333333);
+            sub_8002A00C(tag, (uint16)((sint32)(sint8)(r_u8(0x8004EDB1) | 32) | 512));
+        }
+        sub_8002E720(tag + 16, framebuffer << 11, framebuffer << 10,
+            ((framebuffer + 239) << 10) | 319);
     }
-    gtos_menu_clip(tag + 16360u, framebuffer << 11u, framebuffer << 10u, ((framebuffer + 239u) << 10u) | 319u);
-}
-
-static uint32 gtos_arcade_path(void)
-{
-    uint32 entry = r_u32(0x801B1704u);
-    while (r_u8(entry)) {
-        uint32 length = 0u;
-        while (r_u8(entry + length)) ++length;
-        if (length >= 12u && !memcmp(psx_addr(entry, 12u), "arcade.file=", 12u)) return entry + 12u;
-        entry += length + 1u;
-    }
-    return gt_draft_unresolved_call(0x80041010u, 0x8004B710u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
+    result = sub_8002E720(tag + 16360, framebuffer << 11, framebuffer << 10,
+        ((framebuffer + 239) << 10) | 319);
+    gtos_local_stack_pop(frame);
+    return result;
 }
 
 void gtos_data_unpack(uint32 output, uint32 input, uint32 bytes)
 {
-    uint32 written = 0u;
-    uint32 flags = 0u, remaining = 0u;
-    while (written < bytes) {
-        if (!remaining) { flags = r_u8(input++); remaining = 8u; }
-        if (flags & 1u) {
-            uint32 length = r_u8(input++) + 3u, part = r_u8(input++), distance = part & 127u;
-            if (part & 128u) distance = (distance << 8u) | r_u8(input++);
-            ++distance;
-            if (distance > written)
-                gt_draft_unresolved_call(0x8002BFE8u, input, distance, written, 0u, 0u, 0u, 0u, 0u);
-            while (length-- && written < bytes) {
-                w_u8(output + written, r_u8(output + written - distance));
-                ++written;
-            }
-        } else w_u8(output + written++, r_u8(input++));
-        flags >>= 1u; --remaining;
+    uint32 offset, source_capacity;
+    if ((sint32)bytes <= 0) return;
+    offset = input & 0x1FFFFFFF;
+    if (offset < 0x200000) source_capacity = 0x200000 - offset;
+    else if (offset >= 0x1F800000 && offset < 0x1F800400)
+        source_capacity = 0x1F800400 - offset;
+    else {
+        gt_draft_failure("GTOS LZ source memory", 0x8002BFE8);
+        return;
     }
-}
-
-static void gtos_arcade_unpack(uint32 archive, uint32 index, uint32 output)
-{
-    gtos_data_unpack(output, archive + r_u32(archive + 16u + 12u * index),
-        r_u32(archive + 24u + 12u * index));
+    gtmain_lz_decode(psx_addr(output, bytes), bytes,
+        psx_addr(input, source_capacity), source_capacity, (sint32)bytes);
 }
 
 static void gtos_tim_block(uint32 block, uint32 position, uint32 size)
@@ -1753,168 +2197,165 @@ static void gtos_tim_block(uint32 block, uint32 position, uint32 size)
     DrawSync(0);
 }
 
-void gtos_arcade_track_label(uint32 index)
+uint32 sub_80019758(uint32 index)
 {
-    uint32 image = 0x8008CF7Cu, parity = index & 1u;
-    uint32 pixels = ((256u + 80u * parity) << 16u) | 640u;
-    uint32 palette = (896u + 16u * parity) | 0x01F70000u;
-    gtos_arcade_unpack(r_u32(0x800787E0u), index, image);
-    if (r_u32(image + 4u) & 8u) {
-        uint32 palette_block = image + 8u;
-        gtos_tim_block(palette_block + r_u32(palette_block), pixels, 0xFFFFFFFFu);
-        gtos_tim_block(palette_block, palette, 0xFFFFFFFFu);
-    } else gtos_tim_block(image + 8u, pixels, 0xFFFFFFFFu);
+    uint32 parity;
+    FUNCTION_MARKER(0x80019758, "GTOS.EXE");
+    parity = index & 1;
+    sub_8002BB30(r_u32(0x800787E0), index, 0x8008CF7C);
+    return sub_8002B9BC(0x8008CF7C, (896 + 16 * parity) | 0x01F70000,
+        0xFFFFFFFF, ((256 + 80 * parity) << 16) | 640, 0xFFFFFFFF, 1);
 }
 
-static void gtos_arcade_texture(uint32 archive, uint32 index, uint32 palette, uint32 pixels)
+uint32 sub_80018D08(sint32 category, sint32 selected, uint32 player)
 {
-    uint32 image = 0x8013AF7Cu;
-    gtos_arcade_unpack(archive, index, image);
-    if (r_u32(image + 4u) & 8u) {
-        uint32 palette_block = image + 8u;
-        gtos_tim_block(palette_block, palette, 0xFFFFFFFFu);
-        gtos_tim_block(palette_block + r_u32(palette_block), pixels, 0xFFFFFFFFu);
-    } else gtos_tim_block(image + 8u, pixels, 0xFFFFFFFFu);
+    uint32 record, archive;
+    sint32 index;
+    FUNCTION_MARKER(0x80018D08, "GTOS.EXE");
+    record = 0x8004DF2C + (uint32)category * 40 + (uint32)selected * 10;
+    archive = r_u32(0x800787E0);
+    index = r_s16(record + 6);
+    sub_8002BB30(archive, index, 0x8008CF7C);
+    return sub_8002B9BC(0x8008CF7C, (896 + 16 * player) | 0x01FF0000,
+        0xFFFFFFFF, ((256 + 48 * player) << 16) | 896, 0xFFFFFFFF, 1);
 }
 
-void gtos_arcade_category_image(sint32 category, sint32 selected, uint32 player)
+uint32 sub_800127A8(void)
 {
-    uint32 image = 0x8008CF7Cu;
-    uint32 entry = 0x8004DF32u + 40u * (uint32)category + 10u * (uint32)selected;
-    uint32 index = (uint32)(sint32)(sint16)r_u16(entry);
-    uint32 palette = (896u + 16u * player) | 0x01FF0000u;
-    uint32 pixels = ((256u + 48u * player) << 16u) | 896u;
-    gtos_arcade_unpack(r_u32(0x800787E0u), index, image);
-    if (r_u32(image + 4u) & 8u) {
-        uint32 block = image + 8u;
-        gtos_tim_block(block + r_u32(block), pixels, 0xFFFFFFFFu);
-        gtos_tim_block(block, palette, 0xFFFFFFFFu);
-    } else gtos_tim_block(image + 8u, pixels, 0xFFFFFFFFu);
-}
-
-static uint32 gtos_arcade_sequence_relocate(uint32 sequence)
-{
-    uint32 count, delta, i, j;
-    if (r_u32(sequence) != 0x47514553u) return 0u;
-    delta = sequence - r_u32(sequence + 4u);
-    count = r_u32(sequence + 8u);
-    w_u32(sequence + 4u, sequence);
-    for (i = 0u; i < count; ++i) {
-        for (j = 0u; j < 16u; ++j) {
-            uint32 field = sequence + 72u * i + 20u + 4u * j;
-            uint32 pointer = r_u32(field);
-            if (pointer) w_u32(field, pointer + delta);
+    sint16 positions[2][3];
+    sint32 x, y;
+    uint32 pair, archive, row, i, column, band, px, py, clut, packed;
+    uint32 language, left, right, high, low, record, sequence, end, cursor, car;
+    FUNCTION_MARKER(0x800127A8, "GTOS.EXE");
+    (void)r_u32(0x8004B700);
+    pair = r_u32(0x8004B700);
+    positions[0][0] = (sint16)pair;
+    positions[0][1] = (sint16)(pair >> 16);
+    positions[0][2] = r_s16(0x8004B704);
+    (void)r_u32(0x8004B708);
+    pair = r_u32(0x8004B708);
+    positions[1][0] = (sint16)pair;
+    positions[1][1] = (sint16)(pair >> 16);
+    positions[1][2] = r_s16(0x8004B70C);
+    sub_8002AE2C(128);
+    sub_80018594();
+    archive = sub_80029DD4(sub_80041010(0x8004B710), 0x8009E77C, 0, 0);
+    sub_8002BB30(archive, 72, 0x8013AF7C);
+    sub_8002B9BC(0x8013AF7C, 0x00F003C0, 0xFFFFFFFF, 0x006003C0, 0xFFFFFFFF, 1);
+    sub_8002BB30(archive, 47, 0x8013AF7C);
+    sub_8002B9BC(0x8013AF7C, 0x00FF0300, 0xFFFFFFFF, 0x300, 0xFFFFFFFF, 1);
+    sub_8002BB30(archive, 74, 0x8013AF7C);
+    sub_8002B9BC(0x8013AF7C, 0x01F003C0, 0xFFFFFFFF, 0x010003C0, 0xFFFFFFFF, 1);
+    sub_8002BB30(archive, 73, 0x8013AF7C);
+    sub_8002B9BC(0x8013AF7C, 0x01F00240, 0xFFFFFFFF, 0x01000240, 0xFFFFFFFF, 1);
+    for (i = 0; i < 8; ++i) {
+        sub_8002BB30(archive, 75 + i, 0x8013AF7C);
+        column = i & 3;
+        band = (i & 4) >> 2;
+        px = 16 * column + 896;
+        py = (i >> 2) + 504;
+        x = 32 * column + 704;
+        y = 88 * band + 256;
+        sub_8002B9BC(0x8013AF7C, px | (py << 16), 0xFFFFFFFF,
+            (uint32)x | ((uint32)y << 16), 0xFFFFFFFF, 1);
+        row = 0x80078750 + 16 * i;
+        packed = (((uint32)x * 4) & 255) | (((uint32)y & 255) << 8) |
+            (((px >> 4) | (py << 6)) << 16);
+        w_u16(row + 8, 120);
+        w_u16(row, (column >> 1) + 27);
+        w_u32(row + 4, packed);
+        w_u16(row + 10, 88);
+        w_u32(row + 12, 0x00580078);
+    }
+    for (i = 0; i < 3; ++i) {
+        sub_8002BB30(archive, 83 + i, 0x8013AF7C);
+        x = positions[0][i];
+        y = positions[1][i];
+        sub_8002B9BC(0x8013AF7C, (0x01B00000 + (i << 16)) | 0x3A0,
+            0xFFFFFFFF, (uint32)x | ((uint32)y << 16), 0xFFFFFFFF, 1);
+        clut = (0x6C00 + 64 * i) | 0x3A;
+        row = 0x800786F0 + 16 * i;
+        w_u16(row, 29);
+        w_u16(row + 8, 120);
+        w_u32(row + 4, (((uint32)x * 4) & 255) | (((uint32)y & 255) << 8) | (clut << 16));
+        w_u16(row + 10, 88);
+        w_u32(row + 12, 0x00580078);
+    }
+    language = r_u8(0x8007ABDD);
+    if (!language) {
+        left = r_u32(0x8004DE10);
+        right = r_u32(0x8004DE14);
+        w_u32(0x8004DD70, left);
+        w_u32(0x8004DD74, right);
+        left = r_u32(0x8004DE18);
+        right = r_u32(0x8004DE1C);
+        w_u32(0x8004DD78, left);
+        w_u32(0x8004DD7C, right);
+        language = r_u8(0x8007ABDD);
+    }
+    if (language >= 2) {
+        for (i = 0; i < 4; ++i) {
+            row = 0x8004DEE0 + 16 * i;
+            w_u16(row, 15);
+            language = r_u8(0x8007ABDD);
+            packed = r_u32(row + 4) & 0xFFFF0000;
+            pair = 0x8004DB5C + ((language - 2) << 3) + 2 * i;
+            high = r_u8(pair + 1);
+            low = r_u8(pair);
+            w_u32(row + 4, packed | low | (((high + 96) & 255) << 8));
         }
     }
-    return sequence;
-}
-
-static sint32 gtos_arcade_resource_index(uint32 name)
-{
-    sint32 count = (sint16)r_u16(0x801B16CEu), i;
-    uint32 table = r_u32(0x801B16E4u) + 32u;
-    for (i = 0; i < count; ++i)
-        if (!strcmp((const char *)psx_addr(name, 1u), (const char *)psx_addr(table + 6u * i, 1u))) return i;
-    return -1;
-}
-
-void gtos_arcade_graphics_load(void)
-{
-    uint32 path, size = 0u, archive = 0x8009E77Cu;
-    size_t received = 0u;
-    FILE *directory = NULL;
-    gtos_cd_movie_mode();
-    /* Read the original first two CARCADE sectors used as its archive directory */
-    if (fopen_s(&directory, "DATA/CARCADE.DAT", "rb") || !directory)
-        gt_draft_unresolved_call(0x80018594u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
-    received = fread(psx_addr(0x8009677Cu, 4096u), 1u, 4096u, directory);
-    fclose(directory);
-    if (received != 4096u)
-        gt_draft_unresolved_call(0x80018594u, (uint32)received, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
-    w_u32(0x800762A8u, 0x8009677Cu);
-    printf("arcs = %d\n", (sint16)r_u16(0x8009678Au));
-    path = gtos_arcade_path();
-    if (!xport_cd_file_size(path, "DATA", &size) || size > 0x8013AF7Cu - archive ||
-        !xport_cd_file_read(path, "DATA", archive, size, &received) || received != size)
-        gt_draft_unresolved_call(0x80029DD4u, path, archive, size, 0u, 0u, 0u, 0u, 0u);
-    gtos_arcade_texture(archive, 72u, 15729600u, 6292416u);
-    gtos_arcade_texture(archive, 47u, 16712448u, 768u);
-    gtos_arcade_texture(archive, 74u, 32506816u, 16778176u);
-    gtos_arcade_texture(archive, 73u, 32506432u, 16777792u);
-    {
-        uint32 i, mode = r_u8(0x8007ABDDu);
-        for (i = 0u; i < 8u; ++i) {
-            uint32 row = (uint32)-2146990256 + 16u * i;
-            uint32 px = 16u * (i & 3u) + 896u, py = (i >> 2u) + 504u;
-            gtos_arcade_texture(archive, 75u + i, px | (py << 16u),
-                (32u * (i & 3u) + 704u) | ((88u * ((i & 4u) >> 2u) + 256u) << 16u));
-            w_u16(row, ((i & 3u) >> 1u) + 27u);
-            w_u32(row + 4u, (uint8)(4u * (32u * (i & 3u) - 64u)) |
-                ((uint32)(uint8)(88u * ((i & 4u) >> 2u)) << 8u) | (((px >> 4u) | (py << 6u)) << 16u));
-            w_u16(row + 8u, 120u); w_u16(row + 10u, 88u); w_u32(row + 12u, 5767288u);
-        }
-        for (i = 0u; i < 3u; ++i) {
-            uint32 row = (uint32)-2146990352 + 16u * i;
-            sint32 x = (sint16)r_u16(0x8004B700u + 2u * i);
-            sint32 y = (sint16)r_u16(0x8004B708u + 2u * i);
-            gtos_arcade_texture(archive, 83u + i, (28311552u + (i << 16u)) | 0x3A0u,
-                (uint32)x | ((uint32)y << 16u));
-            w_u16(row, 29u);
-            w_u32(row + 4u, (uint8)(4 * x) | ((uint32)(uint8)y << 8u) |
-                (((27648u + 64u * i) | 0x3Au) << 16u));
-            w_u16(row + 8u, 120u); w_u16(row + 10u, 88u); w_u32(row + 12u, 5767288u);
-        }
-        if (!mode) memcpy(psx_addr(0x8004DD70u, 16u), psx_addr(0x8004DE10u, 16u), 16u);
-        if (mode >= 2u) {
-            for (i = 0u; i < 4u; ++i) {
-                uint32 row = 0x8004DEE0u + 16u * i;
-                uint32 pair = 0x8004DB5Cu + 4u * (2u * mode - 4u) + 2u * i;
-                w_u16(row, 15u);
-                w_u32(row + 4u, (r_u32(row + 4u) & 0xFFFF0000u) | r_u8(pair) |
-                    ((uint32)(uint8)(r_u8(pair + 1u) + 96u) << 8u));
-            }
-        }
-        for (i = 0u; i < 3u; ++i) {
-            uint32 row = (uint32)-2146990304 + 16u * i;
-            uint32 px = 16u * (i & 3u) + 896u, py = (i >> 2u) + 506u;
-            gtos_arcade_texture(archive, 3u * (mode + 1u) + 48u + i,
-                px | (py << 16u), (1638400u * i) | 0x3C0u);
-            w_u16(row, 15u);
-            w_u32(row + 4u, ((uint32)(uint8)(25u * i) << 8u) | (((px >> 4u) | (py << 6u)) << 16u));
-            w_u16(row + 8u, 208u); w_u16(row + 10u, 25u); w_u32(row + 12u, 1638608u);
-        }
-        gtos_arcade_texture(archive, 86u, 32506752u, 16778048u);
-        gtos_arcade_unpack(archive, 88u, (uint32)-2146859140);
-        w_u32(0x80076294u, gtos_arcade_sequence_relocate(0x8009877Cu));
-        w_u8(0x80076298u, 0u);
-        gtos_arcade_unpack(archive, 2u * (mode + 1u) + 89u, 0x80078890u);
-        gtos_arcade_unpack(archive, 2u * (mode + 1u) + 90u, 0x80076ED0u);
-        w_u32(0x800787E0u, archive);
-        {
-            uint32 end = (r_u32(0x8009E9C0u) + 0x8009E77Fu) & ~3u;
-            uint32 cursor = end + 0x40000u;
-            w_u32(0x800786E4u, end);
-            w_u32(0x800786E0u, end + 0x20000u);
-            printf("data top adr = %x, data last adr = %x\n", archive, end);
-            for (i = 0u; i < 4u; ++i) {
-                w_u32(0x80079240u + 4u * i, cursor);
-                cursor += 10080u;
-            }
-            cursor = (cursor + 3u) & ~3u;
-            w_u32(0x8007925Cu, cursor);
-            w_u32(0x80079254u, cursor + 0x10000u);
-        }
-        for (i = 0u; i < 40u; ++i) {
-            sint32 index = gtos_arcade_resource_index(r_u32(0x8004DA78u + 4u * i));
-            uint32 record = r_u32(0x801B16E8u), skip;
-            if (index < 0) {
-                /* TODO Diagnose an absent original arcade resource name */
-                gt_draft_unresolved_call(0x80012590u, i >> 2u, i & 3u, 0u, 0u, 0u, 0u, 0u, 0u);
-            }
-            for (skip = 0u; skip < (uint32)index; ++skip) record += 2u * r_u8(record) + 1u;
-            w_u8(0x80078560u + i, r_u8(record));
+    record = 3 * (r_u8(0x8007ABDD) + 1) + 48;
+    for (i = 0; i < 3; ++i) {
+        sub_8002BB30(archive, record + i, 0x8013AF7C);
+        px = 16 * (i & 3) + 896;
+        py = (i >> 2) + 506;
+        sub_8002B9BC(0x8013AF7C, px | (py << 16), 0xFFFFFFFF,
+            (0x00190000 * i) | 0x3C0, 0xFFFFFFFF, 1);
+        row = 0x80078720 + 16 * i;
+        w_u16(row, 15);
+        w_u16(row + 8, 208);
+        w_u32(row + 4, (((25 * i) & 255) << 8) | (((px >> 4) | (py << 6)) << 16));
+        w_u16(row + 10, 25);
+        w_u32(row + 12, 0x001900D0);
+    }
+    sub_8002BB30(archive, 86, 0x8013AF7C);
+    sub_8002B9BC(0x8013AF7C, 0x01F00380, 0xFFFFFFFF, 0x01000340, 0xFFFFFFFF, 1);
+    sub_8002BB30(archive, 88, 0x8009877C);
+    sequence = gtmenu_sequence_relocate(0x8009877C);
+    language = r_u8(0x8007ABDD);
+    w_u32(0x80076294, sequence);
+    w_u8(0x80076298, 0);
+    record = 2 * (language + 1);
+    sub_8002BB30(archive, record + 89, 0x80078890);
+    sub_8002BB30(archive, record + 90, 0x80076ED0);
+    end = r_u32(0x8009E9C0);
+    w_u32(0x800787E0, archive);
+    end = (end + 0x8009E77F) & ~3u;
+    w_u32(0x800786E4, end);
+    w_u32(0x800786E0, end + 0x20000);
+    printf("data top  adr = %x\n", 0x8009E77Cu);
+    printf("data last adr = %x\n", end);
+    printf("temp  1st adr = %x\n", end + 0x20000);
+    printf("temp last adr = %x\n", end + 0x40000);
+    cursor = end + 0x40000;
+    for (i = 0; i < 4; ++i) {
+        printf("movie read queue  %d : <%x>\n", (sint32)i, cursor);
+        w_u32(0x80079240 + 4 * i, cursor);
+        cursor += 10080;
+    }
+    cursor = (cursor + 3) & ~3u;
+    w_u32(0x8007925C, cursor);
+    printf("movie run level queue <%x>\n", cursor);
+    w_u32(0x80079254, cursor + 0x10000);
+    printf("movie DCT queue <%x>\n", cursor + 0x10000);
+    for (row = 0; row < 10; ++row) {
+        for (column = 0; column < 4; ++column) {
+            car = sub_80012590(row, column);
+            w_u8(0x80078560 + 4 * row + column, sub_8002BB70(car));
         }
     }
+    return 0;
 }
 
 void gtos_arcade_font_init(void)

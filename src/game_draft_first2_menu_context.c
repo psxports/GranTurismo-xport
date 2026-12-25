@@ -1,5 +1,4 @@
-#include "game_first2_registry.h"
-#include "game_draft_registry.h"
+#include "batch.h"
 #include <string.h>
 #include <stdio.h>
 
@@ -21,6 +20,10 @@ static uint32 menu_callback_dispatch(uint32 token)
     case 0x80032D1Cu: return gtmain_menu_lap_results_prepare();
     case 0x800379C0u: return gtmain_menu_quick_end_initialize();
     case 0x80036350u: return (uint32)gtmain_menu_race_selection_tick();
+    case 0x8004E0B0: return gtmain_native_replay_menu_tick();
+    case 0x8004E374: return gtmain_native_replay_menu_initialize();
+    case 0x8004E45C: return sub_8004E45C();
+    case 0x8004E6F8: return sub_8004E6F8();
     case 0x80042158: return gt_draft_80042158();
     case 0x80042478: return gt_draft_80042478();
     case 0x80042598: return gtmain_parts_rear_stabilizer_apply();
@@ -72,8 +75,12 @@ uint32 gtmain_menu_callback(uint32 token)
     if (!strncmp((const char *)psx_addr(guest_name, 7), (const char *)psx_addr(0x8008CBC4u, 7), 7)) return guest_name + 7u;
     return guest_name;
 }
-/* Original: GTMAIN.EXE:sub_800352FC. */ sint32 gtmain_menu_push_tail(uint32 descriptor, uint32 context, sint32 previous_index)
+sint32 gtmain_menu_push_tail(uint32 descriptor, uint32 context, sint32 previous_index)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x800352FC
+     * GTOS.EXE:0x80013C20
+     */
     uint32 next = (uint32)previous_index + 1u;
     w_u8(context + 256u, next);
     w_u32(context + 192u + (uint32)(sint32)(sint8)(uint8)next * 4u, descriptor);

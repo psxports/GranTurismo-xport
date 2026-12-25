@@ -1,5 +1,4 @@
-#include "game_first2_registry.h"
-#include "game_draft_registry.h"
+#include "batch.h"
 /* Unverified draft translations */
 /* TODO Resolve unused call argument carriers during integration */
 
@@ -11,8 +10,9 @@
     return gtmain_camera_pose_prepare(camera, mode, distance);
 }
 
-void gt_draft_80019EE8(void)
+void sub_80019EE8(void)
 {
+    FUNCTION_MARKER(0x80019EE8, "GTMAIN.EXE");
     gtmain_sound_voice_tick_if_enabled();
     gtmain_sound_sequence_tick();
 }
@@ -36,16 +36,18 @@ void gt_draft_80019EE8(void)
     return (uint32)StopCallback();
 }
 
-/* Original: GTMAIN.EXE:sub_8004A260. */ uint32 gt_draft_8004A260(uint32 a0, uint32 a1, uint32 a2, uint32 a3, uint32 a4, uint32 a5, uint32 a6, uint32 a7)
+sint32 sub_8004A260(uint32 archive, sint32 index)
 {
-    sint32 index = (sint32)a1;
-    uint32 item = a0 + 512u + a1 * 2u;
-    while (index < 1024) {
-        if ((sint16)r_u16(item + 3336u) == 1024) return (uint32)index;
-        index = (sint32)((uint32)index + 1u);
-        item += 2u;
+    uint32 cursor;
+    FUNCTION_MARKER(0x8004A260, "GTMAIN.EXE");
+    if (index >= 1024) return -1;
+    cursor = archive + 512 + (uint32)index * 2;
+    for (;;) {
+        if (r_s16(cursor + 3336) == 1024) return index;
+        ++index;
+        cursor += 2;
+        if (index >= 1024) return -1;
     }
-    return 0xFFFFFFFFu;
 }
 
 /* Original: GTMAIN.EXE:sub_8004A998. */ uint32 gt_draft_8004A998(uint32 a0, uint32 a1, uint32 a2, uint32 a3, uint32 a4, uint32 a5, uint32 a6, uint32 a7)
@@ -129,8 +131,12 @@ uint32 gt_draft_80029C28(void)
     return 1;
 }
 
-/* Original: GTMAIN.EXE:sub_80046AC4. */ uint32 gtmain_menu_transition_enter(uint32 a0)
+uint32 gtmain_menu_transition_enter(uint32 a0)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x80046AC4
+     * GTOS.EXE:0x8001F21C
+     */
     w_u8(a0 + 12, 0);
     w_u8(a0 + 13, 12);
     return 12;

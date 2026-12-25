@@ -46,8 +46,12 @@ static uint32 view_asr(uint32 value, uint32 shift)
 }
 
 /* GTMAIN.EXE 80079250 */
-/* Original: GTMAIN.EXE:sub_80079250. */ sint32 gtmain_render_view_bind(uint32 destination, uint32 source)
+sint32 gtmain_render_view_bind(uint32 destination, uint32 source)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x80079250
+     * GTOS.EXE:0x800319FC
+     */
     uint32 first, second;
     sint32 result;
     w_u32(destination, source);
@@ -134,8 +138,12 @@ static uint32 view_asr(uint32 value, uint32 shift)
 }
 
 /* GTMAIN.EXE 800704BC */
-/* Original: GTMAIN.EXE:sub_800704BC. */ uint32 gtmain_render_fog_set(uint32 context, uint32 rgb, uint32 near, uint32 far)
+uint32 gtmain_render_fog_set(uint32 context, uint32 rgb, uint32 near, uint32 far)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x800704BC
+     * GTOS.EXE:0x8002D1A4
+     */
     uint32 first = (rgb << 4) & 0xFF0u, second = (rgb >> 4) & 0xFF0u;
     uint32 third = (rgb >> 12) & 0xFF0u;
     gte_ctc2(first, 21u); gte_ctc2(second, 21u); gte_ctc2(third, 21u);

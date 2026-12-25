@@ -1,4 +1,4 @@
-#include "game_first2_registry.h"
+#include "batch.h"
 #include "game_draft_registry.h"
 #include "game_local_stack.h"
 #include "xport_trace.h"
@@ -426,7 +426,7 @@ uint32 gtmenu_music_select(sint32 track)
     if ((uint32)track == current) return current;
     gtmenu_music_stop();
     name = r_u32(0x80056BF0 + (uint32)track * 4);
-    sequence = gtmenu_music_resource(name);
+    sequence = sub_80017668(name);
     gtmenu_sequence_relocate(sequence);
     gtmenu_sequence_initialize(0x8007DAA8, sequence + 12, bank);
     w_u32(0x8007DA88, track);
@@ -463,7 +463,7 @@ uint32 gtmenu_sound_tick_register(void)
     FUNCTION_MARKER(0x80011FDC, "GTMENU.EXE");
     w_u32(0x8007DA80, 0x80011E98);
     w_u32(0x8007DA84, 0xFFFFFFFF);
-    return gtmenu_frame_callback_insert(0x8007DA78);
+    return sub_80040A24(0x8007DA78);
 }
 
 void gtmenu_sound_tick(void)

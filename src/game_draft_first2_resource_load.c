@@ -27,7 +27,7 @@ GT_LOCAL_STACK_FRAME gt_local_stack_push(uint32 bytes, uint32 owner)
     return frame;
 }
 
-GT_LOCAL_STACK_FRAME gtmain_cd_decode_stack_push(void)
+GT_LOCAL_STACK_FRAME gtmain_reserved_stack_push(uint32 bytes, uint32 owner)
 {
     GT_LOCAL_STACK_FRAME frame;
     uint32 launch = r_u32(0x8008F1D8u);
@@ -36,19 +36,21 @@ GT_LOCAL_STACK_FRAME gtmain_cd_decode_stack_push(void)
     uint32 heap = r_u32(0x800B1AACu), heap_bytes = r_u32(0x800B1AA8u);
     uint32 extent = heap_bytes < 16u ? 16u : heap_bytes;
     uint32 context = r_u32(0x800B3990u);
-    const uint32 bytes = 0x8080u;
+    if (!bytes || bytes > 0x200000u - 7u)
+        gt_draft_failure("GTMAIN reserved stack extent", owner);
+    bytes = (bytes + 7u) & ~7u;
     if (launch < 0x80010000u || launch > 0x80200000u ||
         reserve > launch - 0x80010000u || top > launch || (top & 7u) ||
         top < 0x80014500u || heap < 0x80010000u || heap > 0x80200000u ||
         extent > 0x80200000u - heap ||
         (context && (context < 0x80010000u || context > 0x801FFFD8u)))
-        gt_draft_failure("GTMAIN CD decode stack bounds", 0x80071CA4u);
+        gt_draft_failure("GTMAIN reserved stack bounds", owner);
     low = launch - reserve;
-    /* Keep existing caller workspaces through offset 0x4480 above this frame */
+    /* keep existing caller workspaces through offset 0x4480 above this frame */
     top -= 0x4500u;
     for (;;) {
         if (top < low || bytes > top - low)
-            gt_draft_failure("GTMAIN CD decode stack capacity", 0x80071CA4u);
+            gt_draft_failure("GTMAIN reserved stack capacity", owner);
         address = top - bytes;
         if (heap < top && heap + extent > address) {
             top = heap & ~7u;
@@ -60,11 +62,16 @@ GT_LOCAL_STACK_FRAME gtmain_cd_decode_stack_push(void)
         }
         break;
     }
-    /* The original reserved stack aliases BSS during this decoder */
+    /* the original reserved stack aliases BSS in this region */
     frame.previous = native_local_stack_top;
     frame.address = address;
     native_local_stack_top = address;
     return frame;
+}
+
+GT_LOCAL_STACK_FRAME gtmain_cd_decode_stack_push(void)
+{
+    return gtmain_reserved_stack_push(0x8080u, 0x80071CA4u);
 }
 
 void gt_local_stack_pop(GT_LOCAL_STACK_FRAME frame)

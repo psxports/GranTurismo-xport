@@ -1,4 +1,4 @@
-#include "game_first2_registry.h"
+#include "batch.h"
 #include "game_local_stack.h"
 #include "xport_trace.h"
 #include <string.h>
@@ -59,28 +59,39 @@ static uint32 menu_model_read_word(const uint8 *in,uint32 offset)
     entry=gtmain_stream_entry_find(index);
     return (uint32)gtmain_stream_entry_prepare((uint32)entry,1);
 }
-/* Original: GTMAIN.EXE:sub_8003ADC0. */ uint32 gtmain_menu_scaled_sprite(uint32 descriptor,uint32 ordering,sint16 x,sint16 y,uint8 intensity,sint32 scale)
+uint32 gtmain_menu_scaled_sprite(uint32 descriptor, uint32 ordering, sint16 x, sint16 y, uint8 intensity, sint32 scale)
 {
-    uint32 width=r_u16(descriptor+8u), uv=r_u32(descriptor+4u), height=r_u16(descriptor+10u);
-    uint32 packet=r_u32(0x800BFE4Cu), product=(uint32)scale*width, product_y=(uint32)scale*height;
-    uint32 u,v,result,previous;
-    w_u32(packet,0x09000000u); w_u32(packet+4u,intensity | ((uint32)intensity << 8) | ((uint32)intensity << 16) | 0x2C000000u);
-    w_u16(packet+8u,(uint16)x); w_u16(packet+10u,(uint16)y); w_u16(packet+18u,(uint16)y); w_u16(packet+24u,(uint16)x);
-    w_u32(packet+12u,uv);
-    w_u16(packet+16u,(uint32)(sint32)x+(uint32)((sint32)product >> 7)); w_u16(packet+32u,(uint32)(sint32)x+(uint32)((sint32)product >> 7));
-    u=uv&255u; v=(uv >> 8)&255u;
-    w_u16(packet+26u,(uint32)(sint32)y+(uint32)((sint32)product_y >> 7)); w_u16(packet+34u,(uint32)(sint32)y+(uint32)((sint32)product_y >> 7));
-    width=r_u16(descriptor+8u); height=(uint32)(sint32)(sint16)r_u16(descriptor);
-    w_u32(packet+20u,((u+width-1u)&255u) | (v << 8) | (height << 16));
-    height=r_u16(descriptor+10u); w_u32(packet+28u,u | (((v+height-1u)&255u) << 8));
-    width=r_u16(descriptor+8u); height=r_u16(descriptor+10u);
-    w_u32(packet+36u,((u+width-1u)&255u) | (((v+height-1u)&255u) << 8));
-    result=ordering+2u;
-    previous=r_u8(ordering); previous|=r_u8(ordering+1u) << 8; previous|=r_u8(ordering+2u) << 16;
-    result=(result&255u) | (previous << 8);
-    w_u8(ordering,packet); w_u8(ordering+1u,packet >> 8); w_u8(ordering+2u,packet >> 16);
-    w_u8(packet,previous); w_u8(packet+1u,previous >> 8); w_u8(packet+2u,previous >> 16);
-    w_u32(0x800BFE4Cu,packet+40u);
+    uint32 width, uv, height, packet, product_x, product_y, u, v, result, clut;
+    FUNCTION_MARKER(0x8003ADC0, "GTMAIN.EXE");
+    width = r_u16(descriptor + 8);
+    uv = r_u32(descriptor + 4);
+    product_x = (uint32)scale * width;
+    height = r_u16(descriptor + 10);
+    packet = r_u32(0x800BFE4C);
+    w_u32(packet, 0x09000000);
+    w_u32(packet + 4, (uint32)intensity * 0x010101 | 0x2C000000);
+    w_u16(packet + 8, x);
+    product_y = (uint32)scale * height;
+    w_u16(packet + 10, y);
+    w_u16(packet + 18, y);
+    w_u16(packet + 24, x);
+    w_u32(packet + 12, uv);
+    w_u16(packet + 16, (uint32)(sint32)x + (uint32)((sint32)product_x >> 7));
+    w_u16(packet + 32, (uint32)(sint32)x + (uint32)((sint32)product_x >> 7));
+    u = uv & 255;
+    v = (uv >> 8) & 255;
+    w_u16(packet + 26, (uint32)(sint32)y + (uint32)((sint32)product_y >> 7));
+    w_u16(packet + 34, (uint32)(sint32)y + (uint32)((sint32)product_y >> 7));
+    width = r_u16(descriptor + 8);
+    clut = (uint32)r_s16(descriptor);
+    w_u32(packet + 20, ((u + width - 1) & 255) | (v << 8) | (clut << 16));
+    height = r_u16(descriptor + 10);
+    w_u32(packet + 28, u | (((v + height - 1) & 255) << 8));
+    width = r_u16(descriptor + 8);
+    height = r_u16(descriptor + 10);
+    w_u32(packet + 36, ((u + width - 1) & 255) | (((v + height - 1) & 255) << 8));
+    result = gt_packet_partial_ordering_link(ordering, packet);
+    w_u32(0x800BFE4C, packet + 40);
     return result;
 }
 static void menu_model_ring_link(uint32 head,uint32 packet,uint32 initial_link)

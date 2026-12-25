@@ -1,4 +1,4 @@
-#include "game_first2_registry.h"
+#include "batch.h"
 
 /* Guest-address variant of selected GTMAIN.EXE:8006A21C */
 uint32 sections_read_retry(uint32 path, uint32 destination, uint32 requested_bytes)
@@ -15,10 +15,8 @@ static uint32 sections_align(uint32 address)
     return (address + 3u) & ~3u;
 }
 
-/* GTMAIN.EXE:80069FF0 */
-/* Original: GTMAIN.EXE:sub_80069FF0. */ uint32 gtmain_resource_sections_load(uint32 path, uint32 destination, uint32 requested_bytes)
+uint32 gt_resource_sections_bind(uint32 resource)
 {
-    uint32 resource = sections_read_retry(path, destination, requested_bytes);
     uint32 cursor = (resource + 75u) & ~3u;
     sint32 count = r_s16(resource + 12u), next_count;
     w_u32(resource + 24u, cursor);
@@ -52,4 +50,13 @@ static uint32 sections_align(uint32 address)
     cursor = sections_align(cursor + (uint32)count * 8u);
     w_u32(resource + 68u, cursor);
     return 1;
+}
+
+/* original: GTMAIN.EXE:sub_80069FF0 */
+uint32 gtmain_resource_sections_load(uint32 path, uint32 destination, uint32 requested_bytes)
+{
+    uint32 resource;
+    FUNCTION_MARKER(0x80069FF0, "GTMAIN.EXE");
+    resource = sections_read_retry(path, destination, requested_bytes);
+    return gt_resource_sections_bind(resource);
 }

@@ -1,5 +1,4 @@
-#include "game_draft_registry.h"
-#include "game_first2_registry.h"
+#include "batch.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -96,7 +95,7 @@ static void native_frame_node_dispatch(uint32 previous, uint32 next)
 
 static void vblank_callback_dispatch(uint32 token)
 {
-    if (token == 0x80019EE8u) { gt_draft_80019EE8(); return; }
+    if (token == 0x80019EE8u) { sub_80019EE8(); return; }
     if (token == 0x8006F124u) { gtmain_frame_vblank(); return; }
     /* TODO Bind remaining original no-argument VBlank callback identities */
     gt_draft_failure("GTMAIN VBlank callback target", token);

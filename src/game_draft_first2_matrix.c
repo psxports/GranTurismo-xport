@@ -22,8 +22,12 @@ static void gtmain_matrix_store_column(uint8 *out, uint32 column_index, const ui
     xport_store_le16(out + column_index * 2u + 12u, (uint16)column[2]);
 }
 
-/* Original: GTMAIN.EXE:sub_80070320. */ sint32 gtmain_matrix_multiply(uint8 *out, const uint8 *left, const uint8 *right)
+sint32 gtmain_matrix_multiply(uint8 *out, const uint8 *left, const uint8 *right)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x80070320
+     * GTOS.EXE:0x8003190C
+     */
     uint32 first[3], second[3], third[3];
     uint32 r0, r1, r2, r3, r4;
     gtmain_matrix_load(left);
@@ -54,8 +58,12 @@ static void gtmain_matrix_store_column(uint8 *out, uint32 column_index, const ui
     return out;
 }
 
-/* Original: GTMAIN.EXE:sub_8007070C. */ uint32 gtmain_matrix_bind_negated_axes(const uint8 *matrix)
+uint32 gtmain_matrix_bind_negated_axes(const uint8 *matrix)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x8007070C
+     * GTOS.EXE:0x8002E6B8
+     */
     uint32 word1 = xport_load_le32(matrix + 4u), word0 = xport_load_le32(matrix);
     uint32 word2, result, word4, word3;
     gte_ctc2(word0, 0u);
@@ -68,8 +76,12 @@ static void gtmain_matrix_store_column(uint8 *out, uint32 column_index, const ui
     return result;
 }
 
-/* Original: GTMAIN.EXE:sub_800708E8. */ sint32 gtmain_matrix_scale_gte(uint8 *out, const uint8 *matrix, uint16 scale)
+sint32 gtmain_matrix_scale_gte(uint8 *out, const uint8 *matrix, uint16 scale)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x800708E8
+     * GTOS.EXE:0x80031B9C
+     */
     uint32 first[3], second[3], third[3];
     gtmain_matrix_load(matrix);
     gte_lwc2(0u, scale); gte_lwc2(1u, 0u);
@@ -87,8 +99,12 @@ static void gtmain_matrix_store_column(uint8 *out, uint32 column_index, const ui
     return (sint32)third[0];
 }
 
-/* Original: GTMAIN.EXE:sub_800709A8. */ void gtmain_matrix_shift(uint8 *out, const uint8 *matrix, sint32 shift)
+void gtmain_matrix_shift(uint8 *out, const uint8 *matrix, sint32 shift)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x800709A8
+     * GTOS.EXE:0x80031C5C
+     */
     uint32 values[9], index, count;
     if (!shift && out == matrix) return;
     for (index = 0u; index < 9u; ++index) values[index] = (uint32)(sint32)(sint16)xport_load_le16(matrix + index * 2u);
@@ -102,8 +118,12 @@ static void gtmain_matrix_store_column(uint8 *out, uint32 column_index, const ui
     }
 }
 
-/* Original: GTMAIN.EXE:sub_80070A60. */ uint32 gtmain_matrix_transpose(uint8 *out, const uint8 *matrix)
+uint32 gtmain_matrix_transpose(uint8 *out, const uint8 *matrix)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x80070A60
+     * GTOS.EXE:0x80031860
+     */
     uint32 value, other;
     if (out != matrix)
     {
@@ -130,8 +150,12 @@ static void gtmain_matrix_store_column(uint8 *out, uint32 column_index, const ui
     return value;
 }
 
-/* Original: GTMAIN.EXE:sub_80070B0C. */ sint32 gtmain_matrix_rotate_short(uint8 *out, const uint8 *matrix, const uint8 *vector)
+sint32 gtmain_matrix_rotate_short(uint8 *out, const uint8 *matrix, const uint8 *vector)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x80070B0C
+     * GTOS.EXE:0x80031F14
+     */
     uint32 result;
     gtmain_matrix_load(matrix);
     gte_lwc2(0u, xport_load_le32(vector)); gte_lwc2(1u, xport_load_le32(vector + 4u));

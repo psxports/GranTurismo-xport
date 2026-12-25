@@ -56,7 +56,7 @@ sint32 gtmain_menu_name_field_draw(uint32 ordering, uint32 request, sint32 x,
     w_u32(corners + 4, second_word);
     color = gtmain_menu_gray(intensity >> 2);
     gtmain_packet_outline(ordering, corners, color);
-    gtmain_text_flags(2);
+    gtmain_text_font(2);
     text = r_u32(request + 4);
     result = gtmain_font_text_draw(ordering, left, (uint32)y + 8, text);
     gt_local_stack_pop(frame);

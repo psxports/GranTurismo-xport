@@ -9,7 +9,7 @@
     static const uint8 fields[6] = { 30, 34, 4, 12, 16, 24 };
     uint32 context, table, target_number, current_number, i;
     sint32 type, result, equal = 1;
-    printf((const char *)psx_addr(0x8008DD98u, 1u));
+    printf((const char *)psx_addr(0x8008DD98u, 23));
     context = r_u32(0x800BEA64u);
     target_number = r_u16(target);
     current_number = r_u16(context);

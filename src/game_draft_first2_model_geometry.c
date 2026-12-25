@@ -175,8 +175,12 @@ static void geometry_link24(uint32 address, uint32 value)
     w_u8(address, value); w_u8(address + 1u, value >> 8); w_u8(address + 2u, value >> 16);
 }
 
-/* Original: GTMAIN.EXE:sub_8006A69C. */ uint32 gtmain_polygon_clip_draw(uint32 context)
+uint32 gtmain_polygon_clip_draw(uint32 context)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x8006A69C
+     * GTMENU.EXE:0x8003F09C
+     */
     uint32 either = 0, every = 0xFFFFFFFFu, list = context + 204u, vertex = context + 324u;
     uint32 count, threshold, packet, plane, remaining, result = 0;
     xport_gte_write_data(0, r_u32(vertex)); xport_gte_write_data(1, r_u32(vertex + 4u)); xport_gte_execute(0x180001u);

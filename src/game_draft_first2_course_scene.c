@@ -144,8 +144,12 @@ static void scene_matrix(uint32 address, uint32 first)
     return packed;
 }
 
-/* Original: GTMAIN.EXE:sub_8006EBB4. */ uint32 gtmain_model_bounds_classify(uint32 context, const uint8 *points, uint32 count)
+uint32 gtmain_model_bounds_classify(uint32 context, const uint8 *points, uint32 count)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x8006EBB4
+     * GTOS.EXE:0x80031DBC
+     */
     uint32 either = 0, every = 0xFFFFFFFFu, screen_every = 0xFFFFFFFFu;
     uint32 threshold; sint32 width, height;
     xport_gte_write_data(0, xport_load_le32(points)); xport_gte_write_data(1, xport_load_le32(points + 4));

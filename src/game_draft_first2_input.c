@@ -1,18 +1,6 @@
 #include "game_first2_registry.h"
 #include <string.h>
 
-__declspec(noreturn) void gt_draft_failure(const char *boundary, uint32 address);
-
-static sint32 gtmain_native_pad_info_act(uint32 port, sint32 index, sint32 term)
-{
-    /* Native digital pads expose no actuator alignment */
-    if ((port == 0u || port == 16u) &&
-        PadGetState((sint32)port) == 6 && PadInfoMode((sint32)port, 1, 0) == 4)
-        return 0;
-    /* TODO Bind other native pad capability descriptors */
-    gt_draft_failure("PadInfoAct native actuator descriptor", 0x8008028Cu);
-}
-
 /* GTMAIN.EXE 8007B7B4 */
 /* Original: GTMAIN.EXE:sub_8007B7B4. */ void gtmain_input_buttons_reset(uint32 state)
 {
@@ -139,7 +127,7 @@ static sint32 gtmain_native_pad_info_act(uint32 port, sint32 index, sint32 term)
     actuators = r_u8(entry + 1u);
     if (sdk_state == 2u) actuators = 1u;
     else if (!sdk_state) { present = 0u; actuators = 0u; }
-    else if (sdk_state == 6u) actuators = (uint32)gtmain_native_pad_info_act(port, -1, 0);
+    else if (sdk_state == 6u) actuators = (uint32)PadInfoAct((sint32)port, -1, 0);
     request = r_u8(entry + 2u);
     w_u8(entry + 1u, (uint8)actuators);
     if (!request) return present;

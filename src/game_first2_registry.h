@@ -1,6 +1,7 @@
 #ifndef GT_GAME_FIRST2_REGISTRY_H
 #define GT_GAME_FIRST2_REGISTRY_H
 #include "psx.h"
+#include "game_gtend_registry.h"
 #include "game_spu_access.h"
 #include "game_native_policy.h"
 __declspec(noreturn) void gt_draft_failure(const char *boundary, uint32 address);
@@ -197,7 +198,7 @@ sint32 gtmain_path_separator(sint8 character);
 uint32 gtmain_path_resolve(uint32 destination, uint32 source);
 uint32 gtmain_string_last_character(uint32 source, uint8 character);
 uint32 gtmain_environment_reset(void);
-void gtmain_runtime_empty(void);
+#define gtmain_runtime_empty gtend_runtime_noop
 sint32 gtmain_format_decimal_cursor(uint32 cursor_address);
 sint32 gtmain_format_emit(sint8 character);
 
@@ -984,9 +985,9 @@ sint32 gtmain_audio_snapshot_upload(uint32 guest_snapshot);
 
 sint32 gtmain_music_sector_init(void);
 
-void gtmain_cd_file_retry_hook(void);
+#define gtmain_cd_file_retry_hook gtend_runtime_noop
 
-void gtmain_loading_callback_noop(void);
+#define gtmain_loading_callback_noop gtend_runtime_noop
 
 uint32 gtmain_loader_exec_image(uint32 executable);
 
@@ -2088,12 +2089,11 @@ uint32 gtmenu_music_stop(void);
 uint32 gtmenu_music_fade_in(sint32 milliseconds);
 uint32 gtmenu_sound_tick_register(void);
 void gtmenu_sound_tick(void);
-/* Pending original GTMENU 80017590, 8002F84C and 8002F93C */
+/* legacy asset load calls map to sub_80017590 during final integration */
 uint32 gtmenu_menu_asset_load(uint32 name);
 uint32 gtmenu_sound_bank_relocate(uint32 archive, uint32 sample_address);
 void gtmenu_sound_samples_upload(uint32 sample_address, uint32 data, uint32 bytes);
-/* Pending original GTMENU 80017668, 8002F98C and 8002FAD8 */
-uint32 gtmenu_music_resource(uint32 name);
+/* retained sequence relocation and initialization declarations */
 uint32 gtmenu_sequence_relocate(uint32 sequence);
 uint32 gtmenu_sequence_initialize(uint32 sequence, uint32 data, uint32 bank);
 /* Pending original GTMENU 8002FCE4, 8002FE54 and 8002FEDC */
@@ -2101,7 +2101,6 @@ uint32 gtmenu_sequence_start(uint32 sequence);
 uint32 gtmenu_sequence_fade(uint32 sequence, uint16 target, sint32 milliseconds);
 uint32 gtmenu_sequence_stop(uint32 sequence);
 /* Frame callback registration and sound updates */
-uint32 gtmenu_frame_callback_insert(uint32 entry);
 void gtmenu_voices_update(void);
 void gtmenu_voices_initialize(void);
 uint32 gtmenu_voices_commit(void);
@@ -2201,9 +2200,10 @@ uint32 gtmenu_number_group(uint32 destination, uint32 source);
 uint32 gtmenu_rectangle_draw(uint32 ordering, uint32 rectangle, uint32 color);
 /* Pending native ABI adapter for original GTMENU 80045698 and its %Ld format */
 uint32 gtmenu_format_signed64(uint32 destination, uint32 format, sint64 value);
-/* Pending original GTMENU 80014A50 and 80014920 */
+/* native trade exit and shared trade page transition */
 uint32 gtmenu_menu_back(void);
-uint32 gtmenu_menu_open(uint32 state);
+uint32 sub_80014920(uint32 state);
+#define gtmenu_menu_open sub_80014920
 uint32 gtmenu_ui_list_create(uint32 rectangle, uint32 list, uint8 kind);
 uint32 gtmenu_catalog_selection_draw(uint32 ordering, uint32 selection);
 uint32 gtmenu_catalog_buttons_draw(uint32 ordering);
@@ -2318,8 +2318,6 @@ uint32 gtmenu_confirmation_restore(void);
 uint32 gtmenu_confirmation_draw(void);
 uint32 gtmenu_confirmation_accept(void);
 uint32 gtmenu_confirmation_cancel(void);
-/* Pending original GTMENU 80020688 */
-uint32 gtmenu_confirmation_activate(void);
 uint32 gtmenu_confirmation_event(uint32 event);
 uint32 gtmenu_confirmation_open(uint32 kind, uint32 text, sint16 target, sint8 style);
 uint32 gtmenu_special_model_action(uint32 action);
@@ -2339,8 +2337,7 @@ uint32 gtmenu_pointer_state_initialize(uint32 state);
 sint32 gtmenu_resource_names_find(uint32 table, uint32 name);
 uint32 gtmenu_link_store(uint32 index, uint32 name, uint32 value, uint32 upper);
 sint32 gtmenu_link_find(uint32 output, uint32 name);
-/* Pending original GTMENU 80012504, 80026A2C and 8002712C */
-uint32 gtmenu_music_request(sint32 track);
+/* pending original GTMENU 80026A2C and 8002712C */
 uint32 gtmenu_current_car_caption_open(uint32 category);
 void gtmenu_current_car_mileage_open(void);
 uint32 gtmenu_debug_integer(uint32 format, sint32 value);
@@ -2352,7 +2349,7 @@ uint32 gtmenu_model_spec_open(uint32 record, uint32 settings, uint32 stats, sint
 uint32 gtmenu_model_change_prepare(void);
 uint32 gtmenu_model_purchase_open(uint32 mode, uint32 workspace, sint16 category, sint8 flags);
 uint32 gtmenu_ui_default_activate(void);
-/* Pending original GTMENU 80019C84, 80014ACC and 80028A4C */
+/* pending original GTMENU 80019C84 and 80028A4C; native trade entry is connected */
 uint32 gtmenu_versus_open(void);
 uint32 gtmenu_trade_open(void);
 uint32 gtmenu_race_info_open(sint16 category);
@@ -2380,10 +2377,8 @@ uint32 gtmenu_model_info_open_garage(sint32 index, sint16 category);
 uint32 gtmenu_model_purchase_commit(void);
 uint32 gtmenu_garage_widget_create(uint32 output, uint32 rectangle);
 uint32 gtmenu_ui_child_list_event(uint32 event, uint32 owner);
-/* Pending original GTMENU 8001A7C8 */
 uint32 gtmenu_ui_selection_mode_set(uint32 mode);
 uint32 gtmenu_ui_selection_restore(void);
-uint32 gtmenu_ui_list_event_dispatch(uint32 event, uint32 node);
 uint32 gtmenu_current_car_widget_create(uint32 output, uint32 rectangle);
 uint32 gtmenu_ui_selection_set(uint32 secondary, sint16 selection);
 uint32 gtmenu_menu_texture_load(uint32 name, uint32 clut_position, uint32 clut_size,
@@ -2421,7 +2416,6 @@ uint32 gtmenu_layout_horizontal_align(sint32 extent);
 uint32 gtmenu_layout_glyph_outline(uint16 code, uint32 ordering, uint32 size, uint32 shade);
 uint32 gtmenu_layout_glyph_draw(uint16 code, uint32 ordering, uint32 position, uint32 size, uint32 shade);
 uint32 gtmenu_font_cache_acquire(uint32 context, uint16 code, uint32 x_out, uint32 y_out);
-uint32 gtmenu_font_bitmap_unpack(uint32 pixels, const uint8 *bitmap, uint32 colors, sint32 pitch);
 uint32 gtmenu_font_bitmap_resample12(uint32 pixels, const uint8 *bitmap, sint32 pitch);
 uint32 gtmenu_layout_float_expire(void);
 uint32 gtmenu_layout_underline_draw(uint32 ordering, uint32 position, uint32 size);
@@ -2432,7 +2426,6 @@ uint32 gtmenu_layout_image(uint32 ordering, uint32 widget);
 uint32 gtmenu_named_action_find(uint32 name);
 /* Pending original GTMENU image upload and packet helpers */
 uint32 gtmenu_bs_image_upload(uint32 name, uint32 rectangle);
-uint32 gtmenu_bs_words_unpack(uint32 input, uint32 output);
 void gtmenu_bs_input_complete(void);
 uint32 gtmenu_layout_color_fill(uint32 ordering, uint32 color, uint32 position, uint32 size);
 uint32 gtmenu_layout_tim_prepare(uint32 descriptor, uint32 widget, uint32 clut_position, uint32 pixel_position);
@@ -2545,16 +2538,9 @@ uint32 gtmenu_press_button_draw(uint32 ordering);
 uint32 gtmenu_letterbox_draw(uint32 ordering);
 uint32 gtmenu_frames_flush(void);
 /* Pending original GTMENU initialization and frame dependencies */
-uint32 gtmenu_resources_initialize(void);
 uint32 gtmenu_input_initialize(void);
 uint32 gtmenu_navigation_initialize(void);
 uint32 gtmenu_links_initialize(void);
-uint32 gtmenu_initial_page_open(uint32 state);
-uint32 gtmenu_ordering_draw(uint32 ordering);
-uint32 gtmenu_frame_prepare(uint32 mode);
-uint32 gtmenu_display_buffer_apply(uint32 alternate);
-uint32 gtmenu_display_buffers_swap(uint32 mode);
-uint32 gtmenu_display_enable(uint32 enabled);
 uint32 gtmenu_input_update(void);
 uint32 gtmenu_gpu_wait(sint32 mode);
 void gtmenu_layout_release(void);
@@ -2586,7 +2572,6 @@ uint32 gtmenu_hitbox_buffer(void);
 uint32 gtmenu_layout_rect_count(void);
 uint32 gtmenu_hitbox_mode_set(uint32 mode);
 sint32 gtmenu_ascii_lower(sint32 character);
-uint32 gtmenu_catalog_widget_draw(uint32 ordering, uint32 owner);
 uint32 gtmenu_page_footer_draw(uint32 ordering);
 uint32 gtmenu_page_hint_draw(uint32 ordering, uint32 mode);
 uint32 gtmenu_license_panel_pulse_draw(uint32 ordering);
@@ -2660,7 +2645,7 @@ uint32 gtmenu_render_list_remove(uint32 node);
 uint32 gtmenu_render_pool_initialize(uint32 first, uint32 second, uint32 capacity);
 uint32 gtmenu_render_lists_partition(void);
 uint32 gtmenu_model_info_texture_load(uint32 name);
-/* Pending original GTMENU 80032A24, 80032E54, 80032E78, 80032EAC and 800329EC */
+/* pending original GTMENU 80032A24 and 800329EC */
 uint32 gtmenu_model_groups_load(uint32 records, sint32 count, uint32 geometry_buffers, uint32 texture_workspace);
 uint32 gtmenu_model_record_indices(uint32 records, sint32 count, uint32 ids, uint32 keys, uint32 id_count, uint32 key_count);
 uint32 gtmenu_model_resource_load(uint32 index, uint32 output, uint32 capacity);
@@ -2673,7 +2658,6 @@ uint32 gtmenu_model_sections_relocate(uint32 model);
 uint32 gtmenu_model_texture_bits(uint32 model, uint32 page);
 uint32 gtmenu_ordering_slot_clear(uint32 slot);
 uint32 gtmenu_gpu_ordering_clear(uint32 table, uint32 count);
-uint32 gtmenu_model_resource_root(void);
 uint32 gtmenu_model_resource_tables_bind(uint32 root, uint32 cluts, uint32 pages, uint16 mode, uint16 count);
 uint32 gtmenu_model_preview_frame_draw(void);
 void gtmenu_preview_view_initialize(uint32 view);
@@ -2707,7 +2691,6 @@ uint32 gtmenu_preview_wheel_position_set(uint32 context, uint32 x, uint32 y, uin
 uint32 gtmenu_preview_wheel_draw(uint32 context, sint32 radius, uint32 detail);
 uint32 gtmenu_preview_mesh_draw(uint32 context, uint32 mesh);
 uint32 gtmenu_preview_rotation_bind(uint32 matrix);
-uint32 gtmenu_model_resource_directory_load(uint32 workspace, uint32 capacity);
 void gtmenu_model_resource_base_set(uint32 mode);
 /* Pending guest-string diagnostic adapter for original GTMENU 8004F7C0 */
 uint32 gtmenu_debug_string(uint32 format, uint32 text);

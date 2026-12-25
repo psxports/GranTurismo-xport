@@ -335,8 +335,15 @@ static void gtmain_cd_stream_ready_thunk(uint8 status, uint8 *result)
 }
 
 /* GTMAIN.EXE 80079F10 */
-/* Original: GTMAIN.EXE:sub_80079F10. */ sint32 gtmain_cd_stream_can_read(uint32 state)
+sint32 gtmain_cd_stream_can_read(uint32 state)
 {
+    /* original occurrences
+     * GTEND.EXE:0x80015BE4
+     * GTMAIN.EXE:0x80079F10
+     * GTMENU.EXE:0x80035C84
+     * GTOS.EXE:0x8002C878
+     * SCUS_941.94:0x80012930
+     */
     return state == 0u || state - 1u < 8u;
 }
 

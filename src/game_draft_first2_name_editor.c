@@ -75,7 +75,6 @@
                 if (new_length >= (sint32)maximum) {
                     w_u8(request + 12u, 7u);
                     w_u8(request + 13u, 6u);
-                    result = 0;
                 }
             }
         }

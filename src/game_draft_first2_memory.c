@@ -10,8 +10,15 @@
 }
 
 /* GTMAIN.EXE 8007BE38 */
-/* Original: GTMAIN.EXE:sub_8007BE38. */ uint32 gtmain_string_copy(uint32 destination, uint32 source)
+uint32 gtmain_string_copy(uint32 destination, uint32 source)
 {
+    /* original occurrences
+     * GTEND.EXE:0x8001E45C
+     * GTMAIN.EXE:0x8007BE38
+     * GTMENU.EXE:0x800456C8
+     * GTOS.EXE:0x80041058
+     * SCUS_941.94:0x800161B0
+     */
     uint32 output = destination, offset = source & 3u;
     uint32 cursor = source - offset, word = r_u32(cursor);
     for (;;) {
@@ -25,8 +32,15 @@
 }
 
 /* GTMAIN.EXE 8007C2B0 */
-/* Original: GTMAIN.EXE:sub_8007C2B0. */ uint32 gtmain_string_length(uint32 source)
+uint32 gtmain_string_length(uint32 source)
 {
+    /* original occurrences
+     * GTEND.EXE:0x8001E1E4
+     * GTMAIN.EXE:0x8007C2B0
+     * GTMENU.EXE:0x8004580C
+     * GTOS.EXE:0x800410E4
+     * SCUS_941.94:0x800169A4
+     */
     uint32 cursor = source & ~3u, count = cursor - source;
     uint32 mask = ~(0xFFFFFFFFu << (8u * (source & 3u)));
     uint32 word = r_u32(cursor) | mask;
@@ -54,8 +68,15 @@ static uint32 gtmain_memory_read_word_unaligned(uint32 address)
 }
 
 /* GTMAIN.EXE 8007BF04 */
-/* Original: GTMAIN.EXE:sub_8007BF04. */ sint32 gtmain_string_compare(uint32 left, uint32 right)
+sint32 gtmain_string_compare(uint32 left, uint32 right)
 {
+    /* original occurrences
+     * GTEND.EXE:0x8001E648
+     * GTMAIN.EXE:0x8007BF04
+     * GTMENU.EXE:0x80045588
+     * GTOS.EXE:0x80040F00
+     * SCUS_941.94:0x800166DC
+     */
     uint32 offset = left & 3u, a = left - offset, b = right - offset;
     uint32 mask = ~(0xFFFFFFFFu << (8u * offset));
     uint32 first = r_u32(a) | mask;
@@ -90,8 +111,12 @@ static uint32 gtmain_memory_read_word_unaligned(uint32 address)
 }
 
 /* GTMAIN.EXE 8007C09C */
-/* Original: GTMAIN.EXE:sub_8007C09C. */ sint32 gtmain_string_decimal(uint32 source)
+sint32 gtmain_string_decimal(uint32 source)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x8007C09C
+     * GTMENU.EXE:0x80045C78
+     */
     sint32 value = (sint8)r_u8(source), sign;
     uint32 result = 0;
     while (value == 9 || value == 32) value = (sint8)r_u8(++source);
@@ -106,8 +131,14 @@ static uint32 gtmain_memory_read_word_unaligned(uint32 address)
 }
 
 /* GTMAIN.EXE 8007D61C */
-/* Original: GTMAIN.EXE:sub_8007D61C. */ sint32 gtmain_memory_compare(uint32 left, uint32 right, uint32 size)
+sint32 gtmain_memory_compare(uint32 left, uint32 right, uint32 size)
 {
+    /* original occurrences
+     * GTEND.EXE:0x8001E9B0
+     * GTMAIN.EXE:0x8007D61C
+     * GTMENU.EXE:0x80046C24
+     * GTOS.EXE:0x80042414
+     */
     while (size--) {
         uint8 a = r_u8(left++), b = r_u8(right++);
         if (a < b) return -1;
@@ -128,8 +159,12 @@ static uint32 gtmain_memory_read_word_unaligned(uint32 address)
 }
 
 /* GTMAIN.EXE 8007D44C */
-/* Original: GTMAIN.EXE:sub_8007D44C. */ uint32 gtmain_string_skip_field(uint32 source, sint8 delimiter)
+uint32 gtmain_string_skip_field(uint32 source, sint8 delimiter)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x8007D44C
+     * GTMENU.EXE:0x80045F3C
+     */
     uint8 value;
     while ((value = r_u8(source)) != 0) {
         sint32 character = (sint8)value;
@@ -140,8 +175,12 @@ static uint32 gtmain_memory_read_word_unaligned(uint32 address)
 }
 
 /* GTMAIN.EXE 8007D4BC */
-/* Original: GTMAIN.EXE:sub_8007D4BC. */ uint32 gtmain_string_copy_field(uint32 source, uint32 destination, sint8 delimiter)
+uint32 gtmain_string_copy_field(uint32 source, uint32 destination, sint8 delimiter)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x8007D4BC
+     * GTMENU.EXE:0x80045FAC
+     */
     uint8 value = r_u8(source);
     while (value) {
         sint32 character = (sint8)value;
@@ -253,8 +292,15 @@ CopyComponent:
 }
 
 /* GTMAIN.EXE 8007D264 */
-/* Original: GTMAIN.EXE:sub_8007D264. */ uint32 gtmain_string_last_character(uint32 source, uint8 character)
+uint32 gtmain_string_last_character(uint32 source, uint8 character)
 {
+    /* original occurrences
+     * GTEND.EXE:0x8001E4E8
+     * GTMAIN.EXE:0x8007D264
+     * GTMENU.EXE:0x80045B28
+     * GTOS.EXE:0x8004204C
+     * SCUS_941.94:0x800165C4
+     */
     uint32 result = 0, offset = source & 3u;
     uint32 cursor = source - offset, word = r_u32(cursor);
     for (;;) {
@@ -274,14 +320,15 @@ CopyComponent:
     return 1u;
 }
 
-/* GTMAIN.EXE 8007D33C */
-/* Original: GTMAIN.EXE:sub_8007D33C. */ void gtmain_runtime_empty(void)
-{
-}
-
 /* GTMAIN.EXE 8007CA94 */
-/* Original: GTMAIN.EXE:sub_8007CA94. */ sint32 gtmain_format_decimal_cursor(uint32 cursor_address)
+sint32 gtmain_format_decimal_cursor(uint32 cursor_address)
 {
+    /* original occurrences
+     * GTEND.EXE:0x8001DC98
+     * GTMAIN.EXE:0x8007CA94
+     * GTMENU.EXE:0x800466D8
+     * GTOS.EXE:0x80041858
+     */
     uint32 cursor = r_u32(cursor_address), value = r_u8(cursor), result = 0;
     while (value - 48u < 10u) {
         sint32 character = (sint8)value;

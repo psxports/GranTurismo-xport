@@ -25,8 +25,12 @@ static uint32 gtmain_math_asr(uint32 value, uint32 shift)
     return second;
 }
 
-/* Original: GTMAIN.EXE:sub_8006AFBC. */ uint32 gtmain_fixed_sqrt(uint32 value, uint32 fractional_bits)
+uint32 gtmain_fixed_sqrt(uint32 value, uint32 fractional_bits)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x8006AFBC
+     * GTMENU.EXE:0x80031294
+     */
     uint32 count, root = 0u, trial = 0u, remainder = 0u, index;
     if (!value) return 0u;
     if (value & 0x80000000u) count = 16u;
@@ -120,8 +124,12 @@ static uint32 gtmain_math_asr(uint32 value, uint32 shift)
     return (sint32)result[2];
 }
 
-/* Original: GTMAIN.EXE:sub_8006B2CC. */ uint32 gtmain_model_rotate_vector(uint8 *out, const uint8 *matrix, const uint8 *vector)
+uint32 gtmain_model_rotate_vector(uint8 *out, const uint8 *matrix, const uint8 *vector)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x8006B2CC
+     * GTOS.EXE:0x8002CFB4
+     */
     uint32 value[3], sum[3], index, result;
     for (index = 0u; index < 5u; ++index) gte_ctc2(xport_load_le32(matrix + index * 4u), index);
     for (index = 0u; index < 3u; ++index) value[index] = xport_load_le32(vector + index * 4u);
@@ -141,8 +149,12 @@ static uint32 gtmain_math_asr(uint32 value, uint32 shift)
     return result;
 }
 
-/* Original: GTMAIN.EXE:sub_8006B474. */ uint8 *gtmain_vector_subtract(uint8 *out, const uint8 *first, const uint8 *second)
+uint8 *gtmain_vector_subtract(uint8 *out, const uint8 *first, const uint8 *second)
 {
+    /* original occurrences
+     * GTMAIN.EXE:0x8006B474
+     * GTOS.EXE:0x8002F0F8
+     */
     uint32 result[3], index;
     for (index = 0u; index < 3u; ++index) result[index] = xport_load_le32(first + index * 4u) - xport_load_le32(second + index * 4u);
     for (index = 0u; index < 3u; ++index) xport_store_le32(out + index * 4u, result[index]);
