@@ -32,7 +32,9 @@ sint32 gtmenu_native_save_action(uint32 writing)
             {
                 count = r_s16(payload + 26);
                 current = r_s16(payload + 24);
-                if (count < 0 || count > 100 || current < -1 || current >= count)
+                uint32 fresh_game = !count && !current && !r_u32(payload + 8);
+                if (count < 0 || count > 100 || current < -1 ||
+                    (current >= count && !fresh_game))
                     result = -1;
                 else
                 {

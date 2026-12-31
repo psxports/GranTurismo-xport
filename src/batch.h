@@ -13,6 +13,7 @@ void gtmenu_native_run(uint32 argc, uint32 argv, uint32 stack);
 #include "game_cd_init.h"
 
 sint32 gtos_movie_decode(const uint32 *source, uint32 bytes, uint32 *output, uint32 capacity);
+sint32 gtend_movie_decode(const uint32 *source, uint32 bytes, uint32 *output, uint32 capacity);
 void gtmain_native_run(uint32 argc, uint32 argv);
 #include "game_format.h"
 

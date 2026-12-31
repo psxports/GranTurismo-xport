@@ -2,7 +2,13 @@
 #include "game_temp.h"
 #include <string.h>
 
-#define GT_TEMP_CAPACITY (1024u * 1024u)
+typedef struct
+{
+    uint32 previous, end, size, guard;
+} GT_TEMP_HEADER;
+
+/* largest live set: font input and pixels with two allocation headers */
+#define GT_TEMP_CAPACITY (65536u + 2u * sizeof(GT_TEMP_HEADER))
 static union
 {
     uint64 alignment;
@@ -10,16 +16,11 @@ static union
 } gt_temp_pool;
 static uint32 gt_temp_used, gt_temp_peak, gt_temp_depth;
 
-typedef struct
-{
-    uint32 previous, end, size, guard;
-} GT_TEMP_HEADER;
-
 void *gt_temp_acquire(uint32 bytes)
 {
     GT_TEMP_HEADER header;
     uint32 extent;
-    if (!bytes || bytes > GT_TEMP_CAPACITY - sizeof(header) - 15u)
+    if (!bytes || bytes > GT_TEMP_CAPACITY - sizeof(header))
         gt_draft_failure("temporary pool extent", bytes);
     extent = (bytes + sizeof(header) + 15u) & ~15u;
     if (extent > GT_TEMP_CAPACITY - gt_temp_used)

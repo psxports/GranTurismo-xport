@@ -28,7 +28,7 @@ static uint32 gtos_movie_bits(const uint8 *data, uint32 bytes, uint32 position)
 }
 
 /* native spans for the reviewed GTOS 8002AF9C container transform */
-sint32 gtos_movie_decode(const uint32 *source, uint32 bytes, uint32 *output, uint32 capacity)
+static sint32 gt_movie_decode(const uint32 *source, uint32 bytes, uint32 *output, uint32 capacity, uint32 table)
 {
     const uint16 *header = (const uint16 *)source;
     const uint8 *tail;
@@ -114,7 +114,7 @@ sint32 gtos_movie_decode(const uint32 *source, uint32 bytes, uint32 *output, uin
                 {
                     shift = 23 - zeros;
                 }
-                value = r_u32(0x800526CC + zeros * 256 + ((bits >> (shift & 31)) & 252));
+                value = r_u32(table + zeros * 256 + ((bits >> (shift & 31)) & 252));
                 count = value >> 26;
                 if (!count)
                 {
@@ -138,6 +138,16 @@ sint32 gtos_movie_decode(const uint32 *source, uint32 bytes, uint32 *output, uin
 done:
     free(dc);
     return result;
+}
+
+sint32 gtos_movie_decode(const uint32 *source, uint32 bytes, uint32 *output, uint32 capacity)
+{
+    return gt_movie_decode(source, bytes, output, capacity, 0x800526CC);
+}
+
+sint32 gtend_movie_decode(const uint32 *source, uint32 bytes, uint32 *output, uint32 capacity)
+{
+    return gt_movie_decode(source, bytes, output, capacity, 0x8003F944);
 }
 
 typedef struct

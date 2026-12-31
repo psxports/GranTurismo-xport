@@ -1,4 +1,3 @@
-#include "game_temp.h"
 #include "psx_spu.h"
 #include "batch.h"
 #include "game_startup.h"
@@ -153,13 +152,7 @@ void gt_native_boot_snapshot_seed(void);
 void gt_native_spu_init(void)
 {
     static uint32 boot_seeded;
-    uint8 *preserved = gt_temp_acquire(0x80000);
-    sint32 available = spu_download(0u, preserved, 0x80000u);
     SpuInit();
-    /* SDK initialization preserves sample RAM across executable transitions */
-    if (available && !spu_upload(0u, preserved, 0x80000u))
-        gt_draft_failure("SPU RAM initialization restore", 0u);
-    gt_temp_release(preserved);
     if (!boot_seeded)
     {
         gt_native_boot_snapshot_seed();
