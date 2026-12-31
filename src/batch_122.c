@@ -42,10 +42,10 @@ uint32 sub_80019D8C(uint32 ordering, sint32 x, uint32 y, uint32 width, uint32 no
     result = y < 481;
     if (x >= 641 || !result) return result;
     frame = gtmenu_local_stack_push(256, 0x80019D8C);
-    gtmenu_string_copy(frame.address, first);
+    gtmain_string_copy(frame.address, first);
     if (r_s8(second) != '-') {
-        gtmenu_string_append(frame.address, 0x80053D4C);
-        gtmenu_string_append(frame.address, second);
+        sub_800457CC(frame.address, 0x80053D4C);
+        sub_800457CC(frame.address, second);
     }
     gtmenu_text_color_set(0x808080);
     gtmenu_text_font_set(0);

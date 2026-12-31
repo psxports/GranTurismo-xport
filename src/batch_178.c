@@ -34,7 +34,7 @@ uint32 sub_800102DC(void)
     while (sub_80010CB4()) {}
     SpuInit();
     sub_80010DC8(0x80048190);
-    SpuQuit();
+    scus_spu_shutdown();
     sub_80012F90();
     sub_80012FF4();
     StopCallback();

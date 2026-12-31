@@ -1,44 +1,78 @@
 #include "batch.h"
+#include "game_gpu_queue.h"
+#include "xport_trace.h"
 #include <stdio.h>
-#include <string.h>
 
-static uint32 graph_reset_callback(uint32 token, uint32 argument)
-{
-    if (token == 0x80088DB4u) return (uint32)gtmain_gpu_device_reset(argument);
-    /* TODO Bind unknown one-argument GPU reset callback */
-    gt_draft_failure("GTMAIN GPU reset table callback", token);
-}
+static const GT_GPU_GRAPH_PROFILE gtmain_graph_profile = {
+    0x800B24B4u, 0x800B246Cu, 0x80088DB4u, 0x8008B7D8u,
+    0x8008EEFCu, 0x8008EF1Cu, gtmain_gpu_device_reset
+};
 
-/* Original: GTMAIN.EXE:sub_80086778. */ uint32 gtmain_graph_reset(uint32 mode)
+static const GT_GPU_GRAPH_PROFILE gtend_graph_profile = {
+    0x8004091Cu, 0x800408D4u, 0x8001C4ECu, 0x800237E0u,
+    0x80024E30u, 0x80024E50u, sub_8001C4EC
+};
+
+uint32 gt_gpu_graph_reset(uint32 mode, const GT_GPU_GRAPH_PROFILE *profile)
 {
     uint32 selected = mode & 7u;
-    uint32 result, callback, width;
+    uint32 state = profile->state;
+    uint32 graph_type;
+    uint16 width;
+    uint32 table;
+    uint32 callback;
+    sint32 result;
+
     if (selected == 0u || selected == 3u || selected == 5u) {
-        if (selected != 5u)
-            printf("ResetGraph:jtb=%08x,env=%08x\n", 0x800B246Cu, 0x800B24B4u);
-        memset(psx_addr(0x800B24B4u, 128u), 0, 128u);
-        ResetCallback();
-        gtmain_bios_gpu_link(r_u32(0x800B24ACu) & 0xFFFFFFu);
-        result = (uint32)gtmain_gpu_device_reset(mode);
-        w_u8(0x800B24B4u, result);
-        result = r_u8(0x800B24B4u);
-        w_u8(0x800B24B5u, 1u);
-        width = r_u16(0x800B2534u + result * 4u);
-        result = r_u8(0x800B24B4u);
-        w_u16(0x800B24B8u, width);
-        w_u16(0x800B24BAu, r_u16(0x800B2540u + result * 4u));
-        memset(psx_addr(0x800B24C4u, 92u), 0xFF, 92u);
-        memset(psx_addr(0x800B2520u, 20u), 0xFF, 20u);
-        return r_u8(0x800B24B4u);
+        if (selected != 5u) {
+            uint32 format = profile->init_format;
+            (void)printf(psx_addr(format, gtmain_string_length(format) + 1u),
+                (unsigned)profile->table, (unsigned)state);
+        }
+        (void)gtmain_gpu_bytes_fill(state, 0, 128);
+        (void)ResetCallback();
+        gtmain_bios_gpu_link(r_u32(state - 8u) & 0x00FFFFFFu);
+        result = profile->reset(mode);
+        w_u8(state, (uint8)result);
+        graph_type = r_u8(state);
+        w_u8(state + 1u, 1);
+        width = r_u16(state + 128u + graph_type * 4u);
+        graph_type = r_u8(state);
+        w_u16(state + 4u, width);
+        w_u16(state + 6u, r_u16(state + 140u + graph_type * 4u));
+        (void)gtmain_gpu_bytes_fill(state + 16u, 255, 92);
+        (void)gtmain_gpu_bytes_fill(state + 108u, 255, 20);
+        return r_u8(state);
     }
-    if (r_u8(0x800B24B6u) >= 2u) {
-        callback = r_u32(0x800B24B0u);
-        if (callback == 0x8008B7D8u) printf("ResetGraph(%d)...\n", (sint32)mode);
-        else gt_draft_failure("GTMAIN GPU debug printer callback", callback);
+    if (r_u8(state + 2u) >= 2u) {
+        callback = r_u32(state - 4u);
+        if (callback != profile->printf_token) {
+            gt_draft_failure("GPU graph reset diagnostic callback", callback);
+        }
+        {
+            uint32 format = profile->reset_format;
+            (void)printf(psx_addr(format, gtmain_string_length(format) + 1u),
+                (int)(sint32)mode);
+        }
     }
-    callback = r_u32(0x800B24ACu);
-    callback = r_u32(callback + 52u);
-    return graph_reset_callback(callback, 1u);
+    table = r_u32(state - 8u);
+    callback = r_u32(table + 52u);
+    if (callback != profile->reset_token ||
+        xport_memory_error() != XPORT_MEMORY_ERROR_NONE) {
+        gt_draft_failure("GPU graph reset driver binding", table);
+    }
+    return (uint32)profile->reset(1);
+}
+
+/* Original: GTMAIN.EXE:sub_80086778. */
+uint32 gtmain_graph_reset(uint32 mode)
+{
+    return gt_gpu_graph_reset(mode, &gtmain_graph_profile);
+}
+
+uint32 gtend_80019eb0(uint32 mode)
+{
+    return gt_gpu_graph_reset(mode, &gtend_graph_profile);
 }
 
 static uint32 *native_frame_node;

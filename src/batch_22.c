@@ -4,12 +4,22 @@ uint32 sub_8002B558(sint32 font, uint32 text)
 {
     uint32 height;
     FUNCTION_MARKER(0x8002B558, "GTOS.EXE");
-    switch (font) {
-    case 0: height = 6; break;
-    case 1: height = 8; break;
-    case 2: height = 12; break;
-    case 3: height = 24; break;
-    default: return 0;
+    switch (font)
+    {
+        case 0:
+            height = 6;
+            break;
+        case 1:
+            height = 8;
+            break;
+        case 2:
+            height = 12;
+            break;
+        case 3:
+            height = 24;
+            break;
+        default:
+            return 0;
     }
     return gtmain_string_length(text) * height;
 }
@@ -18,7 +28,7 @@ uint32 sub_8002E778(uint32 font, uint32 ordering)
 {
     uint32 status, command, primitive, next;
     FUNCTION_MARKER(0x8002E778, "GTOS.EXE");
-    status = xport_gpu_status_read_missing(0x1F801814);
+    status = gtend_gpu_queue_read_word(0x1F801814);
     command = r_u16(font + 10) | (status & 0x600) | 0xE1000000;
     primitive = r_u32(0x8007A024);
     w_u32(primitive, 0x01000000);
@@ -42,14 +52,16 @@ uint32 sub_8002FD80(uint32 font, uint32 ordering, uint32 x, uint32 y, uint32 tex
     character = r_s8(text);
     clut = r_u16(font + 24);
     link = result;
-    while (character) {
+    while (character)
+    {
         uint32 code = character & 255;
         uint32 glyph = metrics + code * 8;
         uint32 shape = r_u32(glyph);
         uint32 detail = r_u32(glyph + 4);
         uint32 height = shape >> 24;
         uint32 table, packed;
-        if (height) {
+        if (height)
+        {
             uint32 next;
             w_u16(primitive + 10, y + ((detail >> 8) & 255) - 4);
             w_u16(primitive + 16, (shape >> 16) & 255);

@@ -1,9 +1,16 @@
-#include "game_first2_registry.h"
+#include "batch.h"
+#include "game_gpu_queue.h"
+#include "psx_gpu.h"
+#include "xport_trace.h"
 #include <stdio.h>
 
 static uint32 gpu_word_read(uint32 address)
 {
-    /* TODO Bind original GPU and DMA register word contracts */
+    uint32 port = address & 0x1FFFFFFFu;
+    if (port == 0x1F8010A8u || port == 0x1F801814u) {
+        return gtend_gpu_queue_read_word(address);
+    }
+    /* TODO bind the remaining GPU and DMA register word contracts */
     if (address >= 0x1F801000u && address < 0x1F802000u)
         gt_draft_failure("Native GPU device word read", address);
     return r_u32(address);
@@ -19,14 +26,33 @@ static uint32 gpu_missing(uint32 token, uint32 a0, uint32 a1)
     /* TODO Bind actual native device callback and its meaningful result */
     gt_draft_failure("Native GPU device callback adapter", token);
 }
-static uint32 gpu_callback(uint32 token, uint32 data, uint32 argument)
+void gtmain_gpu_queue_callback(uint32 token, uint32 data, uint32 argument)
 {
-    if (token == 0x80088790u) return gtmain_gpu_control_write(data);
-    if (token == 0x80088808u) return gtmain_gpu_dma_submit(data);
-    if (token == 0x800880A4u) return (uint32)gtmain_gpu_clear_packet(data, argument);
-    if (token == 0x800882D4u) return (uint32)gtmain_gpu_pixels_write(data, argument);
-    if (token == 0x80088510u) return (uint32)gtmain_gpu_pixels_read(data, argument);
-    return gpu_missing(token, data, argument);
+    if (token == 0x80088790u) {
+        (void)gtmain_gpu_control_write(data);
+        return;
+    }
+    if (token == 0x800887C8u) {
+        gt_gpu_command_words(0x800B24B4u, data, argument);
+        return;
+    }
+    if (token == 0x80088808u) {
+        (void)gtmain_gpu_dma_submit(data);
+        return;
+    }
+    if (token == 0x800880A4u) {
+        (void)gtmain_gpu_clear_packet(data, argument);
+        return;
+    }
+    if (token == 0x800882D4u) {
+        (void)gtmain_gpu_pixels_write(data, argument);
+        return;
+    }
+    if (token == 0x80088510u) {
+        (void)gtmain_gpu_pixels_read(data, argument);
+        return;
+    }
+    (void)gpu_missing(token, data, argument);
 }
 static void gpu_control(uint32 command)
 {
@@ -36,12 +62,6 @@ static void gpu_control(uint32 command)
     if (token == 0x80088808u) { gtmain_gpu_dma_submit(command); return; }
     /* TODO Bind unknown one-argument control callbacks */
     gt_draft_failure("Native GPU control callback", token);
-}
-static void gpu_log_environment(uint32 format, uint32 argument)
-{
-    uint32 token = r_u32(0x800B24B0u);
-    if (token == 0x8008B7D8u) printf("PutDispEnv(%08x)...\n", (unsigned)argument);
-    else (void)gpu_missing(token, format, argument);
 }
 /* Original: GTMAIN.EXE:sub_80087DC0. */ uint32 gtmain_gpu_draw_mode(uint32 dither, uint32 display, uint16 texture_page)
 {
@@ -88,171 +108,123 @@ static uint32 gpu_clip(uint32 opcode, sint16 x, sint16 y)
     w_u32(0x800B25C0u, value); w_u32(0x800B25C4u, 0);
     return value;
 }
-/* Original: GTMAIN.EXE:sub_80089074. */ sint32 gtmain_gpu_timeout_poll(void)
+static const GT_GPU_TIMEOUT_PROFILE gtmain_gpu_timeout_profile = {
+    0x800B24B4, gtmain_interrupt_mask_exchange
+};
+
+/* Original: GTMAIN.EXE:sub_80089074. */
+sint32 gtmain_gpu_timeout_poll(void)
 {
-    uint32 now = (uint32)VSync(-1), old, result;
-    if ((sint32)r_u32(0x800B25C0u) >= (sint32)now) {
-        old = r_u32(0x800B25C4u); w_u32(0x800B25C4u, old + 1u);
-        if ((sint32)old <= 983040) return 0;
+    FUNCTION_MARKER(0x80089074, "GTMAIN.EXE");
+    return gt_gpu_timeout_poll(&gtmain_gpu_timeout_profile);
+}
+
+sint32 gt_gpu_timeout_poll(const GT_GPU_TIMEOUT_PROFILE *profile)
+{
+    sint32 now = VSync(-1);
+    uint32 counter, mask, zero, priority;
+    if (r_s32(profile->state + 268) >= now) {
+        counter = r_u32(profile->state + 272); w_u32(profile->state + 272, counter + 1u);
+        if ((sint32)counter <= 983040) return 0;
     }
     {
-        uint32 status_address = r_u32(0x800B258Cu);
+        uint32 status_address = r_u32(profile->state + 216);
         uint32 discarded = gpu_word_read(status_address);
-        uint32 head = r_u32(0x800B25ACu);
-        uint32 madr_address = r_u32(0x800B2590u);
-        uint32 tail = r_u32(0x800B25B0u);
+        uint32 head = r_u32(profile->state + 248);
+        uint32 madr_address = r_u32(profile->state + 220);
+        uint32 tail = r_u32(profile->state + 252);
         uint32 madr = gpu_word_read(madr_address);
-        uint32 chcr_address = r_u32(0x800B2598u);
+        uint32 chcr_address = r_u32(profile->state + 228);
         uint32 status = gpu_word_read(status_address), chcr = gpu_word_read(chcr_address);
         (void)discarded;
         printf("GPU timeout:que=%d,stat=%08x,chcr=%08x,madr=%08x,", (int)((head-tail)&3u), (unsigned)status, (unsigned)chcr, (unsigned)madr);
     }
-    result = gtmain_interrupt_mask_exchange(0);
-    w_u32(0x800B25B0u, 0);
-    old = r_u32(0x800B25B0u);
-    w_u32(0x800B25BCu, result); w_u32(0x800B25ACu, old);
-    gpu_word_write(r_u32(0x800B2598u), 1025);
-    old = r_u32(0x800B25A8u); gpu_word_write(old, gpu_word_read(old) | 0x800u);
-    gpu_word_write(r_u32(0x800B258Cu), 0x02000000u);
-    gpu_word_write(r_u32(0x800B258Cu), 0x01000000u);
-    (void)gtmain_interrupt_mask_exchange((uint16)r_u32(0x800B25BCu));
+    mask = profile->mask(0);
+    w_u32(profile->state + 252, 0);
+    zero = r_u32(profile->state + 252);
+    w_u32(profile->state + 264, mask); w_u32(profile->state + 248, zero);
+    gpu_word_write(r_u32(profile->state + 228), 1025);
+    priority = r_u32(profile->state + 244); gpu_word_write(priority, gpu_word_read(priority) | 0x800u);
+    gpu_word_write(r_u32(profile->state + 216), 0x02000000u);
+    gpu_word_write(r_u32(profile->state + 216), 0x01000000u);
+    (void)profile->mask((uint16)r_u32(profile->state + 264));
     return -1;
 }
-static uint32 gpu_transfer_shape(uint32 rectangle, uint32 *blocks, uint32 *remainder)
-{
-    sint32 width = (sint16)r_u16(rectangle + 4u), height;
-    uint32 clipped_width = r_u16(rectangle + 4u), clipped_height, adjusted, product;
-    if (width < 0) clipped_width = 0;
-    else {
-        sint32 limit = (sint16)r_u16(0x800B24B8u);
-        uint32 limit_bits = r_u16(0x800B24B8u);
-        if (limit < width) clipped_width = limit_bits;
-    }
-    height = (sint16)r_u16(rectangle + 6u); clipped_height = r_u16(rectangle + 6u);
-    w_u16(rectangle + 4u, clipped_width);
-    if (height < 0) clipped_height = 0;
-    else {
-        sint32 limit = (sint16)r_u16(0x800B24BAu);
-        uint32 limit_bits = r_u16(0x800B24BAu);
-        if (limit < height) clipped_height = limit_bits;
-    }
-    product = (uint32)((sint16)r_u16(rectangle + 4u) * (sint16)clipped_height);
-    w_u16(rectangle + 6u, clipped_height);
-    adjusted = product + 1u; adjusted += adjusted >> 31;
-    *blocks = (uint32)((sint32)adjusted >> 5);
-    *remainder = (uint32)((sint32)adjusted >> 1) - (*blocks << 4);
-    return (uint32)((sint32)adjusted >> 1);
-}
+
 /* Original: GTMAIN.EXE:sub_800882D4. */ sint32 gtmain_gpu_pixels_write(uint32 rectangle, uint32 source)
 {
-    uint32 blocks, remainder, count, command = 0xA0000000u;
-    (void)gtmain_gpu_timeout_begin();
-    if ((sint32)gpu_transfer_shape(rectangle, &blocks, &remainder) <= 0) return -1;
-    while (!(gpu_word_read(r_u32(0x800B258Cu)) & 0x04000000u)) {
-        if (gtmain_gpu_timeout_poll()) return -1;
-        command = 0xA0000000u;
-    }
-    gpu_word_write(r_u32(0x800B258Cu), 0x04000000u);
-    gpu_word_write(r_u32(0x800B2588u), 0x01000000u);
-    gpu_word_write(r_u32(0x800B2588u), command);
-    { uint32 output = r_u32(0x800B2588u); gpu_word_write(output, r_u32(rectangle)); }
-    { uint32 output = r_u32(0x800B2588u); gpu_word_write(output, r_u32(rectangle + 4u)); }
-    count = remainder - 1u;
-    while (count != 0xFFFFFFFFu) {
-        uint32 value = r_u32(source), output;
-        source += 4u; output = r_u32(0x800B2588u); --count;
-        gpu_word_write(output, value);
-    }
-    if (blocks) {
-        gpu_word_write(r_u32(0x800B258Cu), 0x04000002u);
-        gpu_word_write(r_u32(0x800B2590u), source);
-        gpu_word_write(r_u32(0x800B2594u), (blocks << 16) | 16u);
-        gpu_word_write(r_u32(0x800B2598u), 0x01000201u);
-    }
-    return 0;
+    return gt_gpu_image_write(0x800B24B4u, rectangle, source,
+        gtmain_gpu_timeout_begin);
 }
 /* Original: GTMAIN.EXE:sub_80088510. */ sint32 gtmain_gpu_pixels_read(uint32 rectangle, uint32 destination)
 {
-    uint32 blocks, remainder, count;
-    (void)gtmain_gpu_timeout_begin();
-    if ((sint32)gpu_transfer_shape(rectangle, &blocks, &remainder) <= 0) return -1;
-    while (!(gpu_word_read(r_u32(0x800B258Cu)) & 0x04000000u))
-        if (gtmain_gpu_timeout_poll()) return -1;
-    gpu_word_write(r_u32(0x800B258Cu), 0x04000000u);
-    gpu_word_write(r_u32(0x800B2588u), 0x01000000u);
-    gpu_word_write(r_u32(0x800B2588u), 0xC0000000u);
-    { uint32 output = r_u32(0x800B2588u); gpu_word_write(output, r_u32(rectangle)); }
-    { uint32 output = r_u32(0x800B2588u); gpu_word_write(output, r_u32(rectangle + 4u)); }
-    while (!(gpu_word_read(r_u32(0x800B258Cu)) & 0x08000000u))
-        if (gtmain_gpu_timeout_poll()) return -1;
-    count = remainder - 1u;
-    while (count != 0xFFFFFFFFu) {
-        uint32 value = gpu_word_read(r_u32(0x800B2588u));
-        --count; w_u32(destination, value); destination += 4u;
-    }
-    if (blocks) {
-        gpu_word_write(r_u32(0x800B258Cu), 0x04000003u);
-        gpu_word_write(r_u32(0x800B2590u), destination);
-        gpu_word_write(r_u32(0x800B2594u), (blocks << 16) | 16u);
-        gpu_word_write(r_u32(0x800B2598u), 0x01000200u);
-    }
-    return 0;
+    return gt_gpu_image_read(0x800B24B4u, rectangle, destination,
+        gtmain_gpu_timeout_begin);
 }
-static void gpu_queue_pump_missing(void)
+static void gpu_queue_pump(void)
 {
-    /* TODO Bind the unselected zero-argument queue pump */
-    gt_draft_failure("GTMAIN GPU queue pump", 0x80088B54u);
+    (void)sub_80088B54();
 }
-static void gpu_queue_callback_install_missing(uint32 index, uint32 token)
+
+static const GT_GPU_QUEUE_PROFILE gtmain_gpu_queue_profile = {
+    0x800B24B4, 0x800B6140, 0x80088B54,
+    gtmain_gpu_timeout_begin, gtmain_gpu_timeout_poll, gpu_queue_pump,
+    gtmain_interrupt_mask_exchange, gtmain_gpu_dma_callback, gtmain_gpu_queue_callback
+};
+
+/* Original: GTMAIN.EXE:sub_800888A4. */
+sint32 gtmain_gpu_command_enqueue(uint32 callback_token, uint32 data, sint32 copy_bytes, uint32 argument)
 {
-    /* TODO Bind the unselected DMA registration table adapter */
-    gt_draft_failure("GTMAIN GPU queue callback registration", 0x8008A2A8u);
+    FUNCTION_MARKER(0x800888A4, "GTMAIN.EXE");
+    return gt_gpu_command_enqueue(callback_token, data, copy_bytes, argument, &gtmain_gpu_queue_profile);
 }
-/* Original: GTMAIN.EXE:sub_800888A4. */ sint32 gtmain_gpu_command_enqueue(uint32 callback_token, uint32 data, sint32 copy_bytes, uint32 argument)
+
+sint32 gt_gpu_command_enqueue(uint32 callback_token, uint32 data, sint32 copy_bytes, uint32 argument, const GT_GPU_QUEUE_PROFILE *profile)
 {
-    uint32 head, tail, mask, table, index, pointer;
-    (void)gtmain_gpu_timeout_begin();
+    uint32 head, tail, mask, table, pointer;
+    sint32 index;
+    (void)profile->begin();
     for (;;) {
-        head = r_u32(0x800B25ACu);
-        tail = r_u32(0x800B25B0u);
+        head = r_u32(profile->state + 248);
+        tail = r_u32(profile->state + 252);
         if (((head + 1u) & 3u) != tail) break;
-        if (gtmain_gpu_timeout_poll()) return -1;
-        gpu_queue_pump_missing();
+        if (profile->poll()) return -1;
+        profile->pump();
     }
-    mask = gtmain_interrupt_mask_exchange(0); w_u32(0x800B25B4u, mask);
-    { uint32 enabled = r_u8(0x800B24B5u); w_u32(0x800B24BCu, 1);
+    mask = profile->mask(0); w_u32(profile->state + 256, mask);
+    { uint32 enabled = r_u8(profile->state + 1); w_u32(profile->state + 8, 1);
       if (enabled) {
-        head = r_u32(0x800B25ACu); tail = r_u32(0x800B25B0u);
+        head = r_u32(profile->state + 248); tail = r_u32(profile->state + 252);
         if (head != tail) goto queued;
-        if (gpu_word_read(r_u32(0x800B2598u)) & 0x01000000u) goto queued;
-        if (r_u32(0x800B24C0u)) goto queued;
+        if (gpu_word_read(r_u32(profile->state + 228)) & 0x01000000u) goto queued;
+        if (r_u32(profile->state + 12)) goto queued;
       }
     }
-    pointer = r_u32(0x800B258Cu);
+    pointer = r_u32(profile->state + 216);
     while (!(gpu_word_read(pointer) & 0x04000000u)) {}
-    (void)gpu_callback(callback_token, data, argument);
-    (void)gtmain_interrupt_mask_exchange((uint16)r_u32(0x800B25B4u));
+    (void)profile->callback(callback_token, data, argument);
+    (void)profile->mask((uint16)r_u32(profile->state + 256));
     return 0;
 queued:
-    gpu_queue_callback_install_missing(2, 0x80088B54u);
+    profile->install(2, profile->pump_token);
     if (copy_bytes) {
         pointer = data; index = 0;
-        while ((sint32)index < copy_bytes / 4) {
+        while (index < copy_bytes / 4) {
             uint32 value = r_u32(pointer); pointer += 4u;
-            head = r_u32(0x800B25ACu); table = 0x800B614Cu + 96u * head + 4u * index;
+            head = r_u32(profile->state + 248); table = profile->queue + 12 + 96u * head + 4u * index;
             ++index; w_u32(table, value);
         }
-        head = r_u32(0x800B25ACu); tail = r_u32(0x800B25ACu);
-        w_u32(0x800B6144u + 96u * head, 0x800B614Cu + 96u * tail);
-    } else w_u32(0x800B6144u + 96u * r_u32(0x800B25ACu), data);
-    w_u32(0x800B6148u + 96u * r_u32(0x800B25ACu), argument);
-    w_u32(0x800B6140u + 96u * r_u32(0x800B25ACu), callback_token);
-    head = r_u32(0x800B25ACu); mask = r_u32(0x800B25B4u);
-    w_u32(0x800B25ACu, (head + 1u) & 3u);
-    (void)gtmain_interrupt_mask_exchange((uint16)mask);
-    gpu_queue_pump_missing();
-    head = r_u32(0x800B25ACu); tail = r_u32(0x800B25B0u);
-    return (sint32)((head - tail) & 3u);
+        head = r_u32(profile->state + 248); tail = r_u32(profile->state + 248);
+        w_u32(profile->queue + 4 + 96u * head, profile->queue + 12 + 96u * tail);
+    } else w_u32(profile->queue + 4 + 96u * r_u32(profile->state + 248), data);
+    w_u32(profile->queue + 8 + 96u * r_u32(profile->state + 248), argument);
+    w_u32(profile->queue + 96u * r_u32(profile->state + 248), callback_token);
+    head = r_u32(profile->state + 248); mask = r_u32(profile->state + 256);
+    w_u32(profile->state + 248, (head + 1u) & 3u);
+    (void)profile->mask((uint16)mask);
+    profile->pump();
+    head = r_u32(profile->state + 248); tail = r_u32(profile->state + 252);
+    return (head - tail) & 3u;
 }
 
 static uint16 gpu_dimension(uint16 bits, uint32 limit_address)
@@ -315,76 +287,109 @@ static uint16 gpu_clear_dimension(sint32 dimension, uint16 bits, uint32 limit_ad
     limit_bits = r_u16(limit_address) - 1u;
     return (uint16)(limit < dimension ? limit_bits : bits);
 }
-static uint32 gpu_drawing_register_missing(uint32 index)
+static uint32 gpu_drawing_register(uint32 status_pointer, uint32 index)
 {
-    /* TODO Bind the unselected one-argument drawing register readback */
-    gt_draft_failure("GTMAIN GPU drawing register readback", 0x80088850u);
+    uint32 value;
+    if (index < 3u || index > 5u ||
+        r_u32(status_pointer) != 0x1F801814u ||
+        r_u32(status_pointer - 4u) != 0x1F801810u ||
+        xport_memory_error() != XPORT_MEMORY_ERROR_NONE) {
+        gt_draft_failure("GPU drawing register binding", index);
+    }
+    if (gpu_port_write(4u, 0x10000000u | index) != 1 ||
+        gpu_port_read(0u, &value) != 1 ||
+        xport_memory_error() != XPORT_MEMORY_ERROR_NONE) {
+        gt_draft_failure("GPU drawing register service", index);
+    }
+    return value & 0x00FFFFFFu;
 }
-/* Original: GTMAIN.EXE:sub_800880A4. */ sint32 gtmain_gpu_clear_packet(uint32 rectangle, uint32 packed_color)
+/* Original: GTMAIN.EXE:sub_800880A4. */ sint32 gt_gpu_clear_packet(uint32 rectangle, uint32 packed_color,
+    uint32 dimensions, uint32 packet, uint32 status_pointer,
+    void (*submit)(uint32 packet))
 {
     sint32 dimension = r_s16(rectangle + 4u);
     uint16 width = r_u16(rectangle + 4u), height;
-    width = gpu_clear_dimension(dimension, width, 0x800B24B8u);
+    width = gpu_clear_dimension(dimension, width, dimensions);
     dimension = r_s16(rectangle + 6u);
     height = r_u16(rectangle + 6u); w_u16(rectangle + 4u, width);
-    height = gpu_clear_dimension(dimension, height, 0x800B24BAu);
+    height = gpu_clear_dimension(dimension, height, (dimensions + 2u));
     { uint32 x = r_u16(rectangle) & 63u; w_u16(rectangle + 6u, height);
       if (x || (r_u16(rectangle + 4u) & 63u)) {
         uint32 status;
-        w_u32(0x800B5F7Cu, 0x080B5FA4u);
-        w_u32(0x800B5F8Cu, 0xE6000000u);
+        w_u32(packet, (0x08000000u | ((packet + 40u) & 0x00FFFFFFu)));
+        w_u32((packet + 16u), 0xE6000000u);
         {
-            uint32 status_address = r_u32(0x800B258Cu);
-            w_u32(0x800B5F80u, 0xE3000000u);
-            w_u32(0x800B5F84u, 0xE4FFFFFFu);
-            w_u32(0x800B5F88u, 0xE5000000u);
+            uint32 status_address = r_u32(status_pointer);
+            w_u32((packet + 4u), 0xE3000000u);
+            w_u32((packet + 8u), 0xE4FFFFFFu);
+            w_u32((packet + 12u), 0xE5000000u);
             status = gpu_word_read(status_address);
         }
-        w_u32(0x800B5F94u, (packed_color & 0xFFFFFFu) | 0x60000000u);
-        w_u32(0x800B5F90u, (status & 0x7FFu) | ((packed_color >> 31) << 10) | 0xE1000000u);
-        w_u32(0x800B5F98u, r_u32(rectangle));
-        { uint32 wh = r_u32(rectangle + 4u); w_u32(0x800B5FA4u, 0x03FFFFFFu); w_u32(0x800B5F9Cu, wh); }
-        w_u32(0x800B5FA8u, gpu_drawing_register_missing(3) | 0xE3000000u);
-        w_u32(0x800B5FACu, gpu_drawing_register_missing(4) | 0xE4000000u);
-        w_u32(0x800B5FB0u, gpu_drawing_register_missing(5) | 0xE5000000u);
+        w_u32((packet + 24u), (packed_color & 0xFFFFFFu) | 0x60000000u);
+        w_u32((packet + 20u), (status & 0x7FFu) | ((packed_color >> 31) << 10) | 0xE1000000u);
+        w_u32((packet + 28u), r_u32(rectangle));
+        { uint32 wh = r_u32(rectangle + 4u); w_u32((packet + 40u), 0x03FFFFFFu); w_u32((packet + 32u), wh); }
+        w_u32((packet + 44u), gpu_drawing_register(status_pointer, 3) | 0xE3000000u);
+        w_u32((packet + 48u), gpu_drawing_register(status_pointer, 4) | 0xE4000000u);
+        w_u32((packet + 52u), gpu_drawing_register(status_pointer, 5) | 0xE5000000u);
       } else {
         uint32 status;
-        w_u32(0x800B5F7Cu, 0x05FFFFFFu); w_u32(0x800B5F80u, 0xE6000000u);
-        status = gpu_word_read(r_u32(0x800B258Cu));
-        w_u32(0x800B5F88u, (packed_color & 0xFFFFFFu) | 0x02000000u);
-        w_u32(0x800B5F84u, (status & 0x7FFu) | ((packed_color >> 31) << 10) | 0xE1000000u);
-        w_u32(0x800B5F8Cu, r_u32(rectangle)); w_u32(0x800B5F90u, r_u32(rectangle + 4u));
+        w_u32(packet, 0x05FFFFFFu); w_u32((packet + 4u), 0xE6000000u);
+        status = gpu_word_read(r_u32(status_pointer));
+        w_u32((packet + 12u), (packed_color & 0xFFFFFFu) | 0x02000000u);
+        w_u32((packet + 8u), (status & 0x7FFu) | ((packed_color >> 31) << 10) | 0xE1000000u);
+        w_u32((packet + 16u), r_u32(rectangle)); w_u32((packet + 20u), r_u32(rectangle + 4u));
       }
     }
-    (void)gtmain_gpu_dma_submit(0x800B5F7Cu);
+    submit(packet);
     return 0;
 }
-/* Original: GTMAIN.EXE:sub_80087324. */ uint32 gtmain_gpu_display_environment(uint32 environment)
+
+static void gpu_clear_submit_main(uint32 packet)
+{
+    (void)gtmain_gpu_dma_submit(packet);
+}
+
+sint32 gtmain_gpu_clear_packet(uint32 rectangle, uint32 packed_color)
+{
+    return gt_gpu_clear_packet(rectangle, packed_color, 0x800B24B8u,
+        0x800B5F7Cu, 0x800B258Cu, gpu_clear_submit_main);
+}
+uint32 gt_gpu_display_environment(uint32 environment, uint32 state,
+    uint32 video_mode_address, uint32 expected_printf, uint32 log_format,
+    void (*control)(uint32 command))
 {
     uint32 mode = 0x08000000u, command, changed, index, cached_word, input_word;
     sint32 start_x, end_x, start_y, end_y, value;
-    if (r_u8(0x800B24B6u) >= 2u) gpu_log_environment(0x8008F08Cu, environment);
+    if (r_u8(state + 2u) >= 2u) {
+        uint32 token = r_u32(state - 4u);
+        if (token != expected_printf) {
+            gt_draft_failure("GPU display environment diagnostic callback", token);
+        }
+        (void)printf(psx_addr(log_format, gtmain_string_length(log_format) + 1u),
+            (unsigned)environment);
+    }
     {
         uint32 y = r_u16(environment + 2u), x = r_u16(environment);
         command = 0x05000000u | ((y & 1023u) << 10) | (x & 1023u);
     }
-    gpu_control(command);
+    control(command);
     changed = 0;
     for (index = 0; index < 4u; ++index) {
-        sint16 cached = (sint16)r_u16(0x800B2528u + 2u * index);
-        sint16 input = (sint16)r_u16(environment + 8u + 2u * index);
+        sint32 cached = r_s16(state + 116u + 2u * index);
+        sint32 input = r_s16(environment + 8u + 2u * index);
         if (cached != input) { changed = 1; break; }
     }
     if (changed) {
-        uint32 pal = gtmain_video_mode_get();
-        sint32 screen_x = (sint16)r_u16(environment + 8u), screen_y, width, height;
+        uint32 pal = r_u32(video_mode_address);
+        sint32 screen_x = r_s16(environment + 8u), screen_y, width, height;
         w_u8(environment + 18u, (uint8)pal);
-        screen_y = (sint16)r_u16(environment + 10u);
+        screen_y = r_s16(environment + 10u);
         start_x = 10 * screen_x + 608;
         start_y = screen_y + ((pal & 255u) ? 19 : 16);
-        width = (sint16)r_u16(environment + 12u);
+        width = r_s16(environment + 12u);
         end_x = start_x + (width ? 10 * width : 2560);
-        height = (sint16)r_u16(environment + 14u);
+        height = r_s16(environment + 14u);
         end_y = start_y + (height ? height : 240);
         if (start_x < 500) start_x = 500;
         else if (start_x >= 3291) start_x = 3290;
@@ -406,25 +411,30 @@ static uint32 gpu_drawing_register_missing(uint32 index)
             }
         }
         end_y = value;
-        gpu_control(0x06000000u | ((uint32)end_x & 4095u) << 12 | ((uint32)start_x & 4095u));
-        gpu_control(0x07000000u | ((uint32)end_y & 1023u) << 10 | ((uint32)start_y & 1023u));
+        control(0x06000000u | ((uint32)end_x & 4095u) << 12 | ((uint32)start_x & 4095u));
+        control(0x07000000u | ((uint32)end_y & 1023u) << 10 | ((uint32)start_y & 1023u));
     }
-    cached_word = r_u32(0x800B2530u);
+    cached_word = r_u32(state + 124u);
     input_word = r_u32(environment + 16u);
     changed = cached_word != input_word;
-    if (!changed) for (index = 0; index < 4u; ++index) {
-        sint16 cached = (sint16)r_u16(0x800B2520u + 2u * index);
-        sint16 input = (sint16)r_u16(environment + 2u * index);
-        if (cached != input) { changed = 1; break; }
+    if (!changed) {
+        for (index = 0; index < 4u; ++index) {
+            sint32 cached = r_s16(state + 108u + 2u * index);
+            sint32 input = r_s16(environment + 2u * index);
+            if (cached != input) {
+                changed = 1;
+                break;
+            }
+        }
     }
     if (changed) {
-        uint32 pal = gtmain_video_mode_get();
+        uint32 pal = r_u32(video_mode_address);
         w_u8(environment + 18u, (uint8)pal);
         if ((pal & 255u) == 1u) mode |= 8u;
         if (r_u8(environment + 17u)) mode |= 16u;
         if (r_u8(environment + 16u)) mode |= 32u;
-        if (r_u8(0x800B24B7u)) mode |= 128u;
-        value = (sint16)r_u16(environment + 4u);
+        if (r_u8(state + 3u)) mode |= 128u;
+        value = r_s16(environment + 4u);
         if (value >= 281) {
             if (value < 353) mode |= 1u;
             else if (value < 401) mode |= 64u;
@@ -433,13 +443,20 @@ static uint32 gpu_drawing_register_missing(uint32 index)
         }
         {
             uint32 pal_field = r_u8(environment + 18u);
-            value = (sint16)r_u16(environment + 6u);
+            value = r_s16(environment + 6u);
             if (value >= (pal_field ? 289 : 257)) mode |= 0x24u;
         }
-        gpu_control(mode);
+        control(mode);
     }
-    (void)gtmain_memory_copy(0x800B2520u, environment, 20);
+    (void)gtmain_memory_copy(state + 108u, environment, 20);
     return environment;
+}
+
+/* Original: GTMAIN.EXE:sub_80087324. */
+uint32 gtmain_gpu_display_environment(uint32 environment)
+{
+    return gt_gpu_display_environment(environment, 0x800B24B4u,
+        0x800B3874u, 0x8008B7D8u, 0x8008F08Cu, gpu_control);
 }
 
 /* Original: GTMAIN.EXE:sub_8008AB2C. */ uint32 gtmain_video_mode_get(void)

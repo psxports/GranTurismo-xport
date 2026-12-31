@@ -3,7 +3,7 @@
 uint32 sub_8001A888(uint32 node)
 {
     FUNCTION_MARKER(0x8001A888, "GTMENU.EXE");
-    return gtmenu_heap_free(node);
+    return sub_8004526C(node);
 }
 
 void sub_8001B424(uint32 ordering, sint16 x, sint16 y, uint32 text)

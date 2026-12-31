@@ -1,26 +1,7 @@
+#include "game_pad_poll.h"
 #include "game_first2_registry.h"
 
-static void pad_callback(uint32 token, uint32 port)
-{
-    if (token == 0x8007FB28u) gtmain_pad_reset_port(port);
-    else if (token == 0x8007FC84u) gtmain_pad_command_clear(port);
-    else if (token == 0x800811C0u) (void)gtmain_pad_response_apply(port);
-    else {
-        /* TODO Bind the actual native port callback token */
-        gt_draft_failure("Native pad descriptor callback", token);
-    }
-}
 
-static void pad_timer_snapshot(uint32 value)
-{
-    /* TODO Bind original timer1 counter read and snapshot service */
-    gt_draft_failure("Native pad timer snapshot", 0x80081E98u);
-}
-
-static void pad_serial_wait(void)
-{
-    (void)gtmain_pad_serial_wait();
-}
 
 /* GTMAIN.EXE 8007FC84 */
 uint32 gtmain_pad_command_clear(uint32 port)
@@ -96,102 +77,71 @@ void gtmain_pad_command_select(uint32 port)
 /* GTMAIN.EXE 80081424 */
 uint32 gtmain_pad_port_failure(uint32 port)
 {
-    uint32 counter = r_u32(port + 76u);
-    uint32 state = r_u8(port + 70u), result;
-    w_u32(port + 76u, counter + 1u);
-    if (state) {
-        uint32 attempt = r_u8(port + 74u);
-        if (state == 1u) {
-            result = attempt + 1u;
-            if (attempt < 2u) { w_u8(port + 74u, (uint8)result); return result; }
-            w_u8(port + 73u, 2); w_u8(port + 70u, 255);
-            return 255;
-        }
-        result = attempt + 1u;
-        if (attempt < 4u) { w_u8(port + 74u, (uint8)result); return result; }
-        if (r_u8(port + 73u)) pad_callback(r_u32(0x800B1EC0u), port);
-    }
-    if (r_u8(r_u32(port + 60u)) == 243u) return 243;
-    w_u8(r_u32(port + 48u), 255);
-    result = r_u32(port + 48u);
-    w_u8(result + 1u, 0); w_u8(port + 232u, 0);
-    return result;
+    return gt_pad_port_failure_for_image(0x800B1F0Cu, port);
 }
 
 /* GTMAIN.EXE 80080914 */
-/* Original: GTMAIN.EXE:sub_80080914. */ sint32 gtmain_pad_port_begin(uint32 port)
+/* Original: GTMAIN.EXE:sub_80080914. */ static const GT_PAD_PORT_PROFILE gtmain_pad_port_profile = {
+    0x800B1F0C, 0x800C4BF0, gt_native_pad_set_rc2_wait, gt_pad_descriptor_invoke, gt_native_pad_wait_rx_ready
+};
+
+uint32 gtmain_pad_port_begin(uint32 port)
 {
-    uint32 control = r_u32(0x800B1F20u), count_address, index;
-    sint32 count;
-    w_u16(control + 10u, 64); w_u16(control + 10u, 0);
-    w_u16(control + 8u, 13); w_u16(control + 14u, 136);
-    pad_timer_snapshot(r_u8(port + 232u) == 8u ? 80u : 145u);
-    index = r_u32(0x800B1EFCu);
-    control = r_u32(0x800B1F20u);
-    w_u16(control + 10u, index ? 12291u : 4099u);
-    count_address = 0x800B1F14u + 4u * index;
-    count = (sint32)r_u32(count_address);
-    if (count >= 0) {
-        if (count > 0) do {
-            count_address = 0x800B1F14u + 4u * r_u32(0x800B1EFCu);
-            count = (sint32)(r_u32(count_address) - 1u);
-            w_u32(count_address, (uint32)count);
-            {
-                uint32 children = r_u32(port + 12u);
-                uint32 callback = r_u32(0x800B1EDCu);
-                pad_callback(callback, children + 240u * (uint32)count);
-            }
-            count = (sint32)r_u32(0x800B1F14u + 4u * r_u32(0x800B1EFCu));
-        } while (count > 0);
-        count_address = 0x800B1F14u + 4u * r_u32(0x800B1EFCu);
-        if (!r_u32(count_address)) {
-            uint32 token = r_u32(0x800B1EDCu);
-            w_u32(count_address, 0xFFFFFFFFu);
-            pad_callback(token, port);
-            pad_callback(r_u32(0x800B1EE0u), port);
-        }
-    }
-    control = r_u32(0x800B1F20u);
-    if (r_u16(control + 4u) & 0x200u) {
-        w_u16(control + 10u, r_u16(control + 10u) | 0x10u);
-        if (r_u16(control + 4u) & 0x200u) {
-            w_u8(control, 1);
-            pad_serial_wait();
-            (void)r_u8(r_u32(0x800B1F20u));
-            return 0;
-        }
-        w_u32(r_u32(0x800B1F1Cu), 0xFFFFFF7Fu);
-    }
-    if (r_u8(port + 80u) && r_u8(port + 54u)) return 0;
-    w_u8(r_u32(port + 60u), 0);
-    return 1;
+    FUNCTION_MARKER(0x80080914, "GTMAIN.EXE");
+    return gt_pad_port_begin(port, &gtmain_pad_port_profile);
 }
 
 /* GTMAIN.EXE 8007FB90 */
 sint32 gtmain_pad_next_port(sint32 reason)
 {
-    sint32 result;
-    do {
-        uint32 index = r_u32(0x800B1EFCu);
-        uint32 port = 0x800B5D0Cu + 240u * index;
-        uint32 next;
-        if (reason != -9) {
-            if (reason) {
-                gtmain_pad_port_failure(port);
-                gtmain_pad_command_clear(port);
-            } else w_u32(0x800B1F14u + 4u * index, 0);
+    return (sint32)gt_native_pad_next_port(0x800B1F0Cu, (uint32)reason);
+}
+
+uint32 gt_pad_port_begin(uint32 port, const GT_PAD_PORT_PROFILE *profile)
+{
+    uint32 control = r_u32(profile->state + 20), count_address, index;
+    sint32 count;
+    w_u16(control + 10u, 64); w_u16(control + 10u, 0);
+    w_u16(control + 8u, 13); w_u16(control + 14u, 136);
+    profile->snapshot(profile->timer, r_u8(port + 232u) == 8u ? 80u : 145u);
+    index = r_u32(profile->state - 16);
+    control = r_u32(profile->state + 20);
+    w_u16(control + 10u, index ? 12291u : 4099u);
+    count_address = profile->state + 8 + 4u * index;
+    count = r_s32(count_address);
+    if (count >= 0) {
+        if (count > 0) do {
+            uint32 remaining;
+            count_address = profile->state + 8 + 4u * r_u32(profile->state - 16);
+            remaining = r_u32(count_address) - 1u;
+            w_u32(count_address, remaining);
+            {
+                uint32 children = r_u32(port + 12u);
+                uint32 callback = r_u32(profile->state - 48);
+                profile->callback(profile->state, callback, children + 240u * remaining);
+            }
+            count = r_s32(profile->state + 8 + 4u * r_u32(profile->state - 16));
+        } while (count > 0);
+        count_address = profile->state + 8 + 4u * r_u32(profile->state - 16);
+        if (!r_u32(count_address)) {
+            uint32 token = r_u32(profile->state - 48);
+            w_u32(count_address, 0xFFFFFFFFu);
+            profile->callback(profile->state, token, port);
+            profile->callback(profile->state, r_u32(profile->state - 44), port);
         }
-        {
-            uint32 control = r_u32(0x800B1EA4u);
-            next = r_u32(0x800B1EFCu) + 1u;
-            w_u32(0x800B1F00u, 0); w_u16(control + 10u, 0);
+    }
+    control = r_u32(profile->state + 20);
+    if (r_u16(control + 4u) & 0x200u) {
+        w_u16(control + 10u, r_u16(control + 10u) | 0x10u);
+        if (r_u16(control + 4u) & 0x200u) {
+            w_u8(control, 1);
+            (void)profile->wait(profile->state);
+            (void)r_u8(r_u32(profile->state + 20));
+            return 0;
         }
-        {
-            sint32 last = (sint32)r_u32(0x800B1F10u);
-            w_u32(0x800B1EFCu, next);
-            result = last < (sint32)next ? 1 : gtmain_pad_port_begin(0x800B5D0Cu + 240u * next);
-        }
-        reason = 65535;
-    } while (!result);
-    return result;
+        w_u32(r_u32(profile->state + 16), 0xFFFFFF7Fu);
+    }
+    if (r_u8(port + 80u) && r_u8(port + 54u)) return 0;
+    w_u8(r_u32(port + 60u), 0);
+    return 1;
 }

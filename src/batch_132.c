@@ -26,8 +26,8 @@ uint32 sub_80041104(void)
 {
     uint32 present, previous, changed, slot;
     FUNCTION_MARKER(0x80041104, "GTMENU.EXE");
-    gtmenu_memory_copy(0x800A8740, 0x800A86C0, 128);
-    gtmenu_memory_fill(0x800A8820, 0, 16);
+    gtend_memory_copy(0x800A8740, 0x800A86C0, 128);
+    sub_8007BD58(0x800A8820, 0, 16);
     present = sub_80041888(0x800A87D0);
     previous = r_u32(0x800A87D0);
     w_u32(0x800A87D0, present);

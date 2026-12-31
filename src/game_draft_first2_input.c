@@ -66,8 +66,7 @@
     return packet;
 }
 
-/* GTMAIN.EXE 8007A8BC */
-/* Original: GTMAIN.EXE:sub_8007A8BC. */ sint32 gtmain_input_decode(uint32 state, uint32 packet)
+sint32 gt_input_decode_with(uint32 state, uint32 packet, void (*clear)(uint32), uint32 (*update)(uint32, uint32), sint32 (*repeat)(uint32, uint32))
 {
     uint32 buttons = 0u, repeated = 0u, button;
     uint32 family = 0u, readable = packet && !r_u8(packet);
@@ -85,17 +84,25 @@
             if (second >= 104u) buttons |= 0x8000u;
             if (third >= 104u) buttons |= 0x0400u;
         }
-        gtmain_input_buttons_update(state, buttons);
+        update(state, buttons);
     } else {
         buttons = 0u;
-        gtmain_input_buttons_reset(state);
+        clear(state);
     }
     for (button = 0u; button < 16u; ++button) {
         uint32 bit = 1u << button;
-        repeated |= bit & (uint32)gtmain_input_button_repeat(state + 10u + 4u * button, buttons & bit);
+        repeated |= bit & (uint32)repeat(state + 10u + 4u * button, buttons & bit);
     }
     w_u16(state + 8u, (uint16)repeated);
     return 0;
+}
+
+/* GTMAIN.EXE 8007A8BC */
+/* Original: GTMAIN.EXE:sub_8007A8BC. */ sint32 gtmain_input_decode(uint32 state, uint32 packet)
+{
+    FUNCTION_MARKER(0x8007A8BC, "GTMAIN.EXE");
+    return gt_input_decode_with(state, packet, gtmain_input_buttons_reset,
+        gtmain_input_buttons_update, gtmain_input_button_repeat);
 }
 
 /* GTMAIN.EXE 8007A6F0 */

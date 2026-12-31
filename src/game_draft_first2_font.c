@@ -1,16 +1,19 @@
+#include "game_temp.h"
 #include "game_first2_registry.h"
 #include "game_draft_registry.h"
 
 /* GTMAIN.EXE 8006ED0C */
 /* Original: GTMAIN.EXE:sub_8006ED0C. */ uint32 gtmain_font_load(sint32 font)
 {
-    uint32 buffer[8192];
+    uint32 *buffer;
     const uint8 *data;
     sint32 current = (sint8)r_u8(0x8009948Cu);
     if (current == font) return (uint32)current;
-    data = gtmain_resource_read_retry(0x8008E1A0u, (uint8 *)buffer, sizeof(buffer), 0u);
+    buffer = gt_temp_acquire(32768);
+    data = gtmain_resource_read_retry(0x8008E1A0u, (uint8 *)buffer, 32768u, 0u);
     w_u8(0x8009948Cu, (uint8)font);
     gtmain_font_texture_upload(0x800C0070u, (sint8)font, data);
+    gt_temp_release(buffer);
     gtmain_text_font(1);
     gtmain_text_flags(0u);
     return gtmain_text_color(0x808080u);

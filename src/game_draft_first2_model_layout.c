@@ -5,7 +5,9 @@ uint32 sub_8007BD58(uint32 address, uint32 value, uint32 size);
 /* Original: GTMAIN.EXE:sub_80071268. */ sint32 gtmain_render_context_init(uint32 context)
 {
     sub_8007BD58(context, 0u, 40u);
-    w_u16(context + 20u, 4096u); w_u16(context + 28u, 4096u); w_u16(context + 36u, 4096u);
+    w_u16(context + 20u, 4096u);
+    w_u16(context + 28u, 4096u);
+    w_u16(context + 36u, 4096u);
     return 4096;
 }
 
@@ -97,7 +99,7 @@ uint32 gtmain_model_materials_relocate(uint32 materials)
     return result;
 }
 
-uint32 gtmain_matrix_negate_axes(uint8 *out, const uint8 *matrix)
+uint32 gtmain_matrix_negate_axes(uint32 out, uint32 matrix)
 {
     /* original occurrences
      * GTMAIN.EXE:0x800715F0
@@ -106,15 +108,20 @@ uint32 gtmain_matrix_negate_axes(uint8 *out, const uint8 *matrix)
     uint32 word0, word3, word4, word2, word1, negated, result;
     if (matrix != out)
     {
-        word0 = xport_load_le32(matrix); word3 = xport_load_le32(matrix + 12u);
-        xport_store_le32(out, word0);
-        word4 = xport_load_le32(matrix + 16u);
-        xport_store_le32(out + 12u, word3); xport_store_le32(out + 16u, word4);
+        word0 = r_u32(matrix);
+        word3 = r_u32(matrix + 12u);
+        w_u32(out, word0);
+        word4 = r_u32(matrix + 16u);
+        w_u32(out + 12u, word3);
+        w_u32(out + 16u, word4);
     }
-    word2 = xport_load_le32(matrix + 8u); word1 = xport_load_le32(matrix + 4u);
+    word2 = r_u32(matrix + 8u);
+    word1 = r_u32(matrix + 4u);
     negated = 0u - word2;
-    if (negated & 65535u) negated += 65536u;
+    if (negated & 65535u)
+        negated += 65536u;
     result = (word1 ^ 0xFFFF0000u) + 65536u;
-    xport_store_le32(out + 8u, negated); xport_store_le32(out + 4u, result);
+    w_u32(out + 8u, negated);
+    w_u32(out + 4u, result);
     return result;
 }

@@ -1,3 +1,4 @@
+#include "game_temp.h"
 #include "game_draft_registry.h"
 #include <stdio.h>
 
@@ -5,9 +6,8 @@ uint32 sub_8007BD58(uint32 address, uint32 value, uint32 size);
 
 uint32 gtmain_font_init(uint32 page)
 {
-    uint8 input[32768];
-    uint32 pixels[8192];
-    uint8 *output = (uint8 *)pixels;
+    uint8 *input = NULL, *output;
+    uint32 *pixels;
     uint32 cursor = 0u, written = 0u, flags = 0u, bit = 0u;
     uint32 x = (page & 15u) << 6, y = (page >> 4) << 8;
     size_t input_size;
@@ -15,13 +15,17 @@ uint32 gtmain_font_init(uint32 page)
     PSX_RECT rectangle = {(sint16)x, (sint16)y, 64, 256};
     if ((sint32)(sint8)r_u8(0x8009948Cu) == (sint32)page)
         return (uint32)(sint32)(sint8)r_u8(0x8009948Cu);
-    if (fopen_s(&file, "DATA/GAMEFONT.DAT", "rb") || !file) goto failed;
-    input_size = fread(input, 1u, sizeof(input), file);
+    input = gt_temp_acquire(65536);
+    pixels = (uint32 *)(input + 32768);
+    output = (uint8 *)pixels;
+    file = xport_fopen("DATA/GAMEFONT.DAT", "rb");
+    if (!file) goto failed;
+    input_size = xport_fread(input, 1u, 32768u, file);
     if (ferror(file)) { fclose(file); goto failed; }
     fclose(file);
     w_u8(0x8009948Cu, page);
     DrawSync(0);
-    while (written < sizeof(pixels)) {
+    while (written < 32768u) {
         if (!bit) {
             if (cursor >= input_size) goto failed;
             flags = input[cursor++];
@@ -39,7 +43,7 @@ uint32 gtmain_font_init(uint32 page)
             }
             ++distance;
             if (distance > written) goto failed;
-            if (length > sizeof(pixels) - written) length = sizeof(pixels) - written;
+            if (length > 32768u - written) length = 32768u - written;
             while (length--) {
                 output[written] = output[written - distance];
                 ++written;
@@ -65,7 +69,9 @@ uint32 gtmain_font_init(uint32 page)
     w_u8(0x800C007Cu, 0x80u);
     w_u8(0x800C007Du, 0x80u);
     w_u8(0x800C007Eu, 0x80u);
+    gt_temp_release(input);
     return 0x800C007Eu;
 failed:
+    gt_temp_release(input);
     return gt_draft_unresolved_call(0x80078914u, 0x800C0070u, page, 0u, 0u, 0u, 0u, 0u, 0u);
 }

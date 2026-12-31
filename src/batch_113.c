@@ -1,3 +1,4 @@
+#include "game_frame_wait.h"
 #include "batch.h"
 
 uint32 sub_80011D1C(sint32 mode)
@@ -46,11 +47,8 @@ uint32 sub_80012B38(uint32 draw)
 
 void sub_80012B78(void)
 {
-    uint32 frames;
     FUNCTION_MARKER(0x80012B78, "SCUS_941.94");
-    frames = r_u32(0x800A37D4);
-    if (frames == 1) VSync(0);
-    else if (frames) VSync(r_s32(0x800A37D4));
+    gt_frame_wait(0x800A37D4);
 }
 
 void sub_80012BC4(uint32 mode)

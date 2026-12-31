@@ -1,4 +1,6 @@
+#include "game_temp.h"
 #include "game_draft_registry.h"
+#include "batch.h"
 #include "psx_press.h"
 
 void gtos_mdec_reset(uint32 mode)
@@ -16,7 +18,7 @@ void gtos_mdec_image(uint32 input, uint32 width, uint32 height, sint32 x, sint32
     uint32 column, columns = (width + 15u) >> 4u;
     uint32 rows = (height + 15u) & ~15u;
     uint32 words, required = 12 * rows;
-    uint32 strip[3072];
+    uint32 *strip = gt_temp_acquire(12288);
     PSX_RECT rect;
     DecDCTCallback input_callback, output_callback;
     if (rows > 256u || !rows || !columns)
@@ -42,6 +44,7 @@ void gtos_mdec_image(uint32 input, uint32 width, uint32 height, sint32 x, sint32
         DrawSync(0);
         rect.x += 24;
     }
+    gt_temp_release(strip);
     DecDCTinCallback(input_callback);
     DecDCToutCallback(output_callback);
 }

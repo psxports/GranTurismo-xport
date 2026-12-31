@@ -435,7 +435,7 @@ quad_children:
     }
 }
 
-static uint32 clipped_triangles(uint32 model, uint32 context, uint32 *source_io, uint32 *model_io, uint32 result, uint32 material)
+uint32 gt_clipped_model_triangles(uint32 model, uint32 context, uint32 *source_io, uint32 *model_io, uint32 result, uint32 material, GT_CLIPPED_TEXTURE_DRAW texture_clip)
 {
     uint32 gouraud = material == 1 || material == 3, textured = material == 2;
     uint32 textured_gouraud = material == 3;
@@ -566,7 +566,7 @@ static uint32 clipped_triangles(uint32 model, uint32 context, uint32 *source_io,
                 w_u16(context + 400, (third_u << 7) | 64);
                 w_u16(context + 402, (third_v << 7) | 64);
                 w_u32(context + 996, remaining); w_u32(context + 1000, packed);
-                clip_result = gtos_model_clip_texture(context);
+                clip_result = texture_clip(context);
                 packet = r_u32(context + 180);
                 remaining = r_u32(context + 996); packed = r_u32(context + 1000);
                 flags = 0xFFFFFFFF;
@@ -656,7 +656,7 @@ flat_next:
     return result;
 }
 
-static uint32 clipped_quads(uint32 model, uint32 context, uint32 *source_io, uint32 *model_io, uint32 result, uint32 material)
+uint32 gt_clipped_model_quads(uint32 model, uint32 context, uint32 *source_io, uint32 *model_io, uint32 result, uint32 material, GT_CLIPPED_TEXTURE_DRAW texture_clip)
 {
     uint32 gouraud = material == 1 || material == 3, textured = material == 2;
     uint32 textured_gouraud = material == 3;
@@ -801,7 +801,7 @@ static uint32 clipped_quads(uint32 model, uint32 context, uint32 *source_io, uin
                 w_u16(context + 432, (u3 << 7) | 64); w_u16(context + 434, (v3 << 7) | 64);
                 w_u32(context + 992, source); w_u32(context + 996, remaining); w_u32(context + 1000, packed);
                 w_u32(context + 976, va); w_u32(context + 980, vb); w_u32(context + 984, vc);
-                clip_result = gtos_model_clip_texture(context);
+                clip_result = texture_clip(context);
                 packet = r_u32(context + 180);
                 source = r_u32(context + 992); remaining = r_u32(context + 996); packed = r_u32(context + 1000);
                 va = r_u32(context + 976); vb = r_u32(context + 980); vc = r_u32(context + 984);
@@ -917,12 +917,12 @@ uint32 sub_80033DDC(uint32 model, uint32 context)
     FUNCTION_MARKER(0x80033DDC, "GTOS.EXE");
     source = r_u32(model + 8); result = source;
     w_u32(context + 992, source);
-    result = clipped_triangles(model, context, &source, &model, result, 0);
-    result = clipped_quads(model, context, &source, &model, result, 0);
-    result = clipped_triangles(model, context, &source, &model, result, 1);
-    result = clipped_quads(model, context, &source, &model, result, 1);
-    result = clipped_triangles(model, context, &source, &model, result, 2);
-    result = clipped_quads(model, context, &source, &model, result, 2);
-    result = clipped_triangles(model, context, &source, &model, result, 3);
-    return clipped_quads(model, context, &source, &model, result, 3);
+    result = gt_clipped_model_triangles(model, context, &source, &model, result, 0, gtos_model_clip_texture);
+    result = gt_clipped_model_quads(model, context, &source, &model, result, 0, gtos_model_clip_texture);
+    result = gt_clipped_model_triangles(model, context, &source, &model, result, 1, gtos_model_clip_texture);
+    result = gt_clipped_model_quads(model, context, &source, &model, result, 1, gtos_model_clip_texture);
+    result = gt_clipped_model_triangles(model, context, &source, &model, result, 2, gtos_model_clip_texture);
+    result = gt_clipped_model_quads(model, context, &source, &model, result, 2, gtos_model_clip_texture);
+    result = gt_clipped_model_triangles(model, context, &source, &model, result, 3, gtos_model_clip_texture);
+    return gt_clipped_model_quads(model, context, &source, &model, result, 3, gtos_model_clip_texture);
 }

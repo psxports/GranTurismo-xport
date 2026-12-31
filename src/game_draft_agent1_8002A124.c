@@ -3,8 +3,7 @@
 
 static uint32 race_caption_submit(uint32 ordering)
 {
-    return gt_draft_unresolved_call(0x8006F798u, ordering,
-        0u, 0u, 0u, 0u, 0u, 0u, 0u);
+    return gtmain_menu_image_upload(ordering);
 }
 
 /* GTMAIN.EXE 8002A124 */

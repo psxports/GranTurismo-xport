@@ -1,3 +1,4 @@
+#include "game_frame_events.h"
 #include "game_first2_registry.h"
 #include "game_draft_registry.h"
 
@@ -26,12 +27,8 @@
 /* GTMAIN.EXE 8007B734 */
 /* Original: GTMAIN.EXE:sub_8007B734. */ sint32 gtmain_frame_event_open(uint32 event_class, uint32 specification, uint32 mode, uint32 callback_token)
 {
-    sint32 result;
-    EnterCriticalSectionPSX();
-    result = OpenEventGuest(event_class, specification, mode, callback_token);
-    if (result != -1) EnableEvent(result);
-    ExitCriticalSection();
-    return result;
+    FUNCTION_MARKER(0x8007B734, "GTMAIN.EXE");
+    return gt_frame_event_open_guest(event_class, specification, mode, callback_token);
 }
 
 /* GTMAIN.EXE 8007A7B8 */
@@ -41,4 +38,14 @@
     w_u32(0x800B1A24u, 0);
     VSyncCallback(NULL);
     return 0;
+}
+
+sint32 gt_frame_event_open_guest(uint32 event_class, uint32 specification, uint32 mode, uint32 callback_token)
+{
+    sint32 result;
+    EnterCriticalSectionPSX();
+    result = OpenEventGuest(event_class, specification, mode, callback_token);
+    if (result != -1) EnableEvent(result);
+    ExitCriticalSection();
+    return result;
 }

@@ -1,3 +1,4 @@
+#include "batch.h"
 #include "game_draft_registry.h"
 #include "game_first2_registry.h"
 #include <stdio.h>
@@ -64,8 +65,7 @@ static uint32 gtmain_mode_prepare(void)
 
 static uint32 gtmain_mode_menu_session(void)
 {
-    /* TODO Unselected mode2 session remains typed fail-fast */
-    gt_draft_failure("GTMAIN mode2 session", 0x80027E18u);
+    return gtmain_game_mode_run();
 }
 
 /* GTMAIN.EXE:8002881C */

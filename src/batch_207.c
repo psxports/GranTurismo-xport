@@ -1,14 +1,27 @@
 #include "batch.h"
+#include "psx.h"
 
-static void gtend_pad_send_callback(uint32 callback, uint32 context)
+void gtend_pad_send_callback(uint32 callback, uint32 context)
 {
     switch (callback) {
+    case 0x80015318:
+    case 0x8003FA88:
+    case 0x800438A4:
+    case 0x80081830:
     case 0x800191A8u:
         gtend_pad_sdk_send_load_act(context);
         return;
+    case 0x8001569C:
+    case 0x8003FE0C:
+    case 0x80043C28:
+    case 0x80081BB4:
     case 0x8001952Cu:
         gtend_pad_sdk_send_align(context);
         return;
+    case 0x80015818:
+    case 0x8003FF88:
+    case 0x80043DA4:
+    case 0x80081D30:
     case 0x800196A8u:
         gtend_pad_sdk_send_main_mode(context);
         return;
@@ -37,7 +50,7 @@ static void gtend_pad_clear_info(uint32 context)
     if (callback != 0x800174A0u) {
         gt_draft_failure("GTEND PAD clear-info callback", callback);
     }
-    gtend_pad_sdk_clear_info(context);
+    (void)psx_pad_owner_cleanup(context);
 }
 
 uint32 sub_80018A64(uint32 context)
@@ -45,14 +58,14 @@ uint32 sub_80018A64(uint32 context)
     uint32 state, callback;
     FUNCTION_MARKER(0x80018A64, "GTEND.EXE");
     if (r_u8(r_u32(context + 0x3Cu)) == 0xF3u && r_u8(context + 0xE8u) == 0) {
-        gtend_pad_sdk_parameter_mode(context, 0);
+        (void)gtmain_pad_config_command(context, 0);
         return 0;
     }
     state = r_u8(context + 0x46u);
     if (state == 1) {
-        gtend_pad_sdk_parameter_mode(context, 1);
+        (void)gtmain_pad_config_command(context, 1);
     } else if (state == 254) {
-        gtend_pad_sdk_parameter_mode(context, 0);
+        (void)gtmain_pad_config_command(context, 0);
     } else if (state != 0 && state != 255) {
         callback = r_u32(context + 0x14u);
         if (callback != 0) {
@@ -105,7 +118,7 @@ uint32 sub_80018B38(uint32 context)
         }
     }
     if (check_remaining != 0) {
-        if (gtend_pad_sdk_check_command(context) == 0 && r_u8(context + 0x37u) == 0
+        if (gtmain_pad_response_pending(context) == 0 && r_u8(context + 0x37u) == 0
             && r_u8(context + 0x4Au) == 0 && r_u8(context + 0xE8u) != previous) {
             gtend_pad_clear_info(context);
         }

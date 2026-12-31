@@ -1,8 +1,11 @@
 #include "batch.h"
 
-static void gtend_gpu_queue_operation(uint32 callback, uint32 first, uint32 second)
+void gtend_gpu_queue_callback(uint32 callback, uint32 first, uint32 second)
 {
     switch (callback) {
+    case 0x8001BEC8u:
+        (void)gt_gpu_control_command(0x8004091Cu, 0x80045344u, first);
+        return;
     case 0x8001B7DCu:
         gtend_gpu_sdk_clr(first, second);
         return;
@@ -40,7 +43,7 @@ uint32 sub_8001C28C(void)
             tail = r_u32(0x80040A18u);
             head = r_u32(0x80040A14u);
             if (((tail + 1u) & 3u) == head && r_u32(0x80040928u) == 0) {
-                (void)DMACallback(2, 0);
+                gtend_gpu_dma_callback(2, 0);
             }
             status_address = r_u32(0x800409F4u);
             while ((gtend_gpu_queue_read_word(status_address) & 0x04000000u) == 0) {
@@ -51,7 +54,7 @@ uint32 sub_8001C28C(void)
             third_index = r_u32(0x80040A18u);
             second = r_u32(0x800596B8u + third_index * 96u);
             callback = r_u32(0x800596B0u + first_index * 96u);
-            gtend_gpu_queue_operation(callback, first, second);
+            gtend_gpu_queue_callback(callback, first, second);
             tail = r_u32(0x80040A18u);
             w_u32(0x80040A18u, (tail + 1u) & 3u);
             head = r_u32(0x80040A14u);
@@ -73,10 +76,7 @@ uint32 sub_8001C28C(void)
         callback = r_u32(0x80040928u);
         if (callback != 0) {
             w_u32(0x80040924u, 0);
-            if (callback != 0x80010C10u) {
-                gt_draft_failure("GTEND GPU queue completion callback", callback);
-            }
-            gtend_ending_noop();
+            gt_gpu_queue_completion_invoke(0x8004091Cu, callback);
         }
     }
     head = r_u32(0x80040A14u);

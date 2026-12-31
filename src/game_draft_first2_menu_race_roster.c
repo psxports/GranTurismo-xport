@@ -1,3 +1,4 @@
+#include <string.h>
 #include "game_first2_registry.h"
 
 static sint32 roster_native_width(sint32 font, const char *text, sint32 spacing)
@@ -20,11 +21,11 @@ static uint32 roster_native_draw(uint32 ordering, sint32 x, sint32 y, const char
     uint32 row;
     digit[0] = 0;
     digit[1] = 0;
-    (void)gtmain_menu_descriptor_draw(ordering + 4u, 0x80091BD8u,
-        (sint32)((uint32)x + 32u), (sint32)((uint32)y + 72u), intensity, 1, descriptor, sizeof descriptor);
+    (void)gtmain_menu_descriptor_draw(ordering + 4u, 0x80091BD8u, (sint32)((uint32)x + 32u), (sint32)((uint32)y + 72u), intensity, 1, descriptor, sizeof descriptor);
     gtmain_text_flags(0);
     (void)gtmain_text_font(2);
-    for (row = 0; row < 6u; ++row) {
+    for (row = 0; row < 6u; ++row)
+    {
         sint32 brightness;
         uint32 selected;
         uint32 color, slot, record = 0x800B6670u;
@@ -34,25 +35,27 @@ static uint32 roster_native_draw(uint32 ordering, sint32 x, sint32 y, const char
         selected = row == (uint32)(sint32)r_s8(0x80091BD9u);
         (void)gtmain_text_color(gtmain_menu_palette_color(6, brightness));
         color = gtmain_menu_gray((uint8)brightness);
-        if (selected) {
+        if (selected)
+        {
             sint32 pulse = gtmain_menu_pulse_component(0, brightness);
             (void)gtmain_text_color(gtmain_menu_palette_color(6, pulse));
             pulse = gtmain_menu_pulse_component(0, brightness);
             color = gtmain_menu_gray((uint8)pulse);
         }
         width = roster_native_width(2, digit, 0);
-        row_y = (sint16)xport_load_le16(descriptor + 98u + 2u * row);
+        row_y = (sint16)(*(uint16 *)memcpy(&(uint16){0}, (descriptor + 98u + 2u * row), sizeof(uint16)));
         (void)roster_native_draw(ordering, (sint32)((uint32)x - ((uint32)(width >> 1) - 32u)), row_y, digit, 0);
-        for (slot = 0; slot < 6u; ++slot, record += 76u) {
+        for (slot = 0; slot < 6u; ++slot, record += 76u)
+        {
             uint32 name;
-            if (r_u8(record + 3u) != row) continue;
+            if (r_u8(record + 3u) != row)
+                continue;
             name = gtmain_resource_name(r_u16(record));
             (void)gtmain_text_color(color);
-            row_y = (sint16)xport_load_le16(descriptor + 98u + 2u * row);
+            row_y = (sint16)(*(uint16 *)memcpy(&(uint16){0}, (descriptor + 98u + 2u * row), sizeof(uint16)));
             (void)gtmain_menu_text_draw(ordering, (sint32)((uint32)x + 48u), row_y, name, 0);
             if (r_s8(0x801F2FE9u) == 1 && selected)
-                (void)gtmain_menu_indicator_draw(ordering + 8u, (sint32)((uint32)x + 196u),
-                    (sint32)((uint32)y + 136u), r_s16(0x801F2FDEu), 520, slot, 3, 2);
+                (void)gtmain_menu_indicator_draw(ordering + 8u, (sint32)((uint32)x + 196u), (sint32)((uint32)y + 136u), r_s16(0x801F2FDEu), 520, slot, 3, 2);
             break;
         }
     }

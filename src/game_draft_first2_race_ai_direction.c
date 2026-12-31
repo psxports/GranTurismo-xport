@@ -1,9 +1,12 @@
+#include "batch.h"
 #include "game_first2_registry.h"
 #include "game_draft_registry.h"
 
 /* TODO Bind remaining original spline and course dependencies */
 static uint32 direction_call(uint32 owner, uint32 a, uint32 b, uint32 c)
 {
+    if (owner == 0x80023474u)
+        return gtmain_event_speed_summary_begin();
     return gt_draft_unresolved_call(owner, a, b, c, 0, 0, 0, 0, 0);
 }
 

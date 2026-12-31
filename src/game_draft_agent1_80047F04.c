@@ -11,62 +11,72 @@ static void saved_entry_log(uint32 format, sint32 value)
 /* GTMAIN.EXE 80047F04 */
 /* Original: GTMAIN.EXE:sub_80047F04. */ sint32 gtmain_menu_saved_entry_input(uint32 owner, uint32 input)
 {
-    sint32 countdown = (sint8)r_u8(0x800B538Eu);
+    return gt_settings_saved_entry_input(owner, input, 0x800B5380,
+        0x80092E9C, 0x8008DB20, gtmain_menu_sound,
+        gtmain_menu_selector_input, sub_80047CA0);
+}
+
+sint32 gt_settings_saved_entry_input(uint32 owner, uint32 input,
+    uint32 state, uint32 selector, uint32 formats,
+    uint32 (*sound)(sint32), sint32 (*select_input)(uint32, uint32),
+    uint32 (*rebuild)(uint32))
+{
+    sint32 countdown = r_s8(state + 14);
     sint32 selected, current, kind;
     uint16 first_buttons, second_buttons;
     uint32 buttons;
     if (countdown > 0)
     {
-        w_u8(0x800B538Eu, (uint8)(countdown - 1));
-        if (!(uint8)(countdown - 1))
+        w_u8(state + 14, countdown - 1);
+        if (countdown == 1)
         {
-            selected = (sint8)r_u8(0x80092E9Du);
-            saved_entry_log(0x8008DBC0u, selected);
-            selected = (sint8)r_u8(0x80092E9Du);
+            selected = r_s8(selector + 1);
+            saved_entry_log(formats + 0xA0, selected);
+            selected = r_s8(selector + 1);
             gtmain_menu_saved_entry_delete(owner, selected);
-            sub_80047CA0(owner);
-            w_u8(0x800B538Du, 1);
+            rebuild(owner);
+            w_u8(state + 13, 1);
         }
         return -3;
     }
-    w_u8(0x800B538Du, 0);
-    w_u8(0x800B538Eu, 0);
-    if ((r_u16(input + 2u) & 0x0C00u) == 0x0C00u) w_u8(0x800B538Du, 1);
-    first_buttons = r_u16(input + 4u);
-    second_buttons = r_u16(input + 8u);
-    current = (sint8)r_u8(0x80092E9Du);
+    w_u8(state + 13, 0);
+    w_u8(state + 14, 0);
+    if ((r_u16(input + 2) & 0x0C00) == 0x0C00) w_u8(state + 13, 1);
+    first_buttons = r_u16(input + 4);
+    second_buttons = r_u16(input + 8);
+    current = r_s8(selector + 1);
     buttons = first_buttons | second_buttons;
     selected = -1;
-    if (buttons & 0x0100u)
+    if (buttons & 0x0100)
     {
-        gtmain_menu_sound(0);
-        gtmain_menu_list_select(0x80092E9Cu, current - 10);
+        sound(0);
+        gtmain_menu_list_select(selector, current - 10);
     }
-    else if (buttons & 0x0200u)
+    else if (buttons & 0x0200)
     {
-        gtmain_menu_sound(0);
-        gtmain_menu_list_select(0x80092E9Cu, current + 10);
+        sound(0);
+        gtmain_menu_list_select(selector, current + 10);
     }
-    else selected = gtmain_menu_selector_input(0x80092E9Cu, input);
-    if ((sint8)r_u8(0x800B538Du))
+    else selected = select_input(selector, input);
+    if (r_s8(state + 13))
     {
         if (selected == -2) return -2;
         if (selected == -1) return -3;
-        kind = (sint8)r_u8(r_u32(0x800B5388u) + (uint32)selected);
+        kind = r_s8(r_u32(state + 8) + (uint32)selected);
         if (kind == 2) return 120;
-        if (kind == 3) gtmain_menu_sound(6);
+        if (kind == 3) sound(6);
         else
         {
-            w_u8(0x800B538Eu, 16);
-            gtmain_menu_sound(1);
+            w_u8(state + 14, 16);
+            sound(1);
         }
         return -3;
     }
     if (selected == -2) return -2;
     if (selected == -1) return -1;
-    kind = (sint8)r_u8(r_u32(0x800B5388u) + (uint32)selected);
+    kind = r_s8(r_u32(state + 8) + (uint32)selected);
     if (kind == 2) selected = 120;
-    else selected = (sint32)r_u32(r_u32(0x800B5384u) + 8u * (uint32)selected + 4u);
-    saved_entry_log(0x8008DB20u, selected);
+    else selected = (sint32)r_u32(r_u32(state + 4) + 8 * (uint32)selected + 4);
+    saved_entry_log(formats, selected);
     return selected;
 }

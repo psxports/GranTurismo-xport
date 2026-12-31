@@ -12,7 +12,7 @@ uint32 sub_80031D14(uint32 context, uint32 matrix)
 {
     uint32 first, second;
     FUNCTION_MARKER(0x80031D14, "GTOS.EXE");
-    gtmain_matrix_bind_packed_negation(psx_addr(matrix, 20));
+    gtmain_matrix_bind_packed_negation(matrix);
     first = xport_gte_read_control(0);
     second = xport_gte_read_control(1);
     w_u32(context + 96, first);
@@ -44,8 +44,7 @@ sint32 sub_800381D8(uint32 context, sint32 scale)
     w_u16(context + 970, y);
     w_u16(context + 964, x);
     w_u16(context + 976, z);
-    return gtmain_matrix_multiply(psx_addr(context + 960, 18),
-        psx_addr(context + 884, 20), psx_addr(context + 960, 20));
+    return gtmain_matrix_multiply(context + 960, context + 884, context + 960);
 }
 
 uint32 sub_80038244(uint32 context, sint32 x, sint32 y, sint32 z)
@@ -55,8 +54,7 @@ uint32 sub_80038244(uint32 context, sint32 x, sint32 y, sint32 z)
     w_u32(context + 944, (uint32)y << 4);
     w_u32(context + 940, (uint32)x << 4);
     w_u32(context + 948, (uint32)z << 4);
-    gtmain_model_rotate_vector(psx_addr(context + 940, 12),
-        psx_addr(context + 884, 20), psx_addr(context + 940, 12));
+    gtmain_model_rotate_vector(xport_guest_ref(context + 940), xport_guest_ref(context + 884), xport_guest_ref(context + 940));
     px = r_u32(context + 940);
     py = r_u32(context + 944);
     base_x = r_u32(context + 864);

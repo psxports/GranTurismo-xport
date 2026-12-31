@@ -1,4 +1,6 @@
 #include "game_draft_registry.h"
+#include "batch.h"
+#include "game_native_assets.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -15,8 +17,8 @@ static uint32 gtmain_skip_records(uint32 address, uint32 count, uint32 stride)
 uint32 gtmain_resource_init(uint32 path, uint32 buffer, uint32 capacity)
 {
     size_t size = 0u;
-    /* Load the extracted original file through the host filesystem */
-    if (!buffer || !xport_cd_file_read(path, "DATA", buffer, capacity, &size)) {
+    sint32 loaded = gt_native_disc_read_guest(path, buffer, capacity, &size);
+    if (!loaded) {
         w_u32(0x800B1AB0u, 5u);
         return gt_draft_unresolved_call(0x80071844u, path, buffer, capacity, 0u, 0u, 0u, 0u, 0u);
     }
@@ -77,13 +79,13 @@ uint32 gt_archive_section(FILE *file, const uint8 *header, uint32 header_bytes, 
     bytes = gtmain_host_u32(header + 24u + index * 12u);
     if (!compressed) {
         offset &= ~2047u;
-        if (fseek(file, (long)offset, SEEK_SET) || fread(psx_addr(destination, bytes), 1u, bytes, file) != bytes)
+        if (fseek(file, (long)offset, SEEK_SET) || xport_fread(psx_addr(destination, bytes), 1u, bytes, file) != bytes)
             goto failed;
     } else {
         uint32 cursor = 0u, output = 0u;
         input = (uint8 *)malloc(stored ? stored : 1u);
         if (!input) goto failed;
-        if (fseek(file, (long)offset, SEEK_SET) || fread(input, 1u, stored, file) != stored) {
+        if (fseek(file, (long)offset, SEEK_SET) || xport_fread(input, 1u, stored, file) != stored) {
             free(input);
             goto failed;
         }
@@ -136,10 +138,10 @@ uint32 gtmain_messages_init(void)
     uint8 header[2048];
     uint32 language = r_u8(0x800C4C3Du);
     uint32 result;
-    FILE *file = NULL;
-    if (fopen_s(&file, "DATA/MESSAGES.DAT", "rb") || !file)
+    FILE *file = xport_fopen("DATA/MESSAGES.DAT", "rb");
+    if (!file)
         return gt_draft_unresolved_call(0x8006AD20u, 0x8008C01Cu, 0u, 0u, 2048u, 0u, 0u, 0u, 0u);
-    if (fread(header, 1u, sizeof(header), file) != sizeof(header)) {
+    if (xport_fread(header, 1u, sizeof(header), file) != sizeof(header)) {
         fclose(file);
         return gt_draft_unresolved_call(0x8006AD20u, 0x8008C01Cu, 0u, 0u, 2048u, 0u, 0u, 0u, 0u);
     }
@@ -155,23 +157,11 @@ uint32 gtmain_messages_init(void)
 
 uint32 gtmain_file_load(uint32 path, uint32 destination, uint32 stored_limit, uint32 output_limit)
 {
-    size_t bytes = 0u, received = 0u;
-    uint32 capacity;
-    if (output_limit) {
-        /* TODO Support decompression requested by other file load callers */
-        return gt_draft_unresolved_call(0x8006A21Cu, path, destination, stored_limit, output_limit, 0u, 0u, 0u, 0u);
+    uint32 result = gtmain_cd_file_load(path, destination, stored_limit, output_limit);
+    if (!result && r_u32(0x800B1AB0) != 12) {
+        gt_draft_failure("Required GTMAIN DATA file", path);
     }
-    if (!xport_cd_file_size(path, "DATA", &bytes) || bytes > 0x200000u) goto failed;
-    capacity = stored_limit ? stored_limit : (uint32)bytes;
-    if (capacity > bytes) capacity = (uint32)bytes;
-    if (!destination) destination = gtmain_heap_alloc(capacity);
-    if (!destination || (destination & 0x1FFFFFFFu) >= 0x200000u || capacity > 0x200000u - (destination & 0x1FFFFFFFu)) goto failed;
-    if (!xport_cd_file_read(path, "DATA", destination, capacity, &received) || received != capacity) goto failed;
-    w_u32(0x800B1AB0u, 0u);
-    return destination;
-failed:
-    w_u32(0x800B1AB0u, 5u);
-    return gt_draft_unresolved_call(0x8006A21Cu, path, destination, stored_limit, output_limit, 0u, 0u, 0u, 0u);
+    return result;
 }
 
 uint32 gt_sound_bank_relocate(uint32 bank, uint32 spu_address)
@@ -207,6 +197,7 @@ uint32 gtmain_sound_bank_load(uint32 destination, uint32 spu_address, uint32 buf
     uint32 header_bytes, metadata_bytes, sample_bytes;
     uint32 entry = r_u32(0x800C0C34u), path_address = 0u;
     char path[260];
+    sint32 path_length;
     FILE *file = NULL;
     while (r_u8(entry)) {
         uint32 length = 0u, i;
@@ -218,13 +209,16 @@ uint32 gtmain_sound_bank_load(uint32 destination, uint32 spu_address, uint32 buf
         }
         entry += length + 1u;
     }
-    if (!path_address || sprintf_s(path, sizeof(path), "DATA/%s", (const char *)psx_addr(path_address, 1u)) < 0) goto failed;
-    if (fopen_s(&file, path, "rb") || !file) goto failed;
-    if (fread(first, 1u, sizeof(first), file) != sizeof(first)) { fclose(file); goto failed; }
+    if (!path_address) goto failed;
+    path_length = snprintf(path, sizeof(path), "DATA/%s", (const char *)psx_addr(path_address, 1u));
+    if (path_length < 0 || (size_t)path_length >= sizeof(path)) goto failed;
+    file = xport_fopen(path, "rb");
+    if (!file) goto failed;
+    if (xport_fread(first, 1u, sizeof(first), file) != sizeof(first)) { fclose(file); goto failed; }
     header_bytes = 16u + ((uint32)first[14] | ((uint32)first[15] << 8u)) * 12u;
     header = (uint8 *)malloc(header_bytes);
     if (!header) { fclose(file); goto failed; }
-    if (fseek(file, 0, SEEK_SET) || fread(header, 1u, header_bytes, file) != header_bytes) {
+    if (fseek(file, 0, SEEK_SET) || xport_fread(header, 1u, header_bytes, file) != header_bytes) {
         free(header); fclose(file); goto failed;
     }
     gtmain_archive_section(file, header, header_bytes, section, buffer);

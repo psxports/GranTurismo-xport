@@ -63,39 +63,39 @@ uint32 sub_80014134(void)
     }
     switch (r_s8(state + 259)) {
     case 0:
-        return sub_8001E6D0(r_u32(0x80078588), 0, 0, 0);
+        return gtos_menu_page_draw(r_u32(0x80078588), 0, 0, 0);
     case 1:
         first = r_s16(state + 262);
         current = r_u32(0x80078588);
-        sub_8001E6D0(current, -first, 0, 0);
+        gtos_menu_page_draw(current, -first, 0, 0);
         first = r_s16(state + 266);
         second = r_s16(state + 262);
         current = r_u32(0x80078588);
-        return sub_8001E6D0(current, first - second, 0, 1);
+        return gtos_menu_page_draw(current, first - second, 0, 1);
     case 2:
         first = r_s16(state + 262);
         second = r_s16(state + 266);
         current = r_u32(0x80078588);
-        sub_8001E6D0(current, first - second, 0, 1);
+        gtos_menu_page_draw(current, first - second, 0, 1);
         current = r_u32(0x80078588);
         first = r_s16(state + 262);
-        return sub_8001E6D0(current, first, 0, 0);
+        return gtos_menu_page_draw(current, first, 0, 0);
     case 3:
         first = r_s16(state + 264);
         current = r_u32(0x80078588);
-        sub_8001E6D0(current, 0, -first, 0);
+        gtos_menu_page_draw(current, 0, -first, 0);
         first = r_s16(state + 268);
         second = r_s16(state + 264);
         current = r_u32(0x80078588);
-        return sub_8001E6D0(current, 0, first - second, 1);
+        return gtos_menu_page_draw(current, 0, first - second, 1);
     case 4:
         first = r_s16(state + 264);
         second = r_s16(state + 268);
         current = r_u32(0x80078588);
-        sub_8001E6D0(current, 0, first - second, 1);
+        gtos_menu_page_draw(current, 0, first - second, 1);
         current = r_u32(0x80078588);
         first = r_s16(state + 264);
-        return sub_8001E6D0(current, 0, first, 0);
+        return gtos_menu_page_draw(current, 0, first, 0);
     default:
         return 0;
     }

@@ -4,17 +4,7 @@
 
 static void gtos_vblank(void)
 {
-    uint32 node = r_u32(0x800736A0u);
-    while (node) {
-        uint32 callback = r_u32(node + 8u), next = r_u32(node + 4u);
-        /* TODO Dispatch translated GTOS frame callbacks */
-        if (callback == 0x80010154u) {
-            sub_80010154();
-        } else if (callback) gt_draft_unresolved_call(callback, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
-        node = next;
-    }
-    w_u32(0x8007AA24u, r_u32(0x8007AA24u) + 1u);
-    w_u32(0x8007AA28u, r_u32(0x8007AA28u) + 1u);
+    (void)sub_8003AB08();
 }
 
 uint32 sub_8003A6F0(uint32 mode)

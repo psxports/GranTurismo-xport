@@ -1,4 +1,7 @@
+#include "game_pad_poll.h"
 #include "game_first2_registry.h"
+#include "xport_trace.h"
+#include "psx.h"
 
 static void pad_mmio_boundary(uint32 address)
 {
@@ -12,23 +15,81 @@ static uint32 pad_read32(uint32 address) { pad_mmio_boundary(address); return r_
 static void pad_write8(uint32 address, uint32 value) { pad_mmio_boundary(address); w_u8(address, value); }
 static void pad_write16(uint32 address, uint32 value) { pad_mmio_boundary(address); w_u16(address, value); }
 static void pad_write32(uint32 address, uint32 value) { pad_mmio_boundary(address); w_u32(address, value); }
-static void pad_timer(uint32 delay)
+void gt_native_pad_set_rc2_wait(uint32 timer, uint32 value)
 {
-    /* TODO Bind unselected actual timer snapshot service */
-    gt_draft_failure("Native pad timer snapshot", 0x80081E98u);
+    uint32 counter = r_u16(0x1F801120u);
+    w_u32(timer + 4u, value);
+    w_u32(timer, counter);
+    if (xport_memory_error() != XPORT_MEMORY_ERROR_NONE) {
+        gt_draft_failure("PAD timer snapshot route", timer);
+    }
 }
+
+uint32 gt_native_pad_check_rc2_wait(uint32 timer)
+{
+    uint32 current = r_u16(0x1F801120u);
+    uint32 start = r_u32(timer);
+    uint32 mode;
+    uint32 limit;
+    uint32 elapsed;
+
+    if (current < start) {
+        if (r_u16(0x1F801128u)) {
+            current += r_u16(0x1F801128u);
+        } else {
+            current += 0x10000u;
+        }
+    }
+    mode = r_u16(0x1F801124u);
+    start = r_u32(timer);
+    limit = r_u32(timer + 4u);
+    elapsed = current - start;
+    if (!(mode & 0x200u)) {
+        elapsed >>= 3;
+    }
+    if (xport_memory_error() != XPORT_MEMORY_ERROR_NONE) {
+        gt_draft_failure("PAD timer expiry route", timer);
+    }
+    return elapsed >= limit;
+}
+
+static uint32 pad_serial_port(uint32 state)
+{
+    uint32 port = r_u32(state - 16u);
+    if (xport_memory_error() != XPORT_MEMORY_ERROR_NONE || port >= 2u) {
+        gt_draft_failure("PAD serial selected port", state);
+    }
+    return port;
+}
+
+uint32 gt_native_pad_wait_rx_ready(uint32 state)
+{
+    uint32 port = pad_serial_port(state);
+    uint32 ready;
+    do {
+        ready = psx_pad_serial_ready(port);
+    } while (!ready);
+    return ready;
+}
+
+uint32 gt_native_pad_clear_sio0_irq(uint32 state)
+{
+    /* the native serial service owns the completed ACK pulse */
+    return psx_pad_serial_release_ack(pad_serial_port(state));
+}
+
 static uint32 pad_expired(void)
 {
-    /* TODO Bind unselected actual timer expiry service */
-    gt_draft_failure("Native pad timer expiry", 0x80081EB8u);
+    return gt_native_pad_check_rc2_wait(0x800C4BF0u);
 }
+
 static uint32 pad_port_callback(uint32 token, uint32 port)
 {
     if (token == 0x8007FB28u)
-        gt_draft_failure("Native pad callback meaningful return", token);
+        return psx_pad_owner_cleanup(port);
     if (token == 0x8007FC84u) return gtmain_pad_command_clear(port);
-    if (token == 0x800811C0u) return gtmain_pad_response_apply(port);
-    if (token == 0x800810ECu) return gtmain_pad_command_prepare(port);
+    if (token == 0x800811C0u) return sub_800811C0(port);
+    if (token == 0x800810ECu) return sub_800810EC(port);
     if (token == 0x80081500u) return gtmain_pad_response_pending(port);
     if (token == 0x8007FB90u) return (uint32)gtmain_pad_next_port((sint32)port);
     /* TODO Bind actual native callback result for the remaining token */
@@ -50,19 +111,15 @@ static uint32 pad_stage_callback(uint32 token, uint32 port)
 }
 static void pad_prepare_state_callback(uint32 token, uint32 port)
 {
-    /* TODO Bind the unrecorded default prepare callback */
-    if (token == 0x80081554u)
-        gt_draft_failure("Native pad default prepare state", token);
-    (void)pad_stage_callback(token, port);
+    if (token == 0x80081554u) {
+        gtend_pad_sdk_send_load_info(port);
+        return;
+    }
+    gtend_pad_send_callback(token, port);
 }
 static uint32 pad_response_state_callback(uint32 token, uint32 port)
 {
-    /* TODO Bind the unrecorded default response callback */
-    if (token == 0x800815D8u)
-        gt_draft_failure("Native pad default response state", token);
-    if (token == 0x8007FB28u)
-        gt_draft_failure("Native pad callback meaningful return", token);
-    return pad_port_callback(token, port);
+    return gt_pad_response_invoke(token, port);
 }
 
 /* GTMAIN.EXE 80081500 */
@@ -83,8 +140,9 @@ uint32 gtmain_pad_config_command(uint32 port, uint8 enabled)
 }
 
 /* GTMAIN.EXE 800810B8 */
-uint32 gtmain_pad_callback_bind(void)
+uint32 sub_800810B8(void)
 {
+    FUNCTION_MARKER(0x800810B8, "GTMAIN.EXE");
     w_u32(0x800B1ED4u, 0x800810ECu);
     w_u32(0x800B1ED8u, 0x80081500u);
     w_u32(0x800B1EDCu, 0x800811C0u);
@@ -100,8 +158,9 @@ uint32 gtmain_pad_callback_bind(void)
 }
 
 /* GTMAIN.EXE 800810EC */
-uint32 gtmain_pad_command_prepare(uint32 port)
+uint32 sub_800810EC(uint32 port)
 {
+    FUNCTION_MARKER(0x800810EC, "GTMAIN.EXE");
     uint32 state;
     if (r_u8(r_u32(port + 60u)) == 243u && !r_u8(port + 232u)) {
         gtmain_pad_config_command(port, 0);
@@ -118,13 +177,14 @@ uint32 gtmain_pad_command_prepare(uint32 port)
 }
 
 /* GTMAIN.EXE 800811C0 */
-uint32 gtmain_pad_response_apply(uint32 port)
+uint32 sub_800811C0(uint32 port)
 {
+    FUNCTION_MARKER(0x800811C0, "GTMAIN.EXE");
     uint32 input = r_u32(port + 60u);
     uint32 kind = r_u8(input) >> 4;
     uint32 old_kind = r_u8(port + 232u), state, result;
-    w_u8(port + 232u, (uint8)kind);
-    if (kind == 15u) w_u8(port + 232u, (uint8)old_kind);
+    w_u8(port + 232u, kind);
+    if (kind == 15u) w_u8(port + 232u, old_kind);
     else {
         uint32 index = 2u, length;
         w_u8(r_u32(port + 48u), 0);
@@ -164,7 +224,7 @@ uint32 gtmain_pad_response_apply(uint32 port)
         {
             uint32 token = r_u32(port + 24u);
             result = pad_response_state_callback(token ? token : 0x800815D8u, port);
-            w_u8(port + 70u, (uint8)(r_u8(port + 70u) + result));
+            w_u8(port + 70u, r_u8(port + 70u) + result);
             return result;
         }
     } else {
@@ -174,7 +234,7 @@ uint32 gtmain_pad_response_apply(uint32 port)
         w_u8(port + 73u, 1);
     }
     ++result;
-    w_u8(port + 70u, (uint8)result);
+    w_u8(port + 70u, result);
     return result;
 }
 
@@ -194,30 +254,27 @@ uint32 gtmain_pad_response_apply(uint32 port)
     return 1;
 }
 
-/* GTMAIN.EXE 80080B28 */
-/* Original: GTMAIN.EXE:sub_80080B28. */ sint32 gtmain_pad_protocol_step(uint32 port)
+static sint32 gtmain_pad_protocol_stage(uint32 token, uint32 port)
 {
-    uint32 index = r_u32(0x800B1F00u);
-    uint32 token = r_u32(0x800B1F40u + 4u * index);
-    sint32 result;
-    w_u32(0x800B1F00u, index + 1u);
-    {
-        if (token == 0x80081F58u) result = gtmain_pad_packet_start(port);
-        else if (token == 0x80081F98u) result = gtmain_pad_packet_command(port);
-        else if (token == 0x80082070u) result = gtmain_pad_packet_length(port);
-        else if (token == 0x80082130u) result = gtmain_pad_packet_ack(port);
-        else if (token == 0x800821BCu) result = gtmain_pad_packet_read(port);
-        else result = (sint32)pad_stage_callback(token, port);
-    }
-    if (result < 0) return (sint32)pad_port_callback(r_u32(0x800B1EBCu), (uint32)result);
-    if (r_u32(0x800B1F00u)) {
-        pad_timer(60);
-        if (!gtmain_pad_serial_ack()) (void)pad_port_callback(r_u32(0x800B1EBCu), (uint32)-3);
-    }
-    index = r_u32(0x800B1F00u);
-    result = (sint32)(index - 1u);
-    if ((sint32)index >= 5) w_u32(0x800B1F00u, (uint32)result);
-    return result;
+    if (token == 0x80081F58u) return gtmain_pad_packet_start(port);
+    if (token == 0x80081F98u) return gtmain_pad_packet_command(port);
+    if (token == 0x80082070u) return gtmain_pad_packet_length(port);
+    if (token == 0x80082130u) return gtmain_pad_packet_ack(port);
+    if (token == 0x800821BCu) return gtmain_pad_packet_read(port);
+    return pad_stage_callback(token, port);
+}
+
+static const GT_PAD_STEP_PROFILE gtmain_pad_step_profile = {
+    0x800B1F0C, 0x800C4BF0, gtmain_pad_protocol_stage, pad_port_callback,
+    gt_native_pad_set_rc2_wait, gt_native_pad_clear_sio0_irq
+};
+
+/* GTMAIN.EXE 80080B28 */
+/* Original: GTMAIN.EXE:sub_80080B28. */
+sint32 gtmain_pad_protocol_step(uint32 port)
+{
+    FUNCTION_MARKER(0x80080B28, "GTMAIN.EXE");
+    return gt_pad_protocol_step(port, &gtmain_pad_step_profile);
 }
 
 /* GTMAIN.EXE 80080BF0 */
@@ -270,20 +327,50 @@ uint32 gtmain_pad_response_apply(uint32 port)
     return (sint32)result;
 }
 
+static const GT_PAD_EXCHANGE_PROFILE gtmain_pad_exchange_profile = {
+    0x800B1F0C, 0x800C4BF0, gt_native_pad_set_rc2_wait, gt_native_pad_check_rc2_wait
+};
+
 /* GTMAIN.EXE 80080DC8 */
 /* Original: GTMAIN.EXE:sub_80080DC8. */ sint32 gtmain_pad_exchange_timed(uint32 port, uint8 outgoing)
 {
-    uint32 baud = 136, control, received, length, irq;
+    FUNCTION_MARKER(0x80080DC8, "GTMAIN.EXE");
+    return gt_pad_exchange_timed(port, outgoing, &gtmain_pad_exchange_profile);
+}
+
+sint32 gt_pad_protocol_step(uint32 port, const GT_PAD_STEP_PROFILE *profile)
+{
+    uint32 index = r_u32(profile->state - 12), previous;
+    uint32 token = r_u32(profile->state + 52 + 4u * index);
+    sint32 result;
+    w_u32(profile->state - 12, index + 1u);
+    result = profile->stage(token, port);
+    if (result < 0) return profile->notify(r_u32(profile->state - 80), result);
+    if (r_u32(profile->state - 12)) {
+        profile->snapshot(profile->timer, 60);
+        if (!profile->ack(profile->state)) (void)profile->notify(r_u32(profile->state - 80), -3);
+    }
+    index = r_u32(profile->state - 12);
+    previous = index - 1u;
+    if ((sint32)index >= 5) w_u32(profile->state - 12, previous);
+    return previous;
+}
+
+sint32 gt_pad_exchange_timed(uint32 port, uint8 outgoing,
+    const GT_PAD_EXCHANGE_PROFILE *profile)
+{
+    uint32 baud = 136, control, length, irq;
+    uint8 received;
     if ((r_u8(r_u32(port + 60u)) >> 4) == 8u && r_u8(port + 68u) >= 9u) baud = 34;
-    control = r_u32(0x800B1F20u);
+    control = r_u32(profile->state + 20);
     while (!(pad_read16(control + 4u) & 2u)) {}
-    pad_timer(400);
-    control = r_u32(0x800B1F20u);
+    profile->snapshot(profile->timer, 400);
+    control = r_u32(profile->state + 20);
     received = pad_read8(control); length = r_u8(port + 68u);
     pad_write16(control + 14u, !length && (received >> 4) == 8u ? 34u : baud);
-    irq = r_u32(0x800B1F1Cu);
+    irq = r_u32(profile->state + 16);
     if (!(pad_read32(irq) & 0x80u)) {
-        uint32 start = r_u32(0x800C4BF0u), delay = r_u32(0x800C4BF4u);
+        uint32 start = r_u32(profile->timer), delay = r_u32(profile->timer + 4);
         do {
             uint32 counter = pad_read16(0x1F801120u), elapsed;
             if (counter < start) {
@@ -295,20 +382,20 @@ uint32 gtmain_pad_response_apply(uint32 port)
             if ((elapsed >> 3) >= delay) return -2;
         } while (!(pad_read32(irq) & 0x80u));
     }
-    if (r_u8(port + 232u) != 8u && r_u32(0x800B1F00u) == 2u) {
-        pad_timer(60);
-        while (!pad_expired()) {}
+    if (r_u8(port + 232u) != 8u && r_u32(profile->state - 12) == 2u) {
+        profile->snapshot(profile->timer, 60);
+        while (!profile->expired(profile->timer)) {}
     }
-    pad_write8(r_u32(0x800B1F20u), outgoing);
+    pad_write8(r_u32(profile->state + 20), outgoing);
     {
         uint32 position = r_u8(port + 69u);
         length = r_u8(port + 68u);
         w_u8(port + 69u, (uint8)(position + 1u));
         if (length != 255u) {
             length = r_u8(port + 68u);
-            w_u8(r_u32(port + 60u) + length, (uint8)received);
+            w_u8(r_u32(port + 60u) + length, received);
         }
         w_u8(port + 68u, (uint8)(r_u8(port + 68u) + 1u));
     }
-    return (sint32)received;
+    return received;
 }

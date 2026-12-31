@@ -417,13 +417,12 @@ sint32 sub_8001A290(void)
     return 0;
 }
 
-uint32 sub_80019924(void)
+void sub_80019924(void)
 {
-    uint32 result;
     FUNCTION_MARKER(0x80019924, "GTOS.EXE");
-    result = sub_800189F8();
+    sub_800189F8();
     w_u8(0x8004E330, 0);
-    return result;
+    return;
 }
 
 uint32 sub_800197E4(uint32 player)
@@ -827,57 +826,7 @@ static sint32 gtos_arcade_track_init(void)
     return 0;
 }
 
-static sint32 gtos_menu_callback(uint32 callback)
-{
-    if (callback == 0x80017D08u) {
-        uint32 remaining = r_u8(0x800762A4u) - 1u;
-        w_u8(0x800762A4u, remaining);
-        return (sint32)(remaining << 24u) < 1 ? 7 : 0;
-    }
-    if (callback == 0x80017D3Cu) {
-        w_u8(0x800762A4u, 24u);
-        return 0;
-    }
-    if (callback == 0x80019BA8u) return sub_80019BA8();
-    if (callback == 0x8001DE18) return gtos_native_replay_menu_tick();
-    if (callback == 0x8001E0DC) return gtos_native_replay_menu_initialize();
-    if (callback == 0x800229B8) return sub_800229B8();
-    if (callback == 0x800229E4) return gtmain_menu_default_callback();
-    if (callback == 0x800229EC) return sub_800229EC();
-    if (callback == 0x80028088) return sub_80028088();
-    if (callback == 0x80028324) return sub_80028324();
-    if (callback == 0x800146ACu) return 0;
-    if (callback == 0x8001AA2Cu) return sub_8001AA2C();
-    if (callback == 0x8001C1FCu) return sub_8001C1FC();
-    if (callback == 0x8001A2F8u) return sub_8001A2F8();
-    if (callback == 0x8001BA1Cu) return sub_8001BA1C();
-    if (callback == 0x8001A07Cu) return sub_8001A084(r_u32(0x80078588));
-    if (callback == 0x8001A290u) return sub_8001A290();
-    if (callback == 0x8001B338u) return gtos_arcade_track_init();
-    if (callback == 0x8001AB74u) return sub_8001AB7C(r_s8(0x800787D1));
-    if (callback == 0x8001A014u) return sub_8001A014();
-    if (callback == 0x80019EE0u) return sub_80019EE0();
-    if (callback == 0x8001A050u) return sub_8001A050();
-    if (callback == 0x80019EA0u) return sub_80019EA0();
-    if (callback == 0x80019E70u) return sub_80019E70();
-    if (callback == 0x80017C5Cu) {
-        if (r_u8(0x800762A5u)) {
-            uint8 remaining = (uint8)(r_u8(0x800762A4u) - 1u);
-            w_u8(0x800762A4u, remaining);
-            return (sint8)remaining <= 0 ? 7 : 0;
-        } else {
-            sub_80013C00(r_u32(0x800762A0u));
-            return 3;
-        }
-    }
-    if (callback == 0x80017CCCu || callback == 0x80017CE8u) {
-        w_u8(0x800762A4u, 24u);
-        w_u8(0x800762A5u, callback == 0x80017CE8u);
-        return 0;
-    }
-    /* TODO Translate the remaining menu descriptor callbacks */
-    return (sint32)gt_draft_unresolved_call(callback, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
-}
+
 
 static uint32 gtos_menu_descriptor(uint32 state)
 {
@@ -928,7 +877,7 @@ static void gtos_arcade_update(void)
     active = (uint32)(r_u8(state + 259u) - 3u) >= 2u;
     w_u8(state, active); w_u8(state + 1u, active);
     descriptor = gtos_menu_descriptor(state);
-    result = gtos_menu_callback(r_u32(descriptor + 8u));
+    result = (sint32)sub_80013BA0(r_u32(descriptor + 8u));
     if (!active) return;
     switch (result) {
     case 0:
@@ -939,12 +888,12 @@ static void gtos_arcade_update(void)
         /* The original case two pops twice */
     case 1:
         if (gtos_menu_pop(state) < 0) w_u8(state + 257u, 1u);
-        else gtos_menu_callback(r_u32(gtos_menu_descriptor(state) + 20u));
+        else sub_80013BA0(r_u32(gtos_menu_descriptor(state) + 20u));
         motion = 3u;
         break;
     case 3:
         w_u32(state + 188u, descriptor);
-        gtos_menu_callback(r_u32(gtos_menu_descriptor(state) + 16u));
+        sub_80013BA0(r_u32(gtos_menu_descriptor(state) + 16u));
         gtos_menu_motion(state, 4u);
         return;
     case 5: motion = 1u; break;
@@ -1339,18 +1288,13 @@ uint32 sub_80010450(uint32 mode)
     return sub_80029FB8(executable);
 }
 
-uint32 gtos_native_transition(uint32 executable)
+uint32 gtos_native_run(uint32 argc, uint32 argv, uint32 bound)
 {
-    uint32 bound = r_u32(0x8008F1D8u);
     uint32 cursor;
     uint8 *payload, trailing;
     FILE *file = NULL;
     size_t received;
     int extra, failed;
-    /* Select the translated image from the actual loaded PS-X EXE */
-    if (memcmp(psx_addr(executable, 8u), "PS-X EXE", 8u) ||
-        r_u32(executable + 16u) != 0x80045E80u || r_u32(executable + 24u) != 0x80010000u)
-        return gt_draft_unresolved_call(0x8006A334u, executable, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
     file = xport_fopen("DATA/GTOS.payload.bin", "rb");
     if (!file) goto failed;
     payload = (uint8 *)malloc(415744u);
@@ -1367,8 +1311,8 @@ uint32 gtos_native_transition(uint32 executable)
     w_u32(0x8004D950u, 0x8004B2E0u - 0x80010000u);
     w_u32(0x8004D958u, 0x800756C4u - 0x8004D930u);
     w_u32(0x8004D960u, 0x801B56C4u - 0x800756C4u);
-    w_u32(0x8004D964u, 1u);
-    w_u32(0x8004D968u, 0u);
+    w_u32(0x8004D964u, argc);
+    w_u32(0x8004D968u, argv);
     cursor = 0x801B56C4u;
     do { cursor -= 4u; w_u32(cursor, 0u); } while (cursor >= 0x800756C4u);
     sub_80040D90();
@@ -1376,5 +1320,15 @@ uint32 gtos_native_transition(uint32 executable)
     w_u32(0x80073B60u, 1u);
     return gtos_native_main();
 failed:
-    return gt_draft_unresolved_call(0x8006A334u, executable, bound, 0u, 0u, 0u, 0u, 0u, 0u);
+    gt_draft_failure("GTOS decoded image extent", bound);
+}
+
+uint32 gtos_native_transition(uint32 executable)
+{
+    uint32 entry = r_u32(executable + 16);
+    if (memcmp(psx_addr(executable, 8), "PS-X EXE", 8) ||
+        (entry != 0x80045E80 && entry != 0x8004CF4C && entry != 0x80063CE4) ||
+        r_u32(executable + 24) != 0x80010000)
+        return gt_draft_unresolved_call(0x8006A334, executable, 0, 0, 0, 0, 0, 0, 0);
+    return gtmain_loader_exec_image(executable);
 }

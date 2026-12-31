@@ -1,3 +1,4 @@
+#include "batch.h"
 #include "game_first2_registry.h"
 #include "game_draft_registry.h"
 #include <string.h>
@@ -5,6 +6,18 @@
 /* TODO Bind the remaining original dependency owners */
 static uint32 race_dependency(uint32 owner, uint32 a0, uint32 a1, uint32 a2)
 {
+    if (owner == 0x800204ECu)
+        return gtmain_race_selector_set((sint32)a0);
+    switch (owner)
+    {
+        case 0x80025EACu: return gt_draft_80025EAC();
+        case 0x80026364u:
+        case 0x800264F8u:
+            return gtmain_race_summary_delay_tick();
+        case 0x80023094u: return gtmain_event_results_tick();
+        case 0x800234FCu: return gtmain_event_speed_summary_tick();
+        default: break;
+    }
     return gt_draft_unresolved_call(owner, a0, a1, a2, 0, 0, 0, 0, 0);
 }
 

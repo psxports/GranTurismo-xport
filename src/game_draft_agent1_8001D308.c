@@ -8,6 +8,6 @@
     if (!kind)
         return gtmain_vector_path_sample(path, output);
     if (kind == 1u)
-        return gtmain_camera_spline_position(path, psx_addr(output, 12u));
+        return gtmain_camera_spline_position(path, output);
     return 1u;
 }

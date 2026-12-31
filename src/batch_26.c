@@ -1,3 +1,4 @@
+#include "game_font_defaults.h"
 #include "batch.h"
 
 uint32 sub_8002A118(uint32 first, uint32 second, uint32 capacity)
@@ -74,13 +75,16 @@ uint32 sub_8002A360(uint32 clear, uint32 red, uint32 green, uint32 blue)
     return 0;
 }
 
+
+static const GT_FONT_DEFAULT_PROFILE gtos_font_default_profile = {
+    0x80079FF0, 0x800671F8,
+    sub_80030F48, sub_8002B460, sub_8002B530, sub_8002B544
+};
+
 uint32 sub_8002C21C(uint32 page)
 {
     FUNCTION_MARKER(0x8002C21C, "GTOS.EXE");
-    sub_80030F48(0x80079FF0, page, 0x800671F8);
-    sub_8002B460(1);
-    sub_8002B530(0);
-    return sub_8002B544(0x00808080);
+    return gt_font_defaults(page, &gtos_font_default_profile);
 }
 
 uint32 sub_80017E58(uint32 context)
@@ -99,4 +103,12 @@ uint32 sub_80017E58(uint32 context)
     w_u32(context + 12, 0x8001429C);
     w_u32(context + 32, 0x800146B4);
     return 0x800146B4;
+}
+
+uint32 gt_font_defaults(uint32 page, const GT_FONT_DEFAULT_PROFILE *profile)
+{
+    profile->initialize(profile->context, page, profile->resource);
+    profile->select(1);
+    profile->command(0);
+    return profile->color(0x00808080);
 }

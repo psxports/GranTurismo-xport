@@ -1,12 +1,29 @@
 #ifndef GT_BATCH_H
 #define GT_BATCH_H
 
-
 /* retain reviewed legacy declarations while address families are reconciled */
 #include "game_first2_registry.h"
 #include "game_draft_registry.h"
 #include "game_gtend_registry.h"
 #include "game_local_stack.h"
+void gt_native_exec_prepare(uint32 header);
+void gtmenu_native_run(uint32 argc, uint32 argv, uint32 stack);
+#include "game_frame_run.h"
+#include "game_startup.h"
+#include "game_cd_init.h"
+
+sint32 gtos_movie_decode(const uint32 *source, uint32 bytes, uint32 *output, uint32 capacity);
+void gtmain_native_run(uint32 argc, uint32 argv);
+#include "game_format.h"
+
+/* existing native boundaries shared by legacy modules */
+uint32 sub_8007BC84(void);
+void gt_native_boot_snapshot_seed(void);
+void xport_bind_native_spu_transfer(void);
+void gtmain_load_bios_kernel(void);
+void gtmain_load_image(void);
+uint32 gtmain_launch_stack_bound(void);
+sint32 gtos_native_file_location(uint32 guest_path, uint32 *sector);
 
 sint32 sub_800229B8(void);
 sint32 sub_800229EC(void);
@@ -16,16 +33,23 @@ sint32 sub_80028324(void);
 uint32 gt_bios_a0_06(sint32 status);
 
 uint32 gtend_gpu_queue_read_word(uint32 guest_hardware_address);
+uint32 gtend_gpu_completion_exchange(uint32 callback);
 void gtend_gpu_sdk_clr(uint32 rectangle, uint32 color);
 void gtend_gpu_sdk_dws(uint32 rectangle, uint32 data);
 void gtend_gpu_sdk_drs(uint32 rectangle, uint32 data);
 void gtend_gpu_sdk_cwb(uint32 data, uint32 words);
 void gtend_gpu_sdk_cwc(uint32 linked_commands);
+void gtend_gpu_command_direction(uint32 direction);
+void gt_gpu_command_direction(uint32 state, uint32 direction);
+void gt_gpu_command_words(uint32 state, uint32 data, uint32 words);
+uint32 gt_gpu_control_command(uint32 state, uint32 shadow, uint32 command);
+sint32 gt_gpu_rectangle_report(uint32 state, uint32 expected_printf, uint32 bad_format, uint32 label_format, uint32 values_format, uint32 label, uint32 rectangle);
+uint32 gt_gpu_display_environment(uint32 environment, uint32 state, uint32 video_mode_address, uint32 expected_printf, uint32 log_format, void (*control)(uint32 command));
+sint32 gt_gpu_image_write(uint32 state, uint32 rectangle, uint32 data, uint32 (*begin)(void));
+sint32 gt_gpu_image_read(uint32 state, uint32 rectangle, uint32 data, uint32 (*begin)(void));
+void gt_gpu_linked_draw(uint32 state, uint32 linked_commands);
+sint32 gt_gpu_clear_packet(uint32 rectangle, uint32 packed_color, uint32 dimensions, uint32 packet, uint32 status_pointer, void (*submit)(uint32 packet));
 
-uint32 gtend_pad_sdk_check_command(uint32 guest_context);
-void gtend_pad_sdk_clear_info(uint32 guest_context);
-void gtend_pad_sdk_parameter_mode(uint32 guest_context, uint8 enabled);
-void gtend_pad_sdk_send_load_info(uint32 guest_context);
 uint32 gtend_pad_sdk_receive_load_info(uint32 guest_context);
 void gtend_pad_sdk_send_load_act(uint32 guest_context);
 uint32 gtend_pad_sdk_receive_load_act(uint32 guest_context);
@@ -34,7 +58,6 @@ uint32 gtend_pad_sdk_receive_align(uint32 guest_context);
 void gtend_pad_sdk_send_main_mode(uint32 guest_context);
 uint32 gtend_pad_sdk_receive_main_mode(uint32 guest_context);
 
-uint32 sub_800157DC(void);
 uint32 sub_800158E8(void);
 
 uint32 sub_800145AC(uint32 sector_position);
@@ -43,10 +66,14 @@ uint32 sub_80014E60(void);
 uint32 sub_80014498(void);
 uint32 sub_80014554(void);
 
+sint32 sub_80013678(uint32 filename, uint32 descriptor);
 sint32 sub_8002C2BC(uint32 filename, uint32 descriptor);
+sint32 sub_8001508C(uint32 destination, uint32 sector, uint32 bytes);
+sint32 sub_80015250(uint32 destination, uint32 byte_offset, uint32 compressed_bytes, uint32 output_bytes);
+sint32 sub_8002FEB0(uint32 destination, uint32 sector, uint32 bytes);
+sint32 sub_80030074(uint32 destination, uint32 byte_offset, uint32 compressed_bytes, uint32 output_bytes);
 
-uint32 sub_80048B94(uint32 ordering, sint32 x, sint32 y, sint32 intensity,
-    sint32 entry, uint32 selected, uint32 mode, uint32 footer);
+uint32 sub_80048B94(uint32 ordering, sint32 x, sint32 y, sint32 intensity, sint32 entry, uint32 selected, uint32 mode, uint32 footer);
 
 #define sub_80012164 sub_80011ED4
 
@@ -58,13 +85,12 @@ uint32 sub_80035F6C(uint8 clear, uint8 red, uint8 green, uint8 blue);
 uint32 sub_80036010(uint32 callbacks);
 /* pending adapters must use the existing SDK owner without synthetic progress */
 void gtend_native_idle(void);
-void gtend_native_counter_stop(uint32 counter);
 uint32 sub_8001425C(uint32 destination, uint32 font, uint32 source);
 uint32 sub_800149E8(void);
 uint32 sub_80044AC0(void);
 uint32 sub_80010204(void);
 uint32 sub_80030FA8(uint32 state);
-uint32 sub_80040674(void);
+void sub_80040674(void);
 sint32 sub_800406B8(sint32 mode);
 uint32 sub_8003089C(uint32 mode);
 uint32 sub_80030A50(uint32 state);
@@ -76,9 +102,9 @@ uint32 sub_80049CF0(uint32 destination, uint32 bytes);
 uint32 sub_80049BE0(uint32 source, uint32 bytes);
 uint32 sub_80049C40(sint32 blocking);
 void sub_80010A38(void);
-uint32 sub_800115A0(uint32 callbacks);
+sint32 sub_800115A0(uint32 descriptor);
 uint32 sub_80010DC8(uint32 snapshot);
-uint32 sub_80012F90(void);
+void sub_80012F90(void);
 uint32 sub_80010F18(uint32 image);
 uint32 sub_80012590_gtend(uint32 first, uint32 second, uint32 count);
 uint32 sub_800125B8(uint32 first, uint32 second, uint32 capacity);
@@ -101,7 +127,7 @@ uint32 sub_80031134(uint32 name, uint32 archive, uint32 sector, sint32 index, ui
 uint32 sub_80030FF8(uint32 name, uint32 sector, uint32 destination, uint32 bytes);
 
 uint32 sub_800160A8(void);
-void sub_80013204(void);
+uint32 sub_80013204(void);
 
 sint32 sub_80040DF0(uint32 destination, uint32 format, const uint32 *arguments, uint32 argument_count);
 uint32 sub_80041DA4(uint32 size);
@@ -111,18 +137,14 @@ uint32 sub_80013094(uint32 port);
 uint32 sub_800130D4(uint32 state, uint32 packet);
 uint32 sub_80010618(uint32 ordering, uint32 position, uint32 texture, uint32 page, uint32 color);
 uint32 sub_80010F6C(uint32 destination, uint32 resource);
-uint32 sub_80010FC8(uint32 image, uint32 first_position, uint32 first_size, uint32 second_position, uint32 second_size, uint32 palette_first);
+uint32 sub_80010FC8(uint32 image, sint32 first_xy, sint32 first_wh, sint32 second_xy, sint32 second_wh, uint32 reverse_order);
 uint32 sub_80011090(uint32 ordering, uint32 corners, uint32 color);
 uint32 sub_80010CB4(void);
 uint32 sub_80011130(uint32 ordering, uint32 position, uint32 texture, uint32 size, uint32 color);
 uint32 sub_80011180(uint32 ordering, uint32 mode);
 uint32 sub_80012A94(uint32 index);
 
-uint32 sub_80029500(uint32 ordering, sint32 x, sint32 y, uint32 camera_yaw,
-    uint32 camera_pitch, uint32 camera_roll, uint32 object_yaw, uint32 object_pitch,
-    uint32 object_roll, uint32 translation_x, uint32 translation_y, uint32 translation_z,
-    uint32 offset_y, uint32 mesh, uint32 page_first, uint32 clut_first,
-    uint32 page_second, uint32 clut_second, uint32 projection, uint32 width, uint32 height);
+uint32 sub_80029500(uint32 ordering, sint32 x, sint32 y, uint32 camera_yaw, uint32 camera_pitch, uint32 camera_roll, uint32 object_yaw, uint32 object_pitch, uint32 object_roll, uint32 translation_x, uint32 translation_y, uint32 translation_z, uint32 offset_y, uint32 mesh, uint32 page_first, uint32 clut_first, uint32 page_second, uint32 clut_second, uint32 projection, uint32 width, uint32 height);
 
 sint32 sub_8001498C(uint32 ordering, sint32 x, sint32 y, uint32 text, sint32 font);
 
@@ -146,13 +168,12 @@ uint32 sub_8002B85C(uint32 name, uint32 directory, uint32 sector, uint32 index, 
 uint32 sub_8001C320(uint32 resource, uint32 page);
 
 uint32 sub_800382BC(uint32 context, sint32 radius, uint32 kind);
-uint32 sub_8002A4CC(uint32 context);
+sint32 sub_8002A4CC(uint32 descriptor);
 uint32 sub_8003A49C(sint16 output[2], const sint16 input[2]);
 uint32 sub_8003A5C0(uint32 value, uint32 fractional_bits);
 
 uint32 sub_800305DC(uint32 destination, const uint8 *rom_glyph, sint32 pitch);
 
-uint32 sub_8001E6D0(uint32 state, sint32 x, sint32 y, uint32 layer);
 uint32 sub_8001F028(uint32 font, uint32 ordering, sint32 x, sint32 y, uint32 text, uint32 spacing);
 uint32 sub_8002BD5C(uint32 state);
 
@@ -268,8 +289,7 @@ uint32 sub_8002B6E0(uint32 ordering, uint32 x, uint32 y, uint32 text);
 
 /* src/batch_23.c */
 uint32 sub_80030374(uint32 block, uint32 position, uint32 size);
-uint32 sub_8002B9BC(uint32 image, uint32 clut_position, uint32 clut_size,
-    uint32 pixel_position, uint32 pixel_size, uint32 pixels_first);
+uint32 sub_8002B9BC(uint32 image, uint32 clut_position, uint32 clut_size, uint32 pixel_position, uint32 pixel_size, uint32 pixels_first);
 
 /* src/batch_24.c */
 uint32 sub_8002A00C(uint32 ordering, uint32 mode);
@@ -355,7 +375,6 @@ uint32 sub_80038DB8(uint32 strings, uint32 index);
 uint32 sub_80038DAC(uint32 index);
 uint32 sub_8003A438(uint32 index);
 uint32 sub_80038CA0(uint32 draw);
-uint32 sub_80038D54(uint32 callback);
 
 /* src/game_draft_gtos_polygons_clipped.c */
 uint32 sub_80033DDC(uint32 model, uint32 context);
@@ -569,36 +588,7 @@ uint32 sub_8001060C(void);
 uint32 sub_800106A0(void);
 
 /* src/game_draft_gtos_arcade.c */
-void gtos_model_transform_identity(uint8 transform[40]);
-void gtos_model_rotate_vector(uint32 output[3], const uint8 matrix[20], const uint32 input[3]);
-void gtos_model_rotation(uint8 matrix[20], sint32 angle_x, sint32 angle_y, sint32 angle_z);
-void gtos_model_transpose(uint8 output[20], const uint8 input[20]);
-void gtos_model_multiply(uint8 output[20], const uint8 left[20], const uint8 right[20]);
-void gtos_model_wheel_scale(uint32 context, sint32 scale);
-uint32 gtos_model_wheel_position(uint32 context, sint32 x, sint32 y, sint32 z);
-uint32 gtos_model_bind_geometry_rotation(uint32 context, const uint8 matrix[20]);
-uint32 gtos_model_clip_points(uint32 context, uint32 points, uint32 count);
-void gtos_model_clip_planes(uint32 context);
-uint32 gtos_model_rotate_short(uint8 output[8], const uint8 matrix[20], const uint8 vector[8]);
-sint32 gtos_model_select_detail(uint32 levels, const uint32 displacement[3], sint32 range);
-void gtos_model_geometry_rotation(const uint8 matrix[20]);
-uint32 gtos_model_scale(uint8 output[20], const uint8 input[20], sint32 scale);
-void gtos_model_shift(uint8 output[20], const uint8 input[20], sint32 shift);
-uint32 gtos_model_reflect(uint8 output[20], const uint8 input[20]);
-uint32 gtos_model_reflected_rotation(const uint8 matrix[20]);
-void gtos_model_depth_cue(uint32 context, uint32 color, sint32 coefficient, uint32 offset);
-void gtos_model_camera_bind(uint32 context, uint32 camera);
-void gtos_model_camera_context(uint32 context, uint32 camera);
-void gtos_model_screen_bounds(uint8 *camera);
-void gtos_model_camera_initialize(uint8 *camera);
-void gtos_model_camera_orientation(uint8 *camera, const uint8 *adjustment);
-void gtos_menu_font(uint32 font, uint32 flags, uint32 color);
-uint32 gtos_menu_text_width(uint32 font, uint32 text);
-void gtos_menu_text(uint32 tag, sint32 x, sint32 y, uint32 text);
 uint32 sub_8002A050(uint32 ordering, uint32 corners, uint32 color);
-void gtos_menu_rectangle(uint32 tag, sint32 x0, sint32 y0, sint32 x1, sint32 y1, uint32 color);
-void gtos_menu_outline(uint32 tag, sint32 x0, sint32 y0, sint32 x1, sint32 y1, uint32 color);
-void gtos_menu_clip(uint32 tag, uint32 offset, uint32 top_left, uint32 bottom_right);
 
 uint32 sub_8001B14C(uint32 tag, sint32 x, sint32 y, uint32 intensity);
 uint32 gtos_menu_page_draw(uint32 state, sint32 x, sint32 y, uint32 previous);
@@ -681,18 +671,17 @@ uint32 sub_80019758(uint32 index);
 uint32 sub_800197E4(uint32 player);
 uint32 sub_8001881C(sint32 category, uint32 player);
 uint32 sub_80019824(uint32 player);
-uint32 sub_80019924(void);
+void sub_80019924(void);
 sint32 sub_800185E8(sint32 index, uint32 destination);
-uint32 sub_8002C94C(void);
 
 /* src/batch_69.c */
 uint32 sub_800186E8(void);
 uint32 sub_8001872C(sint32 category, uint32 player);
-uint32 sub_800189F8(void);
+void sub_800189F8(void);
 uint32 sub_80018DBC(uint32 entries, uint32 progress, uint32 index, uint32 style);
 uint32 sub_80018DF0(uint32 destination, uint32 category);
 sint32 sub_80019720(sint32 count, sint32 index, uint32 forward);
-uint32 sub_800198CC(uint32 player);
+void sub_800198CC(uint32 player);
 uint32 sub_8001994C(uint32 index);
 
 uint32 sub_8001E1BC(uint32 destination, sint32 value, uint32 suffix);
@@ -703,11 +692,8 @@ uint32 sub_8001E4F4(uint32 image, uint32 ordering, sint32 x, sint32 y, uint32 in
 uint32 sub_800191F8(uint32 kind, uint32 ordering, sint32 x, sint32 y, uint32 intensity);
 uint32 sub_80018E4C(uint32 ordering, sint32 x, sint32 y, sint32 intensity, sint32 value, sint32 limit);
 uint32 sub_80019084(uint32 ordering, uint32 rows, sint32 x, sint32 y, sint32 intensity, sint32 selected);
-uint32 sub_800192F0(uint32 ordering, sint32 category, sint32 selected, sint32 number_x,
-    sint32 number_y, sint32 class_x, sint32 class_y, sint32 intensity, uint32 small);
-uint32 sub_800194B8(uint32 ordering, uint32 output, uint32 rows, uint32 player,
-    uint32 badges, sint32 badge_x, sint32 badge_y, sint32 number_x, sint32 number_y,
-    uint32 small, sint32 class_x, sint32 class_y, sint32 stats_x, sint32 stats_y);
+uint32 sub_800192F0(uint32 ordering, sint32 category, sint32 selected, sint32 number_x, sint32 number_y, sint32 class_x, sint32 class_y, sint32 intensity, uint32 small);
+uint32 sub_800194B8(uint32 ordering, uint32 output, uint32 rows, uint32 player, uint32 badges, sint32 badge_x, sint32 badge_y, sint32 number_x, sint32 number_y, uint32 small, sint32 class_x, sint32 class_y, sint32 stats_x, sint32 stats_y);
 
 /* src/batch_70.c */
 uint32 sub_8001E1FC(uint32 destination, sint32 value, uint32 suffix, sint32 thousands);
@@ -729,8 +715,7 @@ uint32 sub_8001EE84(uint32 ordering, uint32 coordinates, uint32 colors);
 
 /* src/batch_72.c */
 void gt_settings_payload_copy96(uint32 destination, uint32 source);
-uint32 sub_8001EF30(uint32 ordering, sint32 x, sint32 y, sint32 width, sint32 height,
-    sint32 intensity, uint8 r0, uint8 g0, uint8 b0, uint8 r1, uint8 g1, uint8 b1);
+uint32 sub_8001EF30(uint32 ordering, sint32 x, sint32 y, sint32 width, sint32 height, sint32 intensity, uint8 r0, uint8 g0, uint8 b0, uint8 r1, uint8 g1, uint8 b1);
 uint32 sub_8001F7AC(uint32 owner, sint32 index);
 uint32 sub_8001F8C0(uint32 owner, sint32 index);
 uint32 sub_8001F9B8(uint32 data);
@@ -742,16 +727,14 @@ uint32 sub_80019A3C(void);
 uint32 sub_80019A80(void);
 
 /* src/game_draft_gtos_arcade.c */
-uint32 sub_8001F314(uint32 ordering, uint32 descriptor, sint32 x, sint32 y,
-    sint32 intensity, uint32 color_flag, uint32 reverse, uint32 lower_title);
+uint32 sub_8001F314(uint32 ordering, uint32 descriptor, sint32 x, sint32 y, sint32 intensity, uint32 color_flag, uint32 reverse, uint32 lower_title);
 /* src/game_draft_gtos_resources.c */
 uint32 sub_80019AB4(void);
 void gtos_music_prepare(uint32 name_index, uint32 repeat);
 void gtos_music_location_init(void);
 void gtos_resources_init(void);
 
-sint32 sub_80022BC0(uint32 ordering, uint32 selector, uint32 x, uint32 y,
-    uint32 framebuffer, sint32 intensity, uint32 publish, uint32 output);
+sint32 sub_80022BC0(uint32 ordering, uint32 selector, uint32 x, uint32 y, uint32 framebuffer, sint32 intensity, uint32 publish, uint32 output);
 
 /* src/batch_74.c */
 sint32 sub_80019E70(void);
@@ -798,8 +781,7 @@ sint32 sub_80024660(sint32 mode);
 uint32 sub_80023FD0(uint32 ordering, uint32 descriptor, sint32 x, sint32 y, sint32 intensity);
 
 /* src/game_draft_gtos_arcade.c */
-uint32 sub_80024170(uint32 output, uint32 ordering, uint32 selector,
-    sint32 x, sint32 y, sint32 intensity, uint32 flags);
+uint32 sub_80024170(uint32 output, uint32 ordering, uint32 selector, sint32 x, sint32 y, sint32 intensity, uint32 flags);
 /* src/batch_79.c */
 uint32 sub_800246B4(uint32 settings, sint32 kind);
 uint32 sub_80024790(uint32 original, uint32 replacement, uint32 mapping);
@@ -821,23 +803,18 @@ void sub_8002524C(sint32 row, uint32 input, uint32 player, uint32 settings);
 
 /* src/batch_83.c */
 uint32 sub_800253A4(uint32 device, uint32 player);
-uint32 sub_80025444(sint32 mode, uint32 ordering, uint32 x, uint32 base_y,
-    uint32 row_y, sint32 intensity, sint32 variant, sint32 line_intensity, uint32 side);
+uint32 sub_80025444(sint32 mode, uint32 ordering, uint32 x, uint32 base_y, uint32 row_y, sint32 intensity, sint32 variant, sint32 line_intensity, uint32 side);
 
 /* src/batch_84.c */
-uint32 sub_80025A04(sint32 mode, uint32 ordering, uint32 x, uint32 base_y,
-    uint32 row_y, sint32 intensity, sint32 variant, uint32 side);
-uint32 sub_80025B90(sint32 action, uint32 ordering, uint32 x, uint32 y,
-    sint32 intensity, sint32 variant, sint32 preset, uint32 side);
-uint32 sub_80025E48(uint32 ordering, uint32 x, uint32 base_y, sint32 intensity,
-    uint32 rows, uint32 settings, uint32 player, sint32 selected, uint32 reserved, uint32 enabled);
+uint32 sub_80025A04(sint32 mode, uint32 ordering, uint32 x, uint32 base_y, uint32 row_y, sint32 intensity, sint32 variant, uint32 side);
+uint32 sub_80025B90(sint32 action, uint32 ordering, uint32 x, uint32 y, sint32 intensity, sint32 variant, sint32 preset, uint32 side);
+uint32 sub_80025E48(uint32 ordering, uint32 x, uint32 base_y, sint32 intensity, uint32 rows, uint32 settings, uint32 player, sint32 selected, uint32 reserved, uint32 enabled);
 
 /* src/batch_85.c */
 sint32 sub_80026290(sint32 value, sint32 lower, sint32 upper);
 sint32 sub_800262B8(sint32 first, sint32 second);
 sint32 sub_800262D4(sint32 first, sint32 second);
-sint32 sub_800262F0(uint32 position, uint32 first_extent, uint32 second_extent,
-    sint32 lower, sint32 upper);
+sint32 sub_800262F0(uint32 position, uint32 first_extent, uint32 second_extent, sint32 lower, sint32 upper);
 sint32 sub_8002638C(sint32 value, sint32 lower, sint32 upper, uint32 decrement, uint32 increment);
 sint32 sub_80026418(uint32 player, uint32 settings);
 
@@ -849,29 +826,20 @@ sint32 sub_800265CC(sint32 selection, uint32 input, uint32 alternate, uint32 pla
 /* src/batch_87.c */
 sint32 sub_80026B1C(sint32 value, sint32 divisor);
 uint32 sub_80026B54(sint32 value, uint32 output);
-sint32 sub_80026C14(uint32 ordering, uint32 text, sint32 x, sint32 y,
-    sint32 number, sint32 intensity, uint32 pulse);
+sint32 sub_80026C14(uint32 ordering, uint32 text, sint32 x, sint32 y, sint32 number, sint32 intensity, uint32 pulse);
 
 /* src/batch_88.c */
-uint32 sub_80026D14(uint32 ordering, sint32 first, sint32 second,
-    sint32 lower, sint32 upper, sint32 x, sint32 divisor, sint32 y,
-    uint32 palette, sint32 intensity);
-uint32 sub_80026E30(sint32 value, sint32 lower, sint32 upper,
-    uint32 ordering, sint32 x, sint32 y, sint32 intensity, sint32 alternate);
+uint32 sub_80026D14(uint32 ordering, sint32 first, sint32 second, sint32 lower, sint32 upper, sint32 x, sint32 divisor, sint32 y, uint32 palette, sint32 intensity);
+uint32 sub_80026E30(sint32 value, sint32 lower, sint32 upper, uint32 ordering, sint32 x, sint32 y, sint32 intensity, sint32 alternate);
 
 /* src/batch_90.c */
-uint32 sub_800270AC(sint32 value, sint32 lower, sint32 upper, sint32 center,
-    sint32 inner, sint32 outer, uint32 ordering, sint32 x, sint32 y,
-    sint32 intensity, uint32 selection, sint32 left_limit, sint32 right_limit);
+uint32 sub_800270AC(sint32 value, sint32 lower, sint32 upper, sint32 center, sint32 inner, sint32 outer, uint32 ordering, sint32 x, sint32 y, sint32 intensity, uint32 selection, sint32 left_limit, sint32 right_limit);
 
 /* src/batch_91.c */
-uint32 sub_80027704(sint32 value, sint32 lower, sint32 upper,
-    sint32 inner, sint32 outer, uint32 ordering, sint32 x, sint32 y,
-    sint32 intensity, uint32 selection, uint32 label);
+uint32 sub_80027704(sint32 value, sint32 lower, sint32 upper, sint32 inner, sint32 outer, uint32 ordering, sint32 x, sint32 y, sint32 intensity, uint32 selection, uint32 label);
 
 /* src/batch_92.c */
-uint32 sub_80027A3C(uint32 ordering, sint32 x, sint32 y, sint32 intensity,
-    sint32 selection, uint32 settings, uint32 player, uint32 enabled);
+uint32 sub_80027A3C(uint32 ordering, sint32 x, sint32 y, sint32 intensity, sint32 selection, uint32 settings, uint32 player, uint32 enabled);
 
 /* src/batch_93.c */
 uint32 sub_80028364(uint32 table, sint32 count, uint32 context);
@@ -888,8 +856,7 @@ uint32 sub_800287E8(uint32 group);
 uint32 sub_80028938(void);
 
 /* src/batch_96.c */
-uint32 sub_80028978(uint32 descriptors, uint32 entries, sint32 count,
-    uint32 category, uint32 context);
+uint32 sub_80028978(uint32 descriptors, uint32 entries, sint32 count, uint32 category, uint32 context);
 
 /* src/batch_97.c */
 sint32 sub_80028C8C(uint32 request, uint32 controls);
@@ -904,9 +871,7 @@ uint32 sub_8002926C(uint32 ordering, uint32 request, sint32 x, sint32 y, sint32 
 /* src/batch_100.c */
 
 /* src/batch_101.c */
-uint32 sub_80029860(uint32 pose, uint32 ordering, sint32 x, sint32 y,
-    uint32 offset_y, uint32 mesh, uint32 page_first, uint32 clut_first,
-    uint32 page_second, uint32 clut_second, uint32 projection, uint32 width, uint32 height);
+uint32 sub_80029860(uint32 pose, uint32 ordering, sint32 x, sint32 y, uint32 offset_y, uint32 mesh, uint32 page_first, uint32 clut_first, uint32 page_second, uint32 clut_second, uint32 projection, uint32 width, uint32 height);
 
 /* src/batch_102.c */
 sint32 sub_80029AAC(uint32 context);
@@ -1074,7 +1039,6 @@ uint32 sub_80014798(uint32 ordering, sint32 x, sint32 y, uint32 text);
 
 /* src/batch_137.c */
 uint32 sub_80014C44(void);
-uint32 sub_80014C74(void);
 
 uint32 sub_8001ACE0(uint32 ordering, sint32 x, sint32 y, uint32 intensity, uint32 record, uint32 color);
 uint32 sub_8001AE80(uint32 ordering, sint32 x, sint32 y, uint32 intensity, sint32 selected, uint32 preview, sint32 vertical, uint32 parity_offset);
@@ -1103,9 +1067,7 @@ uint32 sub_8001F240(uint32 descriptor);
 uint32 sub_8001C204(uint32 unlocked);
 uint32 sub_8001C1FC(void);
 
-uint32 sub_8001C340(uint32 tag, sint32 x, sint32 y, sint32 rotation,
-    uint32 model, uint32 page, uint32 palette, uint32 texture, uint32 color,
-    sint32 distance, uint32 flags);
+uint32 sub_8001C340(uint32 tag, sint32 x, sint32 y, sint32 rotation, uint32 model, uint32 page, uint32 palette, uint32 texture, uint32 color, sint32 distance, uint32 flags);
 
 /* src/batch_142.c */
 uint32 sub_8001C2C0(void);
@@ -1118,22 +1080,19 @@ uint32 sub_8001CB08(uint32 input);
 sint32 sub_8001CC94(void);
 
 /* src/batch_144.c */
-uint32 sub_8001D250(uint32 ordering, sint32 x, sint32 y, uint32 strings,
-    uint32 index, sint32 intensity);
+uint32 sub_8001D250(uint32 ordering, sint32 x, sint32 y, uint32 strings, uint32 index, sint32 intensity);
 uint32 sub_8001D2E4(uint32 ordering, sint32 x, sint32 y, sint32 intensity, sint32 value);
 uint32 sub_8001D3D0(uint32 ordering, sint32 x, sint32 intensity, uint32 output);
 uint32 sub_8001D648(uint32 ordering, sint32 x, sint32 intensity, uint32 output);
 
 /* src/batch_145.c */
 uint32 sub_8001D7D8(sint32 index, uint32 ordering, sint32 x, sint32 y, sint32 intensity);
-uint32 sub_8001D8E4(sint32 index, uint32 ordering, sint32 x, sint32 y,
-    uint32 framebuffer, sint32 intensity);
+uint32 sub_8001D8E4(sint32 index, uint32 ordering, sint32 x, sint32 y, uint32 framebuffer, sint32 intensity);
 uint32 sub_8001DD9C(void);
 uint32 sub_8001DDE4(uint32 ordering, sint32 x, sint32 y, sint32 intensity);
 
 /* src/batch_146.c */
-uint32 sub_8001DCA8(uint32 ordering, sint32 x, sint32 y, uint32 framebuffer,
-    sint32 intensity, uint32 background_color);
+uint32 sub_8001DCA8(uint32 ordering, sint32 x, sint32 y, uint32 framebuffer, sint32 intensity, uint32 background_color);
 
 uint32 sub_80041164(uint32 destination, uint32 source);
 
@@ -1231,8 +1190,7 @@ sint32 sub_8001B414(uint32 player);
 sint32 sub_8001B584(uint32 player, uint32 input, uint32 category_selector, uint32 selector, uint32 entries, uint32 progress, uint32 first_transition, uint32 second_transition);
 sint32 sub_8001BA1C(void);
 
-uint32 gtos_arcade_car_model(uint32 tag, sint32 x, sint32 y, uint32 player,
-    sint32 selected, sint32 rotation, sint32 distance, uint32 flags);
+uint32 gtos_arcade_car_model(uint32 tag, sint32 x, sint32 y, uint32 player, sint32 selected, sint32 rotation, sint32 distance, uint32 flags);
 
 /* src/batch_164.c */
 uint32 sub_8001BB84(uint32 selector, uint32 ordering, uint32 x, uint32 y, uint32 framebuffer, sint32 intensity);
@@ -1323,14 +1281,12 @@ uint32 sub_80049898(uint32 workspace, uint8 mode);
 uint32 sub_800492EC(uint32 workspace, uint32 bytes, sint32 mode, sint32 exec_mode, uint32 course, uint32 run_mode);
 
 /* src/batch_194.c */
-sint32 sub_800498F4(uint32 controls);
 uint32 sub_800499C0(uint32 ordering, sint32 x, sint32 y, uint32 unused, sint32 intensity);
 sint32 sub_8004A1F8(uint32 controls);
 
 #define GT_NATIVE_SAVE_CAREER 0u
 #define GT_NATIVE_SAVE_SETTINGS 1u
 #define GT_NATIVE_SAVE_REPLAY 2u
-
 
 /* src/game_native_save_storage.c */
 sint32 gt_native_load_payload(uint32 kind, void *destination, sint32 capacity);
@@ -1359,16 +1315,12 @@ sint32 sub_8004E6F8(void);
 
 /* src/batch_198.c */
 uint32 sub_80049234(uint32 ordering, sint32 x, sint32 y, sint32 entry, uint32 mode);
-uint32 sub_8004965C(uint32 ordering, sint32 x, sint32 y, uint32 display_y,
-    sint32 fade, uint32 mode, uint32 footer);
+uint32 sub_8004965C(uint32 ordering, sint32 x, sint32 y, uint32 display_y, sint32 fade, uint32 mode, uint32 footer);
 uint32 sub_8004E67C(uint32 ordering, sint32 x, sint32 y, uint32 display_y, sint32 fade);
 
 /* src/batch_199.c */
-uint32 sub_80048BA4(uint32 ordering, sint32 x, sint32 y, sint32 intensity,
-    sint32 entry, uint32 selected, sint32 mode, uint32 footer,
-    uint32 incoming_animation, uint32 records);
-uint32 sub_80048B94(uint32 ordering, sint32 x, sint32 y, sint32 intensity,
-    sint32 entry, uint32 selected, uint32 mode, uint32 footer);
+uint32 sub_80048BA4(uint32 ordering, sint32 x, sint32 y, sint32 intensity, sint32 entry, uint32 selected, sint32 mode, uint32 footer, uint32 incoming_animation, uint32 records);
+uint32 sub_80048B94(uint32 ordering, sint32 x, sint32 y, sint32 intensity, sint32 entry, uint32 selected, uint32 mode, uint32 footer);
 
 /* src/batch_200.c */
 uint32 sub_8004E25C(uint32 ordering, sint32 x, sint32 y, uint32 display_y, sint32 fade);
@@ -1384,8 +1336,6 @@ uint32 sub_80014658(uint8 event, uint32 flags);
 uint32 sub_800148D0(uint8 event, uint32 packet);
 
 /* src/batch_204.c */
-uint32 sub_80015840(uint32 event, uint32 flags);
-void sub_80015CB8(void);
 
 /* src/batch_205.c */
 uint32 sub_80018A30(void);
@@ -1432,5 +1382,522 @@ uint32 gtend_render_tick(void);
 uint32 gtend_render_disable(void);
 uint32 gtend_render_wait(void);
 uint32 gtend_reject_movie_cd_callback(uint32 callback);
+
+uint32 sub_80040CA4(void);
+uint32 sub_80029A10(uint32 state);
+uint32 _bu_init(void);
+
+/* src/batch_213.c */
+void sub_8001022C(void);
+
+sint32 sub_8001DCE8(sint32 (*emit)(sint8), uint32 format, uint32 argument_address);
+
+/* src/batch_214.c */
+sint32 sub_80013208(uint32 ordering, sint16 x, sint16 y, uint32 format, uint32 argument_address);
+
+/* pending GTMENU secondary loader entry; nonlocal continuation remains unresolved */
+uint32 sub_8001004C(uint32 result);
+
+/* src/batch_216.c */
+uint32 sub_80035FC0(void);
+
+/* src/batch_217.c */
+uint32 sub_8002C1F8(uint32 enabled);
+
+/* src/batch_218.c */
+uint32 sub_800212EC(uint32 ordering, sint32 x, sint32 y, sint32 intensity, sint32 entry, uint32 selected, sint32 mode, uint32 footer);
+
+uint32 gtend_8001d3c8(uint32 bytes);
+uint32 gtend_8001d478(uint32 allocation);
+uint32 sub_80042164(uint32 allocation);
+uint32 sub_80013820(uint32 filename, uint32 destination, uint32 requested_bytes, uint32 decoded_bytes);
+uint32 sub_8002F1B0(uint32 filename, uint32 destination, uint32 requested_bytes, uint32 decoded_bytes);
+uint32 sub_80011D5C(uint32 filename, uint32 destination, uint32 requested_bytes, uint32 decoded_bytes);
+
+/* src/batch_219.c */
+uint32 sub_8002BB4C(uint32 output, uint32 ordering, uint32 widget);
+
+uint32 sub_8002AD20(void);
+void sub_8003087C(void);
+uint32 sub_80030920(void);
+uint32 sub_8002FAD8(uint32 query);
+
+/* src/game_native_gtos_xa.c */
+uint32 sub_80030EA4(void);
+
+uint32 sub_80040CE0(void);
+
+/* src/batch_220.c */
+void gtos_restore_loader_context(GTMainStartupState *state);
+void sub_80010000(GTMainStartupState *state);
+
+/* TODO bind list renderer tokens to native callbacks with these two guest arguments */
+uint32 gtmenu_list_callback_invoke(uint32 callback, uint32 ordering, uint32 node);
+
+uint32 gt_controller_ready(uint32 port);
+uint32 gt_pad_events_take(uint32 event_address);
+
+/* src/batch_222.c */
+uint32 gtend_controller_ready(uint32 port);
+uint32 sub_80012F2C(uint32 port);
+uint32 gtmain_pad_events_take(void);
+uint32 sub_80018168(void);
+uint32 sub_80042864(void);
+uint32 sub_800142D8(void);
+
+uint32 sub_8001D260(void);
+uint32 sub_8001D100(sint32 status);
+
+/* src/batch_220.c */
+void gt_loader_restore(GTMainStartupState *state, uint32 saved);
+void gt_loader_prepare(GTMainStartupState *state, uint32 saved, uint32 text_end, uint32 data_reference, uint32 bss_start, uint32 bss_end);
+
+/* src/batch_223.c */
+void gtend_restore_loader_context(GTMainStartupState *state);
+void sub_80010000_gtend(GTMainStartupState *state);
+
+uint32 gtend_archive_table_load_native(uint32 path, uint32 sector_out, uint32 buffer, uint32 capacity);
+uint32 gtend_archive_section_load_native(uint32 path, uint32 directory, uint32 sector, uint32 index, uint32 destination, uint32 capacity);
+
+/* src/batch_224.c */
+uint32 sub_80011F94(uint32 destination, uint32 spu_address, uint32 workspace, uint32 capacity, uint32 section);
+
+sint32 gt_cd_stop_state(uint32 stop, uint32 state_address, void (*request)(void));
+
+/* src/batch_225.c */
+uint32 sub_800124A0(uint32 stop);
+
+/* src/batch_226.c */
+sint32 sub_80013D88(void);
+sint32 sub_8002FB6C(void);
+
+/* src/batch_227.c */
+uint32 gtend_80011f40(uint32 image);
+
+/* src/batch_228.c */
+uint32 gtend_80012534(uint32 alternate);
+
+/* reviewed GTEND CD command and callback boundaries */
+sint32 sub_800141DC(uint8 command, uint32 parameter);
+void sub_800127F0(uint8 status, uint8 *result);
+
+/* src/batch_233.c */
+void gtend_80012c10(uint32 mode);
+
+/* reviewed pending stream callback and volume boundaries */
+void sub_80015778(uint8 status, uint8 *result);
+void sub_80031460(uint8 status, uint8 *result);
+sint32 sub_800157BC(uint32 shift);
+
+/* src/batch_235.c */
+void sub_80013D14(uint32 first, uint32 second, uint32 mode);
+void sub_8002FA64(uint32 first, uint32 second, uint32 mode);
+uint32 sub_800308BC(void);
+sint32 sub_800144D0(void);
+sint32 sub_800308F4(void);
+uint32 sub_80014580(void);
+uint32 sub_80030978(void);
+uint32 sub_800309A4(void);
+
+/* src/batch_236.c */
+sint32 sub_800404F8(uint8 command, uint32 parameter);
+sint32 sub_8002FC7C(uint8 command, uint32 parameter);
+sint32 sub_80012CF8(uint8 command, uint32 parameter);
+
+/* src/batch_238.c */
+void gtend_8001440c(void);
+void sub_8007A1FC(void);
+
+/* reviewed pending stream callback guest packet boundaries */
+void sub_800146D4(uint8 event, uint32 packet);
+void sub_80030AF8(uint8 event, uint32 packet);
+uint32 sub_80030CF4(uint8 event, uint32 packet);
+
+/* src/batch_239.c */
+void sub_80014458(void);
+
+/* src/batch_240.c */
+uint32 sub_800144FC(void);
+uint32 sub_800309D0(uint32 sector_position);
+
+uint32 sub_80030A7C(uint8 status, uint32 response);
+
+/* src/batch_242.c */
+uint32 sub_80014A80(void);
+uint32 sub_80030E0C(void);
+
+/* src/batch_243.c */
+sint32 sub_80030680(void);
+sint32 sub_8003121C(void);
+sint32 sub_8001230C(void);
+
+uint32 sub_8003E8BC(void);
+uint32 sub_8002FB98(void);
+uint32 sub_80012C14(void);
+
+/* src/batch_244.c */
+void sub_8003E878(uint8 status, uint8 *result);
+void sub_80012D28(uint8 status, uint8 *result);
+
+/* src/batch_245.c */
+sint32 sub_800162E8(uint32 event_class, uint32 specification, uint32 mode, uint32 callback_token);
+
+uint32 sub_8001828C(uint32 port);
+uint32 sub_800184A0(uint32 port);
+uint32 sub_80042988(uint32 port);
+uint32 sub_80042B9C(uint32 port);
+uint32 sub_8003EB6C(uint32 port);
+uint32 sub_8003ED80(uint32 port);
+uint32 sub_800143FC(uint32 port);
+uint32 sub_80014610(uint32 port);
+
+/* src/batch_246.c */
+uint32 sub_80017FFC(void);
+uint32 sub_800426F8(void);
+uint32 sub_8003E8DC(void);
+uint32 sub_8001416C(void);
+
+sint32 gtend_pad_stage_callback(uint32 token, uint32 port);
+sint32 gtmenu_pad_stage_callback(uint32 token, uint32 port);
+sint32 gtos_pad_stage_callback(uint32 token, uint32 port);
+sint32 scus_pad_stage_callback(uint32 token, uint32 port);
+
+/* src/batch_249.c */
+sint32 sub_80018740(uint32 port, uint8 outgoing);
+sint32 sub_80042E3C(uint32 port, uint8 outgoing);
+sint32 sub_8003F020(uint32 port, uint8 outgoing);
+sint32 sub_800148B0(uint32 port, uint8 outgoing);
+
+sint32 gt_native_pad_sio_rw(uint32 port, sint32 command);
+
+/* src/batch_250.c */
+sint32 sub_800198D0(uint32 port);
+sint32 sub_80043FCC(uint32 port);
+sint32 sub_800401B0(uint32 port);
+sint32 sub_80015A40(uint32 port);
+
+uint32 gtend_gpu_alarm_begin(void);
+uint32 gtmenu_gpu_alarm_begin(void);
+uint32 gtos_gpu_alarm_begin(void);
+uint32 scus_gpu_alarm_begin(void);
+uint32 gtend_gpu_intr_mask(uint16 value);
+uint32 gtmenu_gpu_intr_mask(uint16 value);
+uint32 gtos_gpu_intr_mask(uint16 value);
+uint32 scus_gpu_intr_mask(uint16 value);
+void gtend_gpu_dma_callback(uint32 channel, uint32 callback_token);
+void gtmain_gpu_dma_callback(uint32 channel, uint32 callback_token);
+void gtmenu_gpu_dma_callback(uint32 channel, uint32 callback_token);
+void gtos_gpu_dma_callback(uint32 channel, uint32 callback_token);
+void scus_gpu_dma_callback(uint32 channel, uint32 callback_token);
+void gtend_gpu_queue_callback(uint32 token, uint32 data, uint32 argument);
+void gtmenu_gpu_queue_callback(uint32 token, uint32 data, uint32 argument);
+void gtos_gpu_queue_callback(uint32 token, uint32 data, uint32 argument);
+void scus_gpu_queue_callback(uint32 token, uint32 data, uint32 argument);
+sint32 sub_8001C7AC(void);
+sint32 sub_8004D31C(void);
+sint32 sub_80048B0C(void);
+sint32 sub_8001C9DC(void);
+uint32 sub_8004CDFC(void);
+uint32 sub_800485EC(void);
+uint32 sub_8001C4BC(void);
+
+/* src/batch_251.c */
+sint32 sub_8001BFDC(uint32 callback_token, uint32 data, sint32 copy_bytes, uint32 argument);
+sint32 sub_8004CB4C(uint32 callback_token, uint32 data, sint32 copy_bytes, uint32 argument);
+sint32 sub_8004833C(uint32 callback_token, uint32 data, sint32 copy_bytes, uint32 argument);
+sint32 sub_8001C20C(uint32 callback_token, uint32 data, sint32 copy_bytes, uint32 argument);
+
+/* src/batch_252.c */
+sint32 sub_8001C4EC(uint32 mode);
+sint32 sub_8004D05C(uint32 mode);
+sint32 sub_8004884C(uint32 mode);
+sint32 sub_8001C71C(uint32 mode);
+
+/* src/batch_253.c */
+sint32 sub_8001C63C(sint32 mode);
+sint32 sub_8004D1AC(sint32 mode);
+sint32 sub_8004899C(sint32 mode);
+sint32 sub_8001C86C(sint32 mode);
+
+void gtend_runtime_finalizer_invoke(uint32 callback);
+void gtmenu_runtime_finalizer_invoke(uint32 callback);
+void gtos_runtime_finalizer_invoke(uint32 callback);
+void scus_runtime_finalizer_invoke(uint32 callback);
+uint32 gtend_runtime_destructor_invoke(uint32 callback);
+uint32 gtmenu_runtime_destructor_invoke(uint32 callback);
+uint32 gtos_runtime_destructor_invoke(uint32 callback);
+uint32 scus_runtime_destructor_invoke(uint32 callback);
+
+/* src/batch_255.c */
+uint32 sub_8004499C(sint32 status);
+uint32 sub_80040B80(sint32 status);
+uint32 sub_80016020(sint32 status);
+uint32 sub_8001D130(void);
+uint32 sub_800449CC(void);
+uint32 sub_80040BB0(void);
+uint32 sub_80016050(void);
+uint32 sub_8001D188(void);
+uint32 sub_80044A24(void);
+uint32 sub_80040C08(void);
+
+/* src/batch_256.c */
+uint32 sub_8001D224(void);
+
+/* src/batch_257.c */
+uint32 sub_8004515C(void);
+uint32 sub_8004518C(uint32 address, uint32 size);
+
+/* src/batch_258.c */
+uint32 sub_80045D28(void);
+
+/* src/batch_259.c */
+sint32 sub_8001D5E4(sint32 (*emit)(sint8), uint8 flags, sint32 width, sint32 precision, uint32 source);
+sint32 sub_80046024(sint32 (*emit)(sint8), uint8 flags, sint32 width, sint32 precision, uint32 source);
+sint32 sub_800411A4(sint32 (*emit)(sint8), uint8 flags, sint32 width, sint32 precision, uint32 source);
+
+/* src/batch_260.c */
+sint32 sub_8001D9A8(sint32 (*emit)(sint8), uint8 flags, sint32 width, sint32 precision, uint32 low, uint32 high, sint8 sign, uint32 decimal_point);
+sint32 sub_800463E8(sint32 (*emit)(sint8), uint8 flags, sint32 width, sint32 precision, uint32 low, uint32 high, sint8 sign, uint32 decimal_point);
+sint32 sub_80041568(sint32 (*emit)(sint8), uint8 flags, sint32 width, sint32 precision, uint32 low, uint32 high, sint8 sign, uint32 decimal_point);
+
+/* src/batch_261.c */
+sint32 sub_8001DAF8(sint32 (*emit)(sint8), uint8 flags, sint32 width, sint32 precision, uint32 low, uint32 high, sint8 sign);
+sint32 sub_8001DBB8(sint32 (*emit)(sint8), uint8 flags, sint32 width, sint32 precision, uint32 low, uint32 high, uint32 letter);
+sint32 sub_80046538(sint32 (*emit)(sint8), uint8 flags, sint32 width, sint32 precision, uint32 low, uint32 high, sint8 sign);
+sint32 sub_800465F8(sint32 (*emit)(sint8), uint8 flags, sint32 width, sint32 precision, uint32 low, uint32 high, uint32 letter);
+sint32 sub_800416B8(sint32 (*emit)(sint8), uint8 flags, sint32 width, sint32 precision, uint32 low, uint32 high, sint8 sign);
+sint32 sub_80041778(sint32 (*emit)(sint8), uint8 flags, sint32 width, sint32 precision, uint32 low, uint32 high, uint32 letter);
+
+/* src/batch_262.c */
+
+sint32 sub_80046728(sint32 (*emit)(sint8), uint32 format, uint32 argument_address);
+sint32 sub_800418A8(sint32 (*emit)(sint8), uint32 format, uint32 argument_address);
+
+/* src/batch_263.c */
+sint32 sub_8004A1C0(uint32 ordering, sint32 x, sint32 y, sint32 intensity);
+uint32 sub_8004E374(void);
+sint32 sub_8006A2B0(uint32 image, uint32 stack_base);
+sint32 sub_80030C4C(uint32 image, uint32 stack_base);
+sint32 sub_80029F34(uint32 image, uint32 stack_base);
+sint32 sub_80010E94(uint32 image, uint32 stack_base);
+
+/* src/game_draft_agent3_80040998.c */
+void sub_80040998(uint32 mode);
+
+/* src/batch_264.c */
+uint32 sub_80078C94(void);
+uint32 sub_8006FB2C(uint8 event, uint32 flags);
+
+/* src/batch_265.c */
+uint32 sub_8006FDA4(uint8 event, uint32 packet);
+
+/* src/batch_266.c */
+uint32 sub_8007F570(uint32 enabled, uint32 unchanged_result);
+uint32 sub_80030234(uint32 enabled, uint32 unchanged_result);
+uint32 sub_8003D988(uint32 enabled, uint32 unchanged_result);
+uint32 sub_8004312C(void);
+uint32 sub_8003F310(void);
+uint32 sub_80014BA0(void);
+
+/* src/batch_267.c */
+uint32 sub_80043160(uint32 context);
+uint32 sub_8003F344(uint32 context);
+uint32 sub_80014BD4(uint32 context);
+
+/* src/batch_268.c */
+uint32 sub_80043234(uint32 context);
+uint32 sub_8003F418(uint32 context);
+uint32 sub_80014CA8(uint32 context);
+
+/* src/batch_269.c */
+
+/* src/batch_270.c */
+void gtmenu_restore_loader_context(GTMainStartupState *state);
+void scus_restore_loader_context(GTMainStartupState *state);
+void sub_80010000_gtmenu(GTMainStartupState *state);
+void sub_80010000_scus(GTMainStartupState *state);
+
+/* src/batch_271.c */
+sint64 sub_800104A4(sint64 numerator, sint64 denominator, uint32 caller_link);
+
+uint32 gtmenu_vsync_callback_exchange(uint32 callback);
+
+/* src/batch_272.c */
+uint32 sub_80012018(void);
+uint32 sub_80012A38(uint32 pointer, uint32 bytes);
+
+/* src/batch_272.c */
+uint32 sub_80010A18_scus(void);
+
+uint32 gtmenu_spu_read(uint32 guest_destination, uint32 bytes);
+uint32 gtos_spu_read(uint32 guest_destination, uint32 bytes);
+void gtos_spu_shutdown(void);
+void scus_spu_shutdown(void);
+
+/* src/batch_274.c */
+uint32 sub_80030E58(void);
+uint32 sub_80030E74(void);
+uint32 sub_80013300(uint32 address);
+uint32 sub_80013318(uint32 mode);
+
+uint32 sub_8003EDC0(uint32 context);
+uint32 sub_8003EE84(uint32 context);
+
+/* src/batch_275.c */
+uint32 sub_80032EEC(uint32 view);
+uint32 sub_80036EC8(uint32 context);
+uint32 sub_80036BE0(sint32 section, uint32 destination, uint32 limit);
+
+typedef uint32 (*GT_CLIPPED_TEXTURE_DRAW)(uint32 context);
+uint32 gt_clipped_model_triangles(uint32 model, uint32 context, uint32 *source_io, uint32 *model_io, uint32 result, uint32 material, GT_CLIPPED_TEXTURE_DRAW texture_clip);
+uint32 gt_clipped_model_quads(uint32 model, uint32 context, uint32 *source_io, uint32 *model_io, uint32 result, uint32 material, GT_CLIPPED_TEXTURE_DRAW texture_clip);
+
+/* src/batch_277.c */
+uint32 sub_800397D0(uint32 model, uint32 context);
+
+/* src/batch_278.c */
+void sub_8003E904(uint8 status, const uint8 *result);
+uint32 sub_8003EAEC(void);
+uint32 sub_8004048C(uint32 value);
+uint32 sub_8002FC10(uint32 value);
+uint32 sub_80012C8C(uint32 value);
+
+void sub_80078CDC(uint8 status, const uint8 *result);
+
+/* src/batch_279.c */
+uint32 sub_80040550(sint16 output[2], const sint16 input[2]);
+
+/* src/batch_283.c */
+sint32 sub_8004131C(uint32 state, uint32 packet);
+
+/* src/batch_284.c */
+uint64 sub_80044B1C(uint64 numerator, uint64 denominator, uint32 remainder_address);
+
+/* src/batch_285.c */
+uint32 sub_8004526C(uint32 allocation);
+uint32 sub_800452F8(uint32 bytes);
+
+/* src/batch_286.c */
+sint32 sub_80045698(uint32 destination, uint32 format, const uint32 *arguments, uint32 argument_count);
+sint32 sub_80045E14(sint8 character);
+sint32 sub_80045E38(uint32 destination, uint32 format, GTMainFormatArguments *arguments);
+
+/* src/batch_287.c */
+uint32 sub_800457CC(uint32 destination, uint32 source);
+uint32 sub_800458D4(uint32 destination, uint32 source, uint32 capacity);
+uint32 sub_80045E7C(uint32 name, uint32 length);
+
+/* src/batch_288.c */
+uint32 sub_80045F1C(uint32 destination);
+uint32 sub_80046C74(uint32 destination, sint32 capacity);
+
+/* src/batch_289.c */
+uint32 sub_80014B34(uint32 ordering, sint32 x, sint32 y, uint32 text, sint32 intensity);
+uint32 sub_80014BA4(uint32 ordering, sint32 x, sint32 y, uint32 first_text, uint32 second_text, sint32 intensity);
+
+/* src/batch_290.c */
+sint32 sub_80017C5C(void);
+
+/* src/batch_291.c */
+sint32 sub_80020148(uint32 input);
+
+/* src/batch_292.c */
+uint32 sub_80021A44(uint32 workspace, uint32 required_bytes, sint32 mode, uint32 exec_mode, uint32 course, uint32 run_mode);
+
+/* src/batch_293.c */
+sint32 sub_8002272C(uint32 input);
+
+/* src/batch_294.c */
+sint32 sub_80042248(uint32 destination, uint32 format, uint32 arguments);
+uint32 sub_80020DB8(uint32 ordering, sint32 x, sint32 y, sint32 intensity, sint32 selection, uint32 show_pending);
+
+/* src/batch_295.c */
+uint32 sub_8002198C(uint32 ordering, sint32 x, sint32 y, sint32 entry, uint32 column);
+uint32 sub_80021DB4(uint32 ordering, sint32 x, sint32 y, uint32 framebuffer, sint32 intensity, sint32 mode, uint32 footer);
+
+/* src/batch_296.c */
+uint32 sub_800212FC(uint32 ordering, sint32 x, sint32 y, sint32 intensity, sint32 entry, uint32 selected, sint32 mode, uint32 footer, uint32 animation, uint32 records);
+
+/* src/batch_297.c */
+uint32 sub_80028C14(uint32 request, uint32 source);
+
+/* src/batch_298.c */
+uint32 sub_800282A8(uint32 ordering, sint32 x, sint32 y, uint32 framebuffer, sint32 intensity);
+
+/* src/batch_299.c */
+uint32 sub_8001DFC4(uint32 ordering, sint32 x, sint32 y, uint32 framebuffer, sint32 intensity);
+
+/* src/batch_301.c */
+void sub_8002FA28(uint8 mode);
+void sub_8002FA3C(uint8 file, uint8 channel);
+void sub_8002FA54(uint16 repeat);
+
+/* src/batch_302.c */
+uint32 sub_8002F18C(void);
+
+/* src/batch_303.c */
+uint32 sub_80042108(uint32 destination, uint32 text, uint32 capacity);
+uint32 sub_80016680(uint32 destination, uint32 text, uint32 capacity);
+
+/* src/batch_304.c */
+sint32 sub_8002B39C(uint32 ordering, sint16 x, sint16 y, uint32 format, uint32 argument_address);
+
+/* src/batch_305.c */
+uint32 sub_80041E7C(uint32 destination, uint32 source);
+
+/* src/batch_306.c */
+void sub_80011CF4(void);
+
+/* src/batch_307.c */
+uint32 gt_settings_roster_build(uint32 owner, uint32 state, uint32 selector, uint32 formats, sint32 (*check)(uint32));
+uint32 sub_8001FF38(uint32 owner);
+
+/* src/batch_308.c */
+uint32 gt_settings_save_roster_build(uint32 owner, uint32 state, uint32 selector, uint32 formats);
+uint32 sub_800203F8(uint32 owner);
+
+/* src/game_draft_agent1_80047F04.c */
+sint32 gt_settings_saved_entry_input(uint32 owner, uint32 input, uint32 state, uint32 selector, uint32 formats, uint32 (*sound)(sint32), sint32 (*select_input)(uint32, uint32), uint32 (*rebuild)(uint32));
+
+/* src/batch_309.c */
+sint32 sub_8002065C(uint32 owner, uint32 input);
+
+uint32 gt_tim_block_upload(uint32 block, sint32 xy, sint32 wh);
+
+/* src/batch_310.c */
+uint32 sub_80011B50(uint32 block, sint32 xy, sint32 wh);
+
+uint32 gt_tim_upload(uint32 image, sint32 first_xy, sint32 first_wh, sint32 second_xy, sint32 second_wh, uint32 reverse_order, uint32 (*upload_block)(uint32, sint32, sint32));
+
+uint32 gt_playlist_shuffle(uint32 output, sint32 count, GT_LOCAL_STACK_FRAME (*push)(uint32, uint32), void (*pop)(GT_LOCAL_STACK_FRAME), uint32 owner);
+
+uint32 gt_texture_decode_with(uint32 destination, uint32 resource, uint32 (*allocate)(uint32));
+
+void sub_8002AB38(uint8 status, const uint8 *result);
+void sub_80011E64(uint8 status, const uint8 *result);
+uint32 sub_8001204C(void);
+
+sint32 gt_input_decode_with(uint32 state, uint32 packet, void (*clear)(uint32), uint32 (*update)(uint32, uint32), sint32 (*repeat)(uint32, uint32));
+
+uint32 sub_8003AB08(void);
+void sub_8002A47C(void);
+void sub_80011550(void);
+
+/* src/batch_316.c */
+uint32 gt_frame_callbacks_run(uint32 head_slot, uint32 first_slot, uint32 second_slot, void (*dispatch)(uint32));
+
+void gt_frame_counter_tick(uint32 tick_slot, uint32 callback_slot, uint32 frame_slot, void (*dispatch)(uint32));
+
+void gtmenu_event_callback_invoke(uint32 callback, uint32 event);
+
+uint32 gtmenu_debug_message(uint32 text);
+uint32 gtmenu_debug_integer(uint32 format, sint32 value);
+uint32 gtmenu_debug_string(uint32 format, uint32 text);
+
+sint32 gtmenu_ascii_lower(sint32 character);
+uint32 gtmenu_string_find(uint32 text, uint32 needle);
+
+uint32 gtos_native_run(uint32 argc, uint32 argv, uint32 bound);
+uint32 gtmenu_spu_write(uint32 source, uint32 bytes);
 
 #endif

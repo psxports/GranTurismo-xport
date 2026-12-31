@@ -1,5 +1,10 @@
 #include "batch.h"
 
+static void scus_vblank_native(void)
+{
+    (void)sub_80013204();
+}
+
 uint32 sub_80012EC4(uint32 mode)
 {
     FUNCTION_MARKER(0x80012EC4, "SCUS_941.94");
@@ -9,7 +14,7 @@ uint32 sub_80012EC4(uint32 mode)
     w_u32(0x800A41C8, 0);
     ResetGraph(mode);
     w_u32(0x80036370, 0);
-    VSyncCallback(sub_80013204);
+    VSyncCallback(scus_vblank_native);
     return 0;
 }
 

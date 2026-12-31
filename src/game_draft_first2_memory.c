@@ -1,3 +1,4 @@
+#include "game_runtime_bootstrap.h"
 #include "game_first2_registry.h"
 #include "game_draft_registry.h"
 
@@ -247,10 +248,17 @@ uint32 gtmain_string_copy_field(uint32 source, uint32 destination, sint8 delimit
 /* GTMAIN.EXE 8007D094 */
 /* Original: GTMAIN.EXE:sub_8007D094. */ uint32 gtmain_path_resolve(uint32 destination, uint32 source)
 {
+    return gt_path_resolve_with(destination, source, 0x800B1AB0,
+        gtmain_work_string_copy_default);
+}
+
+uint32 gt_path_resolve_with(uint32 destination, uint32 source,
+    uint32 error_address, uint32 (*seed)(uint32))
+{
     uint32 length, seen = 0;
     sint32 character;
-    if (!gtmain_work_string_copy_default(destination)) {
-        w_u32(0x800B1AB0u, 5u); return 0;
+    if (!seed(destination)) {
+        w_u32(error_address, 5u); return 0;
     }
     length = gtmain_string_length(destination);
     if (length != 1u) w_u8(destination + length++, 47u);
@@ -276,7 +284,7 @@ CopyComponent:
             for (;;) {
                 character = (sint8)r_u8(source);
                 if (!character) break;
-                if ((sint32)length >= 124) { w_u32(0x800B1AB0u, 78u); return 0; }
+                if ((sint32)length >= 124) { w_u32(error_address, 78u); return 0; }
                 ++source;
                 if (character == 92) character = 47;
                 w_u8(destination + length++, (uint8)character);
@@ -287,7 +295,7 @@ CopyComponent:
         seen = 1u;
     }
     w_u8(destination + length, 0);
-    w_u32(0x800B1AB0u, 0);
+    w_u32(error_address, 0);
     return destination;
 }
 
@@ -315,8 +323,14 @@ uint32 gtmain_string_last_character(uint32 source, uint8 character)
 /* GTMAIN.EXE 8007D320 */
 /* Original: GTMAIN.EXE:sub_8007D320. */ uint32 gtmain_environment_reset(void)
 {
-    w_u8(0x800C0BF0u, 0);
-    w_u32(0x800B1B50u, 1u);
+    FUNCTION_MARKER(0x8007D320, "GTMAIN.EXE");
+    return gt_runtime_environment_reset(0x800C0BF0, 0x800B1B50);
+}
+
+uint32 gt_runtime_environment_reset(uint32 clear_byte, uint32 enabled_word)
+{
+    w_u8(clear_byte, 0);
+    w_u32(enabled_word, 1u);
     return 1u;
 }
 

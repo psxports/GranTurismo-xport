@@ -10,7 +10,7 @@ uint32 sub_80045488(uint32 pointer, uint32 bytes)
 
     FUNCTION_MARKER(0x80045488, "GTMENU.EXE");
     if (!pointer) {
-        return gtmenu_heap_alloc(bytes);
+        return sub_800452F8(bytes);
     }
     aligned = (bytes + 15) & 0xFFFFFFF0;
     old_size = r_u32(pointer - 8);
@@ -22,7 +22,7 @@ uint32 sub_80045488(uint32 pointer, uint32 bytes)
         next = r_u32(pointer - 12);
         if (!next || (r_u32(next + 12) & 1) ||
             old_size + r_u32(next + 8) + 16 < aligned) {
-            replacement = gtmenu_heap_alloc(aligned);
+            replacement = sub_800452F8(aligned);
             if (!replacement) {
                 return 0;
             }

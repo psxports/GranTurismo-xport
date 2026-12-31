@@ -64,12 +64,26 @@ static uint32 menu_panel_callback_dispatch(uint32 token, uint32 ordering, sint32
     sint32 y, uint32 display_y, uint32 fade)
 {
     switch (token) {
+    case 0x8003A41Cu:
+        return (uint32)gtmain_menu_default_callback();
+    case 0x80033330u:
+        return gtmain_menu_result_draw(ordering, x, y, (sint32)fade);
+    case 0x800328ACu:
+        return gtmain_menu_lap_results_draw(ordering, x, y, display_y, (sint32)fade);
+    case 0x80032FF8u:
+        return gtmain_menu_result_plateau_draw(ordering, x, y, (sint32)fade);
+    case 0x800339E4u:
+        return gtmain_menu_result_name_draw(ordering, x, y, (sint32)fade);
+    case 0x80039030u:
+        return gtmain_menu_roster_panel_draw(ordering, x, y, (sint32)fade);
     case 0x800365ECu:
         return gtmain_menu_race_list_draw(ordering, x, y, (sint32)fade);
-    case 0x8003F6A4u:
-        return gtmain_menu_record_screen_draw(ordering, x, y, display_y, (sint32)fade);
     case 0x80044A48u:
         return gtmain_menu_settings_rows_draw(ordering, x, y, (sint32)display_y, (sint32)fade);
+    case 0x80044C90u:
+        return gt_draft_80044C90(ordering, x, y, (sint32)fade);
+    case 0x80044394u:
+        return gt_draft_80044394(ordering, x, y, (sint32)fade);
     case 0x80045128u:
         return gt_draft_80045128(ordering, x, y, (sint32)display_y, (sint32)fade);
     case 0x80045718u:

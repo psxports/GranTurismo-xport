@@ -6,8 +6,7 @@
 /* GTMAIN.EXE 8003A438 */
 /* Original: GTMAIN.EXE:sub_8003A438. */ static sint32 menu_frame_buffers_initialize(void)
 {
-    gtmain_frame_tables_bind((uint32 *)psx_addr(0x801A8FDCu, 0x5000u),
-        (uint32 *)psx_addr(0x801ADFDCu, 0x5000u), 0x1400u);
+    gtmain_frame_tables_bind((uint32 *)psx_addr(0x801A8FDCu, 0x5000u), (uint32 *)psx_addr(0x801ADFDCu, 0x5000u), 0x1400u);
     gtmain_packet_buffers(0x801B2FDCu, 0x801C2FDCu, 0x10000u);
     printf("otag 1 : %x\n", 0x801A8FDCu);
     printf("otag 2 : %x\n", 0x801ADFDCu);
@@ -20,7 +19,7 @@
 }
 
 /* GTMAIN.EXE 8003A540 */
-/* Original: GTMAIN.EXE:sub_8003A540. */ uint32 gtmain_menu_frame_context_initialize(uint8 *context)
+/* Original: GTMAIN.EXE:sub_8003A540. */ uint32 gtmain_menu_frame_context_initialize(uint32 context)
 {
     menu_frame_buffers_initialize();
     gtmain_display_mode_init(1u);
@@ -29,11 +28,11 @@
     gtmain_frame_enabled(1u);
     gtmain_draw_background(1u, 0u, 0u, 0u);
     gtmain_race_frame_reset(5u);
-    memset(context, 0, 40u);
-    xport_store_le32(context + 16u, 0x80035810u);
-    xport_store_le32(context + 8u, 0x80035AF0u);
-    xport_store_le32(context + 12u, 0x80035978u);
-    xport_store_le32(context + 32u, 0x80035D90u);
+    sub_8007BD58(context, 0u, 40u);
+    w_u32(context + 16u, 0x80035810u);
+    w_u32(context + 8u, 0x80035AF0u);
+    w_u32(context + 12u, 0x80035978u);
+    w_u32(context + 32u, 0x80035D90u);
     return 0x80035D90u;
 }
 
@@ -56,11 +55,10 @@
 /* Original: GTMAIN.EXE:sub_8003A720. */ sint32 gtmain_menu_frame_run(void)
 {
     /* The completed race frame has released this stack-region slot */
-    uint8 *context = (uint8 *)psx_addr(gt_local_stack_workspace(0x4200u, 40u, 0x8003A720u), 40u);
+    uint32 context = gt_local_stack_workspace(0x4200u, 40u, 0x8003A720u);
     w_u8(0x800B52FAu, 0u);
     gtmain_menu_frame_context_initialize(context);
     gtmain_menu_input_context_initialize(0x800BDD10u);
     /* The frame loop consumes the initialized native context */
-    return gtmain_frame_run(context) == 2 ? -1 : 0;
+    return gtmain_frame_run((uint8 *)psx_addr(context, 40u)) == 2 ? -1 : 0;
 }
-

@@ -1,4 +1,5 @@
 #include "game_draft_registry.h"
+#include "batch.h"
 
 /* Unverified full pseudocode draft; TODO Resolve omitted carriers and adapter ABI */
 /* Original: GTMAIN.EXE:sub_80046AF4. */ uint32 gt_draft_80046AF4(uint32 a0, uint32 a1, uint32 a2, uint32 a3, uint32 a4, uint32 a5, uint32 a6, uint32 a7)

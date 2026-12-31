@@ -4,7 +4,7 @@ uint32 sub_800199EC(void)
 {
     uint32 allocation, state, previous_page;
     FUNCTION_MARKER(0x800199EC, "GTMENU.EXE");
-    allocation = gtmenu_heap_alloc(22200);
+    allocation = sub_800452F8(22200);
     w_u32(0x80081F74, allocation);
     sub_8007BD58(allocation, 0, 22200);
     state = r_u32(0x80081F74);
@@ -14,7 +14,7 @@ uint32 sub_800199EC(void)
     w_u16(0x800A77C4, 46);
     w_u16(0x800A77C0, previous_page);
     sub_8001BD48(0x80053D2C);
-    allocation = gtmenu_heap_alloc(40960);
+    allocation = sub_800452F8(40960);
     w_u32(0x80081F70, allocation);
     return allocation;
 }

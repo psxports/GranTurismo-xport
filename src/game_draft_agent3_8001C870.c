@@ -1,3 +1,4 @@
+#include <string.h>
 #include "game_first2_registry.h"
 #include "game_draft_registry.h"
 #include "psx_gte.h"
@@ -19,11 +20,11 @@ static uint32 direction_divide(uint32 numerator, uint32 denominator)
 }
 
 /* Unverified translation from complete pseudocode and original MIPS */
-/* Original: GTMAIN.EXE:sub_8001C870. */ uint32 gtmain_camera_direction_matrix(uint8 *matrix, const uint8 *vector)
+/* Original: GTMAIN.EXE:sub_8001C870. */ uint32 gtmain_camera_direction_matrix(uint32 matrix, const uint8 *vector)
 {
-    uint32 x = xport_load_le32(vector);
-    uint32 y = xport_load_le32(vector + 4u);
-    uint32 z = xport_load_le32(vector + 8u);
+    uint32 x = (*(uint32 *)memcpy(&(uint32){0}, (vector), sizeof(uint32)));
+    uint32 y = (*(uint32 *)memcpy(&(uint32){0}, (vector + 4u), sizeof(uint32)));
+    uint32 z = (*(uint32 *)memcpy(&(uint32){0}, (vector + 8u), sizeof(uint32)));
     uint32 ax = (sint32)x < 0 ? 0u - x : x;
     uint32 ay = (sint32)y < 0 ? 0u - y : y;
     uint32 az = (sint32)z < 0 ? 0u - z : z;
@@ -67,15 +68,15 @@ static uint32 direction_divide(uint32 numerator, uint32 denominator)
         yaw_sine = direction_divide(sx << 12, root);
         yaw_cosine = direction_divide(sz << 12, root);
     }
-    xport_store_le16(matrix, (uint16)yaw_cosine);
-    xport_store_le16(matrix + 6u, 0u);
-    xport_store_le16(matrix + 8u, (uint16)pitch_cosine);
-    xport_store_le16(matrix + 10u, (uint16)pitch_sine);
-    xport_store_le16(matrix + 12u, (uint16)(0u - yaw_sine));
-    xport_store_le16(matrix + 2u, (uint16)(0u - (uint32)((sint32)(yaw_sine * pitch_sine) >> 12)));
-    xport_store_le16(matrix + 4u, (uint16)((sint32)(yaw_sine * pitch_cosine) >> 12));
-    xport_store_le16(matrix + 14u, (uint16)(0u - (uint32)((sint32)(yaw_cosine * pitch_sine) >> 12)));
+    w_u16(matrix, (uint16)yaw_cosine);
+    w_u16(matrix + 6u, 0u);
+    w_u16(matrix + 8u, (uint16)pitch_cosine);
+    w_u16(matrix + 10u, (uint16)pitch_sine);
+    w_u16(matrix + 12u, (uint16)(0u - yaw_sine));
+    w_u16(matrix + 2u, (uint16)(0u - (uint32)((sint32)(yaw_sine * pitch_sine) >> 12)));
+    w_u16(matrix + 4u, (uint16)((sint32)(yaw_sine * pitch_cosine) >> 12));
+    w_u16(matrix + 14u, (uint16)(0u - (uint32)((sint32)(yaw_cosine * pitch_sine) >> 12)));
     result = (uint32)((sint32)(yaw_cosine * pitch_cosine) >> 12);
-    xport_store_le16(matrix + 16u, (uint16)result);
+    w_u16(matrix + 16u, (uint16)result);
     return result;
 }

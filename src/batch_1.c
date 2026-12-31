@@ -5,7 +5,7 @@
 uint32 gtend_main(void)
 {
     FUNCTION_MARKER(0x80010154u, "GTEND.EXE");
-    gtend_8001d224();
+    sub_8001D224();
     ResetCallbackPSX();
     CdInit();
     gtend_80016840();
@@ -23,7 +23,7 @@ uint32 gtend_main(void)
     gtend_80011d00();
     gtend_80015f08(1u);
     w_u16(0x80025FD4u, 0x7FFFu);
-    gtend_80010a18();
+    sub_80010A18();
     return gtend_return_to_menu();
 }
 
@@ -32,7 +32,7 @@ uint32 gtend_return_to_menu(void)
     uint32 image;
     FUNCTION_MARKER(0x80010250u, "GTEND.EXE");
     gtend_8001d310();
-    image = gtend_80011d5c(0x8002384Cu, 0u, 0u, 0u);
+    image = sub_80011D5C(0x8002384Cu, 0u, 0u, 0u);
     gtend_80011df0(0x8004D4A0u);
     gtend_80015f8c();
     gtend_80016be0();
@@ -47,7 +47,7 @@ uint32 gtend_sound_resources_initialize(void)
     FUNCTION_MARKER(0x80010324u, "GTEND.EXE");
     bytes = gtend_8001d370();
     buffer = gtend_8001d3c8(bytes);
-    gtend_80011f94(0x800423E0u, 0x40000u, buffer, 2048u, 0u);
+    sub_80011F94(0x800423E0u, 0x40000u, buffer, 2048u, 0u);
     return gtend_8001d478(buffer);
 }
 
@@ -832,8 +832,8 @@ uint32 gtend_80011a84(uint32 state)
 {
     uint32 checksum, stored;
     FUNCTION_MARKER(0x80011A84u, "GTEND.EXE");
-    gtend_800163f4(0x2000u);
-    gtend_8001640c(0u);
+    sub_800163F4(0x2000u);
+    sub_8001640C(0u);
     gtend_80021830(state, 0xB3C0u);
     SpuIsTransferCompleted(1);
     checksum = gtend_data_checksum(state, 0xB398u);
@@ -841,7 +841,7 @@ uint32 gtend_80011a84(uint32 state)
         stored = r_u32(state + 0xB398u);
         if (stored == checksum) return stored;
     }
-    gtend_8001d504(state, 0u, 0xB3C0u);
+    sub_8007BD58(state, 0u, 0xB3C0u);
     w_u32(state, 0x47546F73u);
     return 0x47546F73u;
 }
@@ -850,7 +850,7 @@ uint32 gtend_80011b20(uint32 path, uint32 buffer, uint32 size)
 {
     uint32 image;
     FUNCTION_MARKER(0x80011B20u, "GTEND.EXE");
-    image = gtend_80011d5c(path, buffer, size, 0u);
+    image = sub_80011D5C(path, buffer, size, 0u);
     return gt_resource_sections_bind(image);
 }
 
@@ -886,7 +886,7 @@ uint32 gtend_text_fixed_width(sint32 font, uint32 text)
     case 3: advance = 24u; break;
     default: return 0u;
     }
-    return gtend_8001e1e4(text) * advance;
+    return gtmain_string_length(text) * advance;
 }
 
 sint32 gtend_music_enabled(void)
@@ -898,13 +898,13 @@ sint32 gtend_music_enabled(void)
 uint32 gtend_music_path(void)
 {
     FUNCTION_MARKER(0x800137FCu, "GTEND.EXE");
-    return gtend_8001e600(0x80024978u);
+    return sub_8001E600_gtend(0x80024978u);
 }
 
 uint32 gtend_sound_path(void)
 {
     FUNCTION_MARKER(0x80013948u, "GTEND.EXE");
-    return gtend_8001e600(0x80024984u);
+    return sub_8001E600_gtend(0x80024984u);
 }
 
 void gtend_sprite_command(uint8 flags)
@@ -1145,14 +1145,15 @@ uint32 gtend_80011df0(uint32 state)
         if (!spu_mmio_write(NULL, address, 2u, 0u, 3u))
             gt_draft_failure("Native SPU voice left volume write", 0x80011DF0u);
     }
-    gtend_800163f4(0x2000u);
-    gtend_8001640c(0u);
+    sub_800163F4(0x2000u);
+    sub_8001640C(0u);
     gtend_80021940(state, 0xB3C0u);
     return SpuIsTransferCompleted(1);
 }
 
-uint32 gtend_text_character(uint8 character)
+sint32 gtend_text_character(sint8 input_character)
 {
+    uint8 character = (uint8)input_character;
     uint32 position, metrics, shape, detail, height;
     sint32 advance, spacing;
     FUNCTION_MARKER(0x800130B8, "GTEND.EXE");
@@ -1226,7 +1227,7 @@ uint32 gtend_frame_clear(sint32 mode)
     return gtend_primitive_buffer_select(mode);
 }
 
-uint32 gtend_frame_swap(sint32 mode)
+void gtend_frame_swap(sint32 mode)
 {
     uint32 alternate, current, result;
     FUNCTION_MARKER(0x80012D68, "GTEND.EXE");
@@ -1238,8 +1239,8 @@ uint32 gtend_frame_swap(sint32 mode)
     if (mode == 1 || mode == 2) gtend_8001440c();
     gtend_display_current();
     result = r_u32(0x80058C60);
-    if (!result) return gtend_80012c10(1);
-    return result;
+    if (!result) { gtend_80012c10(1); return; }
+    return;
 }
 
 uint32 gtend_primitive_buffer_select(uint32 alternate)
@@ -1706,11 +1707,11 @@ void gtend_80016840(void)
 {
     FUNCTION_MARKER(0x80016840, "GTEND.EXE");
     if (r_u32(0x8004055C)) return;
-    gtend_80022640();
+    gt_native_spu_init();
     w_u16(0x1F801D80, 0x3FFF);
     w_u16(0x1F801D82, 0x3FFF);
-    gtend_8001640c(0);
-    gtend_8001d504(0x80044C8C, 0, 968);
+    sub_8001640C(0);
+    sub_8007BD58(0x80044C8C, 0, 968);
     w_u8(0x80044C8C, 23);
     gtend_sound_rate(60);
     w_u32(0x8004055C, 1);
@@ -1733,8 +1734,8 @@ uint32 gtend_sound_sample_upload(uint32 spu_address, uint32 source, uint32 size,
 {
     FUNCTION_MARKER(0x80016D30, "GTEND.EXE");
     if (!size) return relocation_result;
-    gtend_800163f4(spu_address);
-    gtend_8001640c(0);
+    sub_800163F4(spu_address);
+    sub_8001640C(0);
     gtend_80021940(source, size);
     return SpuIsTransferCompleted(1);
 }
@@ -1742,15 +1743,15 @@ uint32 gtend_sound_sample_upload(uint32 spu_address, uint32 source, uint32 size,
 void gtend_80015dd0(void)
 {
     FUNCTION_MARKER(0x80015DD0, "GTEND.EXE");
-    gtend_8001d504(0x80059540, 0, 96);
+    sub_8007BD58(0x80059540, 0, 96);
     PadInitDirectPSX(0x800595A0, 0x800595E0);
     PadStartCom();
 }
 
-uint32 gtend_controller_ready(uint32 port)
+uint32 gt_controller_ready(uint32 port)
 {
     sint32 state;
-    FUNCTION_MARKER(0x80015F28, "GTEND.EXE");
+
     port = (port ^ (port & 4)) | ((port & 4) << 2);
     state = PadGetState((sint32)port);
     return state == 0 || state == 2 || state == 6;
@@ -1834,7 +1835,7 @@ uint32 gtend_80016200(void)
     uint32 present, previous, changed, slot;
     FUNCTION_MARKER(0x80016200, "GTEND.EXE");
     gtend_memory_copy(0x80059620, 0x800595A0, 128);
-    gtend_8001d504(0x80059590, 0, 16);
+    sub_8007BD58(0x80059590, 0, 16);
     present = gtend_controller_scan(0x80059540);
     previous = r_u32(0x80059540);
     w_u32(0x80059540, present);
@@ -1976,7 +1977,7 @@ uint32 gtend_heap_initialize(uint32 start, uint32 size)
     usable = size < 16 ? 0 : size - 16;
     block = r_u32(0x80040A44);
     span = r_u32(0x80040A40);
-    gtend_8001d504(block, 0, span);
+    sub_8007BD58(block, 0, span);
     block = r_u32(0x80040A44);
     flags = r_u32(block + 12);
     w_u32(block, 0);

@@ -1,4 +1,6 @@
+#include <string.h>
 #include "game_gtend_registry.h"
+#include "batch.h"
 #include "game_native_policy.h"
 #include "game_first2_registry.h"
 #include "game_draft_registry.h"
@@ -14,7 +16,8 @@ uint32 gtend_8001d310(void)
     reservation = r_u32(0x80025650);
     end = ((stack - reservation) & ~15) | 0x80000000;
     size = end - 0x8005D870;
-    if ((sint32)size < 0) size = 0;
+    if ((sint32)size < 0)
+        size = 0;
     return gtend_heap_initialize(0x8005D870, size);
 }
 
@@ -26,18 +29,22 @@ uint32 gtend_80015e7c(uint32 node)
     link = 0x80040548;
     next = r_u32(link);
     priority = r_u32(node + 12);
-    while (next) {
-        if (priority < r_u32(next + 12)) break;
+    while (next)
+    {
+        if (priority < r_u32(next + 12))
+            break;
         previous = next;
         next = r_u32(next + 4);
     }
     w_u32(node, previous);
     w_u32(node + 4, next);
-    if (previous) {
+    if (previous)
+    {
         link = previous + 4;
         w_u32(previous + 4, node);
     }
-    if (next) w_u32(next, node);
+    if (next)
+        w_u32(next, node);
     w_u32(link, node);
     return gtmain_bios_critical_exit_result();
 }
@@ -51,7 +58,8 @@ uint32 gtend_callback_remove(uint32 node)
     next = r_u32(node + 4);
     link = previous ? previous + 4 : 0x80040548;
     w_u32(link, next);
-    if (next) w_u32(next, previous);
+    if (next)
+        w_u32(next, previous);
     return gtmain_bios_critical_exit_result();
 }
 
@@ -90,36 +98,35 @@ uint32 gtend_scene_tick(uint32 phase, uint32 pending)
 {
     FUNCTION_MARKER(0x80010CD4, "GTEND.EXE");
     w_u32(0x80058A04, phase + 1);
-    if (pending) {
+    if (pending)
+    {
         w_u32(0x8002566C, pending - 1);
         return gtend_scene_timer_start();
     }
     return pending - 1;
 }
 
+static void gtend_list_dispatch(uint32 callback)
+{
+    switch (callback)
+    {
+        case 0:
+            break;
+        case 0x800168F0:
+            gtend_sound_tick_if_enabled();
+            break;
+        case 0x80010CB0:
+            gtend_scene_vblank();
+            break;
+        default:
+            gt_draft_failure("Unbound GTEND frame callback", callback);
+    }
+}
+
 uint32 gtend_frame_callbacks(void)
 {
-    uint32 node, frames, elapsed;
     FUNCTION_MARKER(0x800164BC, "GTEND.EXE");
-    node = r_u32(0x80040548);
-    while (node) {
-        uint32 callback = r_u32(node + 8);
-        uint32 next = r_u32(node + 4);
-        switch (callback) {
-        case 0: break;
-        case 0x800168F0: gtend_sound_tick_if_enabled(); break;
-        case 0x80010CB0: gtend_scene_vblank(); break;
-        default: gt_draft_failure("Unbound GTEND frame callback", callback);
-        }
-        node = next;
-    }
-    frames = r_u32(0x8005952C);
-    elapsed = r_u32(0x80059530);
-    ++frames;
-    ++elapsed;
-    w_u32(0x8005952C, frames);
-    w_u32(0x80059530, elapsed);
-    return frames;
+    return gt_frame_callbacks_run(0x80040548, 0x8005952C, 0x80059530, gtend_list_dispatch);
 }
 
 static void gtend_native_vblank(void)
@@ -130,7 +137,8 @@ static void gtend_native_vblank(void)
 uint32 gtend_80015e14(uint32 mode)
 {
     FUNCTION_MARKER(0x80015E14, "GTEND.EXE");
-    if (r_u32(0x8004054C)) return 0xFFFFFFFF;
+    if (r_u32(0x8004054C))
+        return 0xFFFFFFFF;
     w_u32(0x8004054C, 1);
     w_u32(0x8005952C, 0);
     w_u32(0x80059530, 0);
@@ -143,7 +151,8 @@ uint32 gtend_80015e14(uint32 mode)
 uint32 gtend_80015ff0(void)
 {
     FUNCTION_MARKER(0x80015FF0, "GTEND.EXE");
-    if (!r_u32(0x8004054C)) return 0xFFFFFFFF;
+    if (!r_u32(0x8004054C))
+        return 0xFFFFFFFF;
     w_u32(0x8004054C, 0);
     VSyncCallback(NULL);
     return 0;
@@ -261,11 +270,14 @@ uint32 gtmain_race_rank_adjust(void)
     uint32 rank, index;
     FUNCTION_MARKER(0x80020884, "GTMAIN.EXE");
     rank = r_u8(0x800B6660);
-    if (!rank) return 0x800B6660;
+    if (!rank)
+        return 0x800B6660;
     w_u8(0x800B6660, 0);
-    for (index = 1; index < 6; ++index) {
+    for (index = 1; index < 6; ++index)
+    {
         uint32 value = r_u8(0x800B6660 + index);
-        if (value < rank) {
+        if (value < rank)
+        {
             value = r_u8(0x800B6660 + index);
             w_u8(0x800B6660 + index, value + 1);
         }
@@ -280,8 +292,10 @@ uint32 gtmain_race_state_checkpoint(void)
     previous = r_u32(0x8008F3E4);
     count = r_u16(0x800B6666);
     w_u32(0x8008F3E8, previous);
-    if ((sint16)count <= 0) return count << 16;
-    for (index = 0; index < count; ++index) {
+    if ((sint16)count <= 0)
+        return count << 16;
+    for (index = 0; index < count; ++index)
+    {
         uint32 entry = 0x800B6850 + index * 3380;
         uint32 value = r_u32(entry + 4);
         w_u32(entry + 8, value);
@@ -293,9 +307,9 @@ sint32 gtmain_race_rank_print(uint32 label)
 {
     uint32 length = 0, index;
     FUNCTION_MARKER(0x80020684, "GTMAIN.EXE");
-    while (r_u8(label + length)) ++length;
-    printf((const char *)psx_addr(0x8008B980, 12),
-        (const char *)psx_addr(label, length + 1));
+    while (r_u8(label + length))
+        ++length;
+    printf((const char *)psx_addr(0x8008B980, 12), (const char *)psx_addr(label, length + 1));
     for (index = 0; index < 6; ++index)
         printf((const char *)psx_addr(0x8008B98C, 4), r_u8(0x800B6660 + index));
     return printf((const char *)psx_addr(0x8008B990, 2));
@@ -306,7 +320,8 @@ sint32 gtmain_race_ranks_reset(void)
     uint32 index;
     FUNCTION_MARKER(0x800206E8, "GTMAIN.EXE");
     sub_8007BD58(0x800B6840, 0, 12);
-    for (index = 0; index < 6; ++index) w_u8(0x800B6660 + index, index);
+    for (index = 0; index < 6; ++index)
+        w_u8(0x800B6660 + index, index);
     return gtmain_race_points_print(0x8008B994);
 }
 
@@ -314,6 +329,7 @@ sint32 gtmain_race_rank_reorder(void)
 {
     uint8 configurations[2316], details[456], scores[12], positions[12];
     uint32 index, offset;
+    uint16 half;
     FUNCTION_MARKER(0x800208F8, "GTMAIN.EXE");
     gtmain_race_rank_print(0x8008B9AC);
     gtmain_race_rank_adjust();
@@ -327,54 +343,73 @@ sint32 gtmain_race_rank_reorder(void)
     for (index = 0; index < sizeof(positions); ++index)
         positions[index] = r_u8(0x800B6650 + index);
     gtmain_race_points_print(0x8008B9C4);
-    for (index = 0; index < 6; ++index) {
+    for (index = 0; index < 6; ++index)
+    {
         uint32 rank = r_u8(0x800B6660 + index);
         uint32 destination = 0x800BB850 + rank * 386;
         const uint8 *source = configurations + index * 386;
-        for (offset = 0; offset < 384; offset += 16) {
+        for (offset = 0; offset < 384; offset += 16)
+        {
             uint32 words[4], word;
             for (word = 0; word < 4; ++word)
-                words[word] = xport_load_le32(source + offset + word * 4);
-            for (word = 0; word < 4; ++word) {
+            {
+                memcpy(&words[word], source + offset + word * 4, sizeof(words[word]));
+            }
+            for (word = 0; word < 4; ++word)
+            {
                 uint32 address = destination + offset + word * 4;
                 uint32 value = words[word];
-                if ((index | rank) & 1) {
-                    if (address & 3) {
+                if ((index | rank) & 1)
+                {
+                    if (address & 3)
+                    {
                         w_masked_u32((address + 3) & ~3, value >> 16, 3);
                         w_masked_u32(address & ~3, value << 16, 12);
-                    } else {
+                    }
+                    else
+                    {
                         w_u32(address, value);
                         w_u32(address, value);
                     }
-                } else {
+                }
+                else
+                {
                     w_u32(address, value);
                 }
             }
         }
-        w_u16(destination + 384, xport_load_le16(source + 384));
+        memcpy(&half, source + 384, sizeof(half));
+        w_u16(destination + 384, half);
         source = details + index * 76;
         destination = 0x800B6670 + rank * 76;
-        for (offset = 0; offset < 64; offset += 16) {
-            uint32 a = xport_load_le32(source + offset);
-            uint32 b = xport_load_le32(source + offset + 4);
-            uint32 c = xport_load_le32(source + offset + 8);
-            uint32 d = xport_load_le32(source + offset + 12);
+        for (offset = 0; offset < 64; offset += 16)
+        {
+            uint32 a, b, c, d;
+            memcpy(&a, source + offset, sizeof(a));
+            memcpy(&b, source + offset + 4, sizeof(b));
+            memcpy(&c, source + offset + 8, sizeof(c));
+            memcpy(&d, source + offset + 12, sizeof(d));
             w_u32(destination + offset, a);
             w_u32(destination + offset + 4, b);
             w_u32(destination + offset + 8, c);
             w_u32(destination + offset + 12, d);
         }
         {
-            uint32 a = xport_load_le32(source + 64);
-            uint32 b = xport_load_le32(source + 68);
-            uint32 c = xport_load_le32(source + 72);
+            uint32 a, b, c;
+            memcpy(&a, source + 64, sizeof(a));
+            memcpy(&b, source + 68, sizeof(b));
+            memcpy(&c, source + 72, sizeof(c));
             w_u32(destination + 64, a);
             w_u32(destination + 68, b);
             w_u32(destination + 72, c);
         }
-        w_u16(0x800B6840 + rank * 2, xport_load_le16(scores + index * 2));
+        memcpy(&half, scores + index * 2, sizeof(half));
+        w_u16(0x800B6840 + rank * 2, half);
         if (index)
-            w_u16(0x800B664E + rank * 2, xport_load_le16(positions + (index - 1) * 2));
+        {
+            memcpy(&half, positions + (index - 1) * 2, sizeof(half));
+            w_u16(0x800B664E + rank * 2, half);
+        }
     }
     return gtmain_race_points_print(0x8008B9CC);
 }
@@ -384,7 +419,8 @@ uint32 gtmain_8004ef9c(uint32 context, sint32 first, sint32 second, sint32 third
     FUNCTION_MARKER(0x8004EF9C, "GTMAIN.EXE");
     if (first != -1)
         gtmain_race_car_kind_set(context + 404, first);
-    if (second != -1) {
+    if (second != -1)
+    {
         sint32 current = r_s8(context + 1689);
         if (second != current && current != 4 && second != 4)
             gtmain_race_car_mode_set(context, second);
@@ -402,10 +438,12 @@ uint32 gtmain_race_points_rank_update(void)
     initial_count = r_s16(0x800BC1A6);
     w_u32(0x8008F3E8, 0);
     result = initial_count;
-    if (initial_count > 0) {
+    if (initial_count > 0)
+    {
         sint32 count = r_s16(0x800BC1A6);
         uint32 index = 0;
-        do {
+        do
+        {
             uint32 entry = 0x800B6850 + index * 3380;
             uint32 placing = r_u16(entry + 36);
             uint32 next = r_u32(0x8008F3E8), previous = 0;
@@ -413,7 +451,8 @@ uint32 gtmain_race_points_rank_update(void)
             sint32 points = r_u16(entry + 38) + award;
             uint16 score = points;
             w_u16(entry + 38, points);
-            while (next) {
+            while (next)
+            {
                 if (score >= r_u16(next + 38))
                     break;
                 previous = next;
@@ -429,7 +468,8 @@ uint32 gtmain_race_points_rank_update(void)
         } while ((sint32)index < count);
     }
     node = r_u32(0x8008F3E8);
-    while (node != 0x800B6850) {
+    while (node != 0x800B6850)
+    {
         node = r_u32(node + 8);
         ++rank;
     }
@@ -498,17 +538,36 @@ uint32 gtmain_race_record_update(uint32 total)
 uint32 gtmain_event_result_category(void)
 {
     FUNCTION_MARKER(0x80022708, "GTMAIN.EXE");
-    switch (r_u8(0x800CB7F8)) {
-    case 0: return 9;
-    case 1: return 10;
-    case 2: return 11;
-    case 3: case 19: case 20: return 12;
-    case 4: case 6: return 6;
-    case 5: case 21: return 7;
-    case 7: case 8: case 9: return 4;
-    case 15: return 8;
-    case 16: case 17: case 18: return 5;
-    default: return 3;
+    switch (r_u8(0x800CB7F8))
+    {
+        case 0:
+            return 9;
+        case 1:
+            return 10;
+        case 2:
+            return 11;
+        case 3:
+        case 19:
+        case 20:
+            return 12;
+        case 4:
+        case 6:
+            return 6;
+        case 5:
+        case 21:
+            return 7;
+        case 7:
+        case 8:
+        case 9:
+            return 4;
+        case 15:
+            return 8;
+        case 16:
+        case 17:
+        case 18:
+            return 5;
+        default:
+            return 3;
     }
 }
 
@@ -518,29 +577,66 @@ uint32 gtmain_event_result_record(void)
     FUNCTION_MARKER(0x8002278C, "GTMAIN.EXE");
     event = r_u8(0x800CB7F8);
     race = r_u8(0x800CB7F9);
-    switch (event) {
-    case 0: offset = 0x4080; break;
-    case 1: offset = 0x417C; break;
-    case 2: offset = 0x4278; break;
-    case 3: offset = 0x43C8; break;
-    case 4: offset = 0x45C0; break;
-    case 5: offset = 0x4764; break;
-    case 6: offset = 0x4B00; break;
-    case 7: offset = 0x4908; break;
-    case 8: offset = 0x4A04; break;
-    case 9: offset = 0x4BFC; break;
-    case 10: case 11: case 12: case 13: case 14:
-        race = r_u8(0x800CB7F8);
-        offset = 0x49B0;
-        break;
-    case 15: offset = 0x4E9C; break;
-    case 16: offset = 0x4F98; break;
-    case 17: offset = 0x513C; break;
-    case 18: offset = 0x52E0; break;
-    case 19: return 0x800CA0C8;
-    case 20: return 0x800CA11C;
-    case 21: return 0x800CA170;
-    default: return 0;
+    switch (event)
+    {
+        case 0:
+            offset = 0x4080;
+            break;
+        case 1:
+            offset = 0x417C;
+            break;
+        case 2:
+            offset = 0x4278;
+            break;
+        case 3:
+            offset = 0x43C8;
+            break;
+        case 4:
+            offset = 0x45C0;
+            break;
+        case 5:
+            offset = 0x4764;
+            break;
+        case 6:
+            offset = 0x4B00;
+            break;
+        case 7:
+            offset = 0x4908;
+            break;
+        case 8:
+            offset = 0x4A04;
+            break;
+        case 9:
+            offset = 0x4BFC;
+            break;
+        case 10:
+        case 11:
+        case 12:
+        case 13:
+        case 14:
+            race = r_u8(0x800CB7F8);
+            offset = 0x49B0;
+            break;
+        case 15:
+            offset = 0x4E9C;
+            break;
+        case 16:
+            offset = 0x4F98;
+            break;
+        case 17:
+            offset = 0x513C;
+            break;
+        case 18:
+            offset = 0x52E0;
+            break;
+        case 19:
+            return 0x800CA0C8;
+        case 20:
+            return 0x800CA11C;
+        case 21:
+            return 0x800CA170;
+        default:
+            return 0;
     }
     return 0x800C4C44 + offset + race * 84;
 }
@@ -608,15 +704,18 @@ uint32 gtmain_event_championship_award(void)
     event = r_u8(0x800CB7F8);
     table = 0x8008F500 + event * 24;
     prizes = r_u32(table + 4);
-    if (!rank) {
+    if (!rank)
+    {
         uint32 cars = r_u32(table + 16);
         amount = r_u32(prizes + 28);
         flags |= 1;
-        if (cars) {
+        if (cars)
+        {
             uint32 count = 0;
             while (r_u32(cars + count * 4))
                 ++count;
-            if (count) {
+            if (count)
+            {
                 uint32 random = gtmain_timer_random();
                 uint32 car = r_u32(cars + (random % count) * 4);
                 if (gt_draft_8001EE20(car))
@@ -625,7 +724,8 @@ uint32 gtmain_event_championship_award(void)
         }
     }
     balance = r_u32(0x800C4C44) + amount;
-    if ((sint32)balance > 1999999999) {
+    if ((sint32)balance > 1999999999)
+    {
         amount = amount + 2000000000 - balance;
         balance = 2000000000;
     }
@@ -639,9 +739,11 @@ uint32 gtmain_event_championship_award(void)
     event = r_u8(0x800CB7F8);
     w_u8(0x800C8CAC + event, best);
     result = r_u32(0x800C8CAC) & 0xFFFFFF;
-    if (result == 0x010101) {
+    if (result == 0x010101)
+    {
         result = 3;
-        if (!rank && r_u8(0x800CB7F8) == 3) {
+        if (!rank && r_u8(0x800CB7F8) == 3)
+        {
             result = 0x8008BAF0;
             w_u32(0x800B6390, result);
         }
@@ -683,11 +785,14 @@ uint32 gtmain_event_results_begin(void)
     mode = r_u8(0x800CB7F6);
     if (mode == 2)
         return 2;
-    if (!mode) {
+    if (!mode)
+    {
         uint32 delay = gtmain_event_race_parameter();
         gtmain_car_start_delays(delay);
         w_u16(0x800B63D6, 6);
-    } else {
+    }
+    else
+    {
         sint32 flag = r_s8(0x800B3914);
         w_u16(0x800B63D6, flag ? 6 : 9);
     }
@@ -708,74 +813,88 @@ uint32 gtmain_event_results_tick(void)
     if ((timer >> 3) >= 6)
         ready = gt_draft_80030BF0();
     state = (sint16)(r_u16(0x800B63D6) - 6);
-    switch (state) {
-    case 0:
-        --timer;
-        result = 1;
-        if (!timer) {
-            if (r_u32(0x800B630C) == 1) {
-                result = 3;
-                w_u8(0x800B63C0, result);
-            } else {
-                w_u16(0x800B63D6, 7);
-                w_u8(0x800B63C8, 0);
-                result = gtmain_race_recorders_stop();
+    switch (state)
+    {
+        case 0:
+            --timer;
+            result = 1;
+            if (!timer)
+            {
+                if (r_u32(0x800B630C) == 1)
+                {
+                    result = 3;
+                    w_u8(0x800B63C0, result);
+                }
+                else
+                {
+                    w_u16(0x800B63D6, 7);
+                    w_u8(0x800B63C8, 0);
+                    result = gtmain_race_recorders_stop();
+                }
             }
-        }
-        break;
-    case 1:
-        ++timer;
-        result = 8;
-        if (timer >= 48)
-            w_u16(0x800B63D6, 8);
-        break;
-    case 2: case 7:
-        result = gt_draft_80030B20();
-        if ((sint32)result >= 0) {
-            result = result ? 1 : 2;
-            w_u8(0x800B63C0, result);
-        }
-        break;
-    case 3:
-        --timer;
-        /* This branch retains the original dispatch target in V0 */
-        result = 0x8002317C;
-        if (!timer) {
-            gtmain_race_recorders_stop();
-            result = 10;
-            w_u16(0x800B63D6, result);
-            w_u8(0x800B63C8, 0);
-        }
-        break;
-    case 4: case 5:
-        ++timer;
-        result = 0;
-        if (!ready)
-            result = timer < (sint32)(frame_step * 5);
-        if (ready || !result) {
-            if (state == 4) {
-                gtmain_race_state_checkpoint();
-                result = 11;
-            } else {
-                gtmain_race_points_rank_update();
-                result = 12;
-            }
-            w_u16(0x800B63D6, result);
-            timer = 0;
-        }
-        break;
-    case 6:
-        result = 13;
-        if (ready)
-            w_u16(0x800B63D6, result);
-        else {
+            break;
+        case 1:
             ++timer;
-            if (timer >= (sint32)(frame_step * 5))
+            result = 8;
+            if (timer >= 48)
+                w_u16(0x800B63D6, 8);
+            break;
+        case 2:
+        case 7:
+            result = gt_draft_80030B20();
+            if ((sint32)result >= 0)
+            {
+                result = result ? 1 : 2;
+                w_u8(0x800B63C0, result);
+            }
+            break;
+        case 3:
+            --timer;
+            /* This branch retains the original dispatch target in V0 */
+            result = 0x8002317C;
+            if (!timer)
+            {
+                gtmain_race_recorders_stop();
+                result = 10;
                 w_u16(0x800B63D6, result);
-        }
-        break;
-    default:
-        break;
+                w_u8(0x800B63C8, 0);
+            }
+            break;
+        case 4:
+        case 5:
+            ++timer;
+            result = 0;
+            if (!ready)
+                result = timer < (sint32)(frame_step * 5);
+            if (ready || !result)
+            {
+                if (state == 4)
+                {
+                    gtmain_race_state_checkpoint();
+                    result = 11;
+                }
+                else
+                {
+                    gtmain_race_points_rank_update();
+                    result = 12;
+                }
+                w_u16(0x800B63D6, result);
+                timer = 0;
+            }
+            break;
+        case 6:
+            result = 13;
+            if (ready)
+                w_u16(0x800B63D6, result);
+            else
+            {
+                ++timer;
+                if (timer >= (sint32)(frame_step * 5))
+                    w_u16(0x800B63D6, result);
+            }
+            break;
+        default:
+            break;
     }
     w_u16(0x800B63DA, timer);
     return result;
@@ -843,18 +962,22 @@ uint32 gtmain_event_speed_summary_draw(void)
     state = r_s16(0x800B63D6);
     time_text = frame.address + (mode == 2 ? 0x18 : 0x38);
     heading = frame.address + (mode == 2 ? 0x58 : 0x78);
-    if (state == 6) {
+    if (state == 6)
+    {
         gtmain_time_string(time_text, r_u32(0x800BDB70));
         words[0] = 0x800BD904;
         words[1] = time_text;
         gtmain_string_format(heading, 0x8008BB40, words, 2);
-    } else if (state == 7) {
+    }
+    else if (state == 7)
+    {
         uint32 unit = r_u8(0x800CB763);
         words[0] = r_s16(0x800BDB40);
         words[1] = unit ? 0x8008BB5C : 0x8008BB54;
         gtmain_string_format(heading, 0x8008BB48, words, 2);
     }
-    if (state == 6 || state == 7) {
+    if (state == 6 || state == 7)
+    {
         uint32 width = gtmain_text_width(3, heading);
         sint32 x = (sint32)(320 - width) >> 1;
         gtmain_font_text_draw(ordering, x, 68, heading);
@@ -867,15 +990,18 @@ uint32 gtmain_event_speed_summary_draw(void)
     if (mode != 2)
         gtmain_race_record_label_draw();
     gtmain_race_status_draw(ordering, 68, 0x800B6850);
-    if (mode != 2) {
+    if (mode != 2)
+    {
         time_text = frame.address + 0x18;
         gtmain_time_string(time_text, r_u32(0x800BDB70));
         gtmain_text_font(2);
         gtmain_text_color(128);
         gtmain_text_draw(ordering, 16, 200, time_text);
         result = gtmain_race_best_time_draw(ordering, 224, 16);
-    } else {
-        GTMainFormatArguments arguments = { words, 0, 2, 0 };
+    }
+    else
+    {
+        GTMainFormatArguments arguments = {words, 0, 2, 0};
         gtmain_text_font(2);
         gtmain_text_color(128);
         words[0] = r_s16(0x800BDB40);
@@ -895,7 +1021,8 @@ uint32 gtmain_event_points_table_draw(uint32 ordering, sint32 y, sint32 count, u
     text = frame.address + 0x10;
     result = gtmain_text_font(2);
     node = r_u32(0x8008F3E8);
-    while (node) {
+    while (node)
+    {
         uint32 words[2], name, width;
         result = (sint32)index < count;
         if (!result)
@@ -906,12 +1033,15 @@ uint32 gtmain_event_points_table_draw(uint32 ordering, sint32 y, sint32 count, u
         gtmain_font_text_draw(ordering, 16, y, text);
         name = gtmain_resource_name(r_u32(node + 2332));
         gtmain_font_text_draw(ordering, 32, y, name);
-        if (!final_scores) {
+        if (!final_scores)
+        {
             uint32 placing = r_u16(node + 36);
             words[0] = r_u16(node + 38);
             words[1] = r_s8(0x8008F3D0 + placing);
             gtmain_string_format(text, 0x8008B9E0, words, 2);
-        } else {
+        }
+        else
+        {
             words[0] = r_u16(node + 38);
             gtmain_string_format(text, 0x8008B9EC, words, 1);
         }
@@ -946,12 +1076,14 @@ uint32 gtmain_trial_records_commit(uint32 alternate)
     base = alternate ? 0x800CA65C : 0x800CA1C4;
     first = base + r_u8(0x800B63BD) * 56;
     second = first + 28;
-    if (r_s8(0x800BDD01)) {
+    if (r_s8(0x800BDD01))
+    {
         w_u32(second + 12, r_u32(0x800BDB4C));
         w_u16(second + 16, r_u16(0x800B6670));
         flags = 2;
     }
-    if (r_s8(0x800BDD00)) {
+    if (r_s8(0x800BDD00))
+    {
         w_u32(first + 12, r_u32(0x800BDB48));
         w_u16(first + 16, r_u16(0x800B6670));
         flags |= 1;
@@ -1014,17 +1146,22 @@ uint32 gtmain_trial_ranking_commit(sint32 mode)
     else
         value = r_u32(0x800B6870);
     table = gtmain_trial_ranking_table(mode);
-    while (position < 20) {
+    while (position < 20)
+    {
         uint32 previous = r_u32(table + position * 28 + 12);
-        if (mode == 2) {
+        if (mode == 2)
+        {
             if (previous < value)
                 break;
-        } else if (!previous || value < previous) {
+        }
+        else if (!previous || value < previous)
+        {
             break;
         }
         ++position;
     }
-    if (position < 20) {
+    if (position < 20)
+    {
         uint32 entry = table + position * 28;
         inserted = position;
         if (position != 19)
@@ -1040,16 +1177,14 @@ uint32 gtmain_trial_ranking_commit(sint32 mode)
     return gtmain_menu_result_mode4_alternate_run(value, inserted, table);
 }
 
-uint32 gtmain_menu_result_mode6_run(uint8 flags, sint16 index, uint32 first, uint32 second,
-    uint32 metric, sint16 threshold, uint32 extra)
+uint32 gtmain_menu_result_mode6_run(uint8 flags, sint16 index, uint32 first, uint32 second, uint32 metric, sint16 threshold, uint32 extra)
 {
     FUNCTION_MARKER(0x80033C44, "GTMAIN.EXE");
     gtmain_menu_draw_callback_set(0x8009197C);
     return gtmain_menu_result_panel_run(flags, index, first, second, metric, threshold, extra, 6, 24, 0);
 }
 
-uint32 gtmain_menu_result_mode1_run(uint8 flags, sint16 index, uint32 first, uint32 second,
-    uint32 metric, sint16 threshold, uint32 extra)
+uint32 gtmain_menu_result_mode1_run(uint8 flags, sint16 index, uint32 first, uint32 second, uint32 metric, sint16 threshold, uint32 extra)
 {
     FUNCTION_MARKER(0x80033D9C, "GTMAIN.EXE");
     gtmain_menu_draw_callback_set(0x8009197C);
@@ -1078,7 +1213,8 @@ uint32 gtmain_race_summary_delay_tick(void)
     sint32 state = r_s16(0x800B63D6);
     sint32 timer = r_s16(0x800B63DA);
     uint32 result = 6;
-    if (state == 6) {
+    if (state == 6)
+    {
         --timer;
         result = 2;
         if (!timer)
@@ -1232,12 +1368,12 @@ uint32 gtmain_championship_run(void)
     gtmain_race_driver_configurations(0x800D6FDC, 2, 3, category);
     gtmain_race_ranks_reset();
 next_race:
-    {
-        uint32 sessions = r_u32(0x800C4C48);
-        w_u8(0x800CB7F9, race);
-        w_u8(0x800B63D0, 0);
-        w_u32(0x800C4C48, sessions + 1);
-    }
+{
+    uint32 sessions = r_u32(0x800C4C48);
+    w_u8(0x800CB7F9, race);
+    w_u8(0x800B63D0, 0);
+    w_u32(0x800C4C48, sessions + 1);
+}
     gtmain_race_text_bind(0x8008F7C4);
     w_u8(0x800B638C, 0);
     if (gtmain_course_selection_apply(2))
@@ -1258,10 +1394,13 @@ next_race:
     result = gt_draft_80027AE8();
     if (status == 4)
         return result;
-    if (status == 7) {
-last_start_position:
+    if (status == 7)
+    {
+    last_start_position:
         w_u8(0x800B63D0, 5);
-    } else {
+    }
+    else
+    {
         gt_draft_80022C4C(0);
         gtmain_event_prize_award(0);
         w_u8(0x800B63D0, r_u8(0x800B63D2));
@@ -1293,12 +1432,14 @@ last_start_position:
         return gt_draft_80027AE8();
     gt_draft_80022C4C(1);
     gtmain_event_prize_award(1);
-    for (;;) {
+    for (;;)
+    {
         uint32 has_next = gtmain_event_race_has_next();
         sint32 selection = gtmain_championship_continue(1, has_next);
         if (selection == -1)
             return gt_draft_80027AE8();
-        if (selection) {
+        if (selection)
+        {
             ++race;
             gt_draft_80027AE8();
             w_u8(0x800B63D0, 0);
@@ -1369,203 +1510,217 @@ uint32 gtmain_game_mode_run(void)
     w_u8(0x800B638C, 2);
     if (mode != 4)
         gtmain_race_render_config(0);
-    switch (mode) {
-    case 1:
-        w_u8(0x800B63BD, r_u8(0x800CB7F6));
-        selection_index = r_u8(0x800B63BD);
-        name = r_u32(0x8008F7E4 + selection_index * 4);
-        w_u8(0x800B63BC, gtmain_course_name_find(name));
-        w_u16(0x800B634C, 2);
-        w_u8(0x800B6394, 1);
-        gtmain_race_record_context_check();
-        gtmain_race_config_reset();
-        gtmain_race_driver_configurations(0x800D6FDC, 2, 1, 3);
-        gtmain_race_track_invalidate();
-        gtmain_race_header_update(0);
-        gtmain_race_track_load(r_u8(0x800B63BC));
-        gtmain_race_cars_load();
-        gtmain_race_car_palettes(r_u8(0x800B63BC));
-        selection = gtmain_trial_course_options();
-        if (selection == -1)
-            return selection;
-        gtmain_race_driver_setup_if_needed(2);
-        gtmain_race_text_bind(0x8008F7BC);
-trial_race:
-        w_u8(0x800B63D0, 0);
-        gtmain_trial_record_values_load(0);
-        if (gtmain_race_session_prepare() != 4)
-            gtmain_trial_records_commit(0);
-        for (;;) {
-            selection = gtmain_trial_continue(1);
+    switch (mode)
+    {
+        case 1:
+            w_u8(0x800B63BD, r_u8(0x800CB7F6));
+            selection_index = r_u8(0x800B63BD);
+            name = r_u32(0x8008F7E4 + selection_index * 4);
+            w_u8(0x800B63BC, gtmain_course_name_find(name));
+            w_u16(0x800B634C, 2);
+            w_u8(0x800B6394, 1);
+            gtmain_race_record_context_check();
+            gtmain_race_config_reset();
+            gtmain_race_driver_configurations(0x800D6FDC, 2, 1, 3);
+            gtmain_race_track_invalidate();
+            gtmain_race_header_update(0);
+            gtmain_race_track_load(r_u8(0x800B63BC));
+            gtmain_race_cars_load();
+            gtmain_race_car_palettes(r_u8(0x800B63BC));
+            selection = gtmain_trial_course_options();
             if (selection == -1)
-                return 0xFFFFFFFF;
-            if (selection) {
-                gtmain_race_driver_setup_if_needed(2);
-                goto trial_race;
+                return selection;
+            gtmain_race_driver_setup_if_needed(2);
+            gtmain_race_text_bind(0x8008F7BC);
+        trial_race:
+            w_u8(0x800B63D0, 0);
+            gtmain_trial_record_values_load(0);
+            if (gtmain_race_session_prepare() != 4)
+                gtmain_trial_records_commit(0);
+            for (;;)
+            {
+                selection = gtmain_trial_continue(1);
+                if (selection == -1)
+                    return 0xFFFFFFFF;
+                if (selection)
+                {
+                    gtmain_race_driver_setup_if_needed(2);
+                    goto trial_race;
+                }
+                w_u32(0x800B630C, 1);
+                gtmain_race_session_loop();
             }
-            w_u32(0x800B630C, 1);
-            gtmain_race_session_loop();
-        }
-    case 2:
-        w_u8(0x800B63BD, r_u8(0x800CB7F8));
-        selection_index = r_u8(0x800B63BD);
-        w_u8(0x800B63D0, 0);
-        w_u8(0x800B63D3, 1);
-        name = r_u32(0x8008F858 + selection_index * 4);
-        {
-            sint32 course = gtmain_course_name_find(name);
-            uint8 printed = r_u8(0x800B63BD);
-            w_u8(0x800B63BC, course);
-            printf((const char *)psx_addr(0x8008BE10, 20), printed);
-        }
-        gtmain_two_player_course_select();
-        selection_index = r_u8(0x800CB776);
-        w_u8(0x800B6394, 2);
-        w_u16(0x800B634C, r_u8(0x8008F7AC + selection_index));
-        gtmain_race_config_reset();
-        gtmain_race_driver_configurations(0x800D6FDC, 2, 2, 3);
-        gtmain_race_track_invalidate();
-        gtmain_race_header_update(0);
-two_player_race:
-        gtmain_two_player_times_reset();
-        if (gtmain_race_session_prepare() != 4)
-            gtmain_two_player_result_show();
-        for (;;) {
-            selection = gtmain_two_player_continue(1);
-            if (selection == -1)
-                return 0xFFFFFFFF;
-            if (selection)
-                goto two_player_race;
-            w_u32(0x800B630C, 1);
-            gtmain_race_session_loop();
-        }
-    case 3:
-        return gtmain_championship_run();
-    case 4:
-        gtmain_race_render_config(1);
-        gtmain_event_preview_models_load();
-        gtmain_race_config_reset();
-        goto license_prepare;
-    case 5:
-        subtype = r_u8(0x800CB7F6);
-        if (subtype >= 11)
-            return subtype << 2;
-        if (subtype == 10)
-            return 0x80028580;
-        if (subtype >= 3) {
-            w_u8(0x800CB7F5, 3);
-            w_u8(0x800CB7F8, subtype + 12);
+        case 2:
+            w_u8(0x800B63BD, r_u8(0x800CB7F8));
+            selection_index = r_u8(0x800B63BD);
+            w_u8(0x800B63D0, 0);
+            w_u8(0x800B63D3, 1);
+            name = r_u32(0x8008F858 + selection_index * 4);
+            {
+                sint32 course = gtmain_course_name_find(name);
+                uint8 printed = r_u8(0x800B63BD);
+                w_u8(0x800B63BC, course);
+                printf((const char *)psx_addr(0x8008BE10, 20), printed);
+            }
+            gtmain_two_player_course_select();
+            selection_index = r_u8(0x800CB776);
+            w_u8(0x800B6394, 2);
+            w_u16(0x800B634C, r_u8(0x8008F7AC + selection_index));
+            gtmain_race_config_reset();
+            gtmain_race_driver_configurations(0x800D6FDC, 2, 2, 3);
+            gtmain_race_track_invalidate();
+            gtmain_race_header_update(0);
+        two_player_race:
+            gtmain_two_player_times_reset();
+            if (gtmain_race_session_prepare() != 4)
+                gtmain_two_player_result_show();
+            for (;;)
+            {
+                selection = gtmain_two_player_continue(1);
+                if (selection == -1)
+                    return 0xFFFFFFFF;
+                if (selection)
+                    goto two_player_race;
+                w_u32(0x800B630C, 1);
+                gtmain_race_session_loop();
+            }
+        case 3:
             return gtmain_championship_run();
-        }
-        w_u8(0x800B6394, 1);
-        w_u16(0x800B634C, 1);
-        name = subtype == 2 ? 0x8008BCE4 : 0x8008BCD8;
-        w_u8(0x800B63BC, gtmain_course_name_find(name));
-        gtmain_race_config_reset();
-        gtmain_race_driver_configurations(0x800D6FDC, 2, 5, 3);
-        if (subtype == 2) {
-            w_u16(0x800CB7FA, r_u16(0x800B63C4));
-            gtmain_trial_caption_select(2);
-        } else {
-            uint32 saved = r_u16(0x800B63C4);
-            uint32 current = r_u8(0x800CB7F6);
-            w_u16(0x800CB7FA, saved);
-            gtmain_trial_caption_select(current);
-        }
-        gtmain_race_text_bind(0x8008F7B8);
-record_attempt:
-        w_u8(0x800B63D0, 0);
-        gtmain_trial_best_value_load(subtype);
-        w_u8(0x800B63CA, 0);
-        w_u32(0x800B630C, 0);
-        status = gtmain_race_session_loop();
-        gt_draft_80027AE8();
-        if (status != 4)
-            gtmain_trial_ranking_commit(subtype);
-        for (;;) {
+        case 4:
+            gtmain_race_render_config(1);
+            gtmain_event_preview_models_load();
+            gtmain_race_config_reset();
+            goto license_prepare;
+        case 5:
+            subtype = r_u8(0x800CB7F6);
+            if (subtype >= 11)
+                return subtype << 2;
+            if (subtype == 10)
+                return 0x80028580;
+            if (subtype >= 3)
+            {
+                w_u8(0x800CB7F5, 3);
+                w_u8(0x800CB7F8, subtype + 12);
+                return gtmain_championship_run();
+            }
+            w_u8(0x800B6394, 1);
+            w_u16(0x800B634C, 1);
+            name = subtype == 2 ? 0x8008BCE4 : 0x8008BCD8;
+            w_u8(0x800B63BC, gtmain_course_name_find(name));
+            gtmain_race_config_reset();
+            gtmain_race_driver_configurations(0x800D6FDC, 2, 5, 3);
             if (subtype == 2)
-                selection = gtmain_trial_mode2_continue(1);
-            else if (subtype)
-                selection = gtmain_trial_mode1_continue(1);
+            {
+                w_u16(0x800CB7FA, r_u16(0x800B63C4));
+                gtmain_trial_caption_select(2);
+            }
             else
-                selection = gtmain_trial_mode0_continue(1);
-            if (selection == -1)
-                return 0xFFFFFFFF;
-            if (selection)
-                goto record_attempt;
-            w_u32(0x800B630C, 1);
-            gtmain_race_session_loop();
-        }
-    case 6:
-        w_u8(0x800B63BD, r_u8(0x800CB7F6));
-        selection_index = r_u8(0x800B63BD);
-        w_u8(0x800CB7F5, 1);
-        name = r_u32(0x8008F83C + selection_index * 4);
-        w_u32(0x800B6318, 1);
-        w_u8(0x800B63BC, gtmain_course_name_find(name));
-        w_u16(0x800B634C, 2);
-        gtmain_race_record_context_check();
-        w_u8(0x800B6394, 1);
-        gtmain_race_config_reset();
-        gtmain_race_track_invalidate();
-        gtmain_race_driver_configurations(0x800D6FDC, 2, 1, 3);
-        gtmain_race_header_update(0);
-alternate_trial:
-        w_u8(0x800B63D0, 0);
-        gtmain_trial_record_values_load(1);
-        if (gtmain_race_session_prepare() != 4)
-            gtmain_trial_records_commit(1);
-        for (;;) {
-            selection = gtmain_alternate_trial_continue(1);
-            if (selection == -1)
-                return 0xFFFFFFFF;
-            if (selection)
-                goto alternate_trial;
-            w_u32(0x800B630C, 1);
-            gtmain_race_session_loop();
-        }
-    default:
-        return (mode - 1) << 2;
+            {
+                uint32 saved = r_u16(0x800B63C4);
+                uint32 current = r_u8(0x800CB7F6);
+                w_u16(0x800CB7FA, saved);
+                gtmain_trial_caption_select(current);
+            }
+            gtmain_race_text_bind(0x8008F7B8);
+        record_attempt:
+            w_u8(0x800B63D0, 0);
+            gtmain_trial_best_value_load(subtype);
+            w_u8(0x800B63CA, 0);
+            w_u32(0x800B630C, 0);
+            status = gtmain_race_session_loop();
+            gt_draft_80027AE8();
+            if (status != 4)
+                gtmain_trial_ranking_commit(subtype);
+            for (;;)
+            {
+                if (subtype == 2)
+                    selection = gtmain_trial_mode2_continue(1);
+                else if (subtype)
+                    selection = gtmain_trial_mode1_continue(1);
+                else
+                    selection = gtmain_trial_mode0_continue(1);
+                if (selection == -1)
+                    return 0xFFFFFFFF;
+                if (selection)
+                    goto record_attempt;
+                w_u32(0x800B630C, 1);
+                gtmain_race_session_loop();
+            }
+        case 6:
+            w_u8(0x800B63BD, r_u8(0x800CB7F6));
+            selection_index = r_u8(0x800B63BD);
+            w_u8(0x800CB7F5, 1);
+            name = r_u32(0x8008F83C + selection_index * 4);
+            w_u32(0x800B6318, 1);
+            w_u8(0x800B63BC, gtmain_course_name_find(name));
+            w_u16(0x800B634C, 2);
+            gtmain_race_record_context_check();
+            w_u8(0x800B6394, 1);
+            gtmain_race_config_reset();
+            gtmain_race_track_invalidate();
+            gtmain_race_driver_configurations(0x800D6FDC, 2, 1, 3);
+            gtmain_race_header_update(0);
+        alternate_trial:
+            w_u8(0x800B63D0, 0);
+            gtmain_trial_record_values_load(1);
+            if (gtmain_race_session_prepare() != 4)
+                gtmain_trial_records_commit(1);
+            for (;;)
+            {
+                selection = gtmain_alternate_trial_continue(1);
+                if (selection == -1)
+                    return 0xFFFFFFFF;
+                if (selection)
+                    goto alternate_trial;
+                w_u32(0x800B630C, 1);
+                gtmain_race_session_loop();
+            }
+        default:
+            return (mode - 1) << 2;
     }
 license_prepare:
     gtmain_race_record_selection_prepare();
 license_attempt:
+{
+    sint32 index = -1, position = -1;
+    uint32 flags = 0, sessions = r_u32(0x800C4C48);
+    w_u8(0x800B63CA, 0);
+    w_u32(0x800B630C, 0);
+    w_u32(0x800C4C48, sessions + 1);
+    status = gtmain_race_session_loop();
+    if (status != 4 && status != 6)
     {
-        sint32 index = -1, position = -1;
-        uint32 flags = 0, sessions = r_u32(0x800C4C48);
-        w_u8(0x800B63CA, 0);
-        w_u32(0x800B630C, 0);
-        w_u32(0x800C4C48, sessions + 1);
-        status = gtmain_race_session_loop();
-        if (status != 4 && status != 6) {
-            uint32 packed = gtmain_license_results_commit();
-            index = packed & 0xFFFF;
-            position = (sint32)packed >> 24;
-            flags = (packed >> 16) & 255;
-        }
-        if (flags & 2) {
-            uint32 event = r_u8(0x800CB7F8);
-            if (gt_draft_8001EE20(r_u32(0x8008F7D8 + event * 4)))
-                flags |= 4;
-        }
-        for (;;) {
-            selection = gtmain_license_result_menu(index, position, flags);
-            if (selection == 1)
-                goto license_attempt;
-            if (selection >= 2) {
-                if (selection == 2)
-                    goto license_prepare;
-                return 2;
-            }
-            if (selection)
-                return 1;
-            w_u32(0x800B630C, 1);
-            index = -1;
-            gtmain_race_session_loop();
-            flags = 0;
-            position = -1;
-        }
+        uint32 packed = gtmain_license_results_commit();
+        index = packed & 0xFFFF;
+        position = (sint32)packed >> 24;
+        flags = (packed >> 16) & 255;
     }
+    if (flags & 2)
+    {
+        uint32 event = r_u8(0x800CB7F8);
+        if (gt_draft_8001EE20(r_u32(0x8008F7D8 + event * 4)))
+            flags |= 4;
+    }
+    for (;;)
+    {
+        selection = gtmain_license_result_menu(index, position, flags);
+        if (selection == 1)
+            goto license_attempt;
+        if (selection >= 2)
+        {
+            if (selection == 2)
+                goto license_prepare;
+            return 2;
+        }
+        if (selection)
+            return 1;
+        w_u32(0x800B630C, 1);
+        index = -1;
+        gtmain_race_session_loop();
+        flags = 0;
+        position = -1;
+    }
+}
 }
 
 uint32 gtmain_license_completion_masks(void)
@@ -1573,10 +1728,12 @@ uint32 gtmain_license_completion_masks(void)
     uint32 table, completed = 0, gold = 0, index;
     FUNCTION_MARKER(0x8002A408, "GTMAIN.EXE");
     table = gt_draft_8002A3AC();
-    for (index = 0; index < 8; ++index) {
+    for (index = 0; index < 8; ++index)
+    {
         uint32 value = r_u8(table + index);
         uint32 bit = 1 << index;
-        if (value) {
+        if (value)
+        {
             if (value == 3)
                 gold |= bit;
             completed |= bit;
@@ -1607,14 +1764,17 @@ uint32 gtmain_license_results_commit(void)
         flags |= 2;
     table = gt_draft_8002A3CC();
     time = r_u32(0x800BF52C);
-    for (position = 0; position < 8; ++position) {
+    for (position = 0; position < 8; ++position)
+    {
         previous = r_u32(table + position * 28 + 12);
         if (!previous || time < previous)
             break;
     }
-    if (position < 8) {
+    if (position < 8)
+    {
         uint32 row;
-        for (row = 7; row > position; --row) {
+        for (row = 7; row > position; --row)
+        {
             uint32 destination = table + row * 28;
             uint32 a = r_u32(destination - 28);
             uint32 b = r_u32(destination - 24);
@@ -1641,19 +1801,18 @@ sint32 gtmain_license_result_menu(sint32 index, sint32 position, uint32 flags)
 {
     uint32 event, race;
     FUNCTION_MARKER(0x80039ADC, "GTMAIN.EXE");
-    if (!r_s8(0x80091ECC)) {
+    if (!r_s8(0x80091ECC))
+    {
         uint32 path, table, size;
         GT_LOCAL_STACK_FRAME frame = gt_local_stack_push(0x40, 0x80039ADC);
         w_u8(0x80091ECC, 1);
         gtmain_stream_mode_set(128);
         path = gtmain_environment_value(0x8008CCAC);
-        table = gtmain_archive_table_load_guest(path, frame.address + 0x18,
-            0x801D2FDC, 4096);
+        table = gtmain_archive_table_load_guest(path, frame.address + 0x18, 0x801D2FDC, 4096);
         size = r_u32(table + 84) + 3;
         path = gtmain_environment_value(0x8008CCAC);
         size &= ~3;
-        gtmain_archive_section_load(path, (const uint8 *)psx_addr(table, 4096),
-            r_u32(frame.address + 0x18), 5, 0x801D6FDC, size);
+        gtmain_archive_section_load(path, xport_guest_ref(table), r_u32(frame.address + 0x18), 5, 0x801D6FDC, size);
         gtmain_tim_upload(0x801D6FDC, 0x01FF0180, -1, 0x010001C0, -1, 1);
         gt_local_stack_pop(frame);
     }
@@ -1683,7 +1842,8 @@ uint32 gtmain_menu_text_layout(uint32 index, uint32 draw, uint32 y, uint32 order
     cursor = 0x8019CFDC + r_u16(0x8019CFDC + (index << 1));
     groups = r_u8(cursor);
     cursor += 2;
-    if (draw) {
+    if (draw)
+    {
         uint32 title = cursor + 1;
         uint32 width, remaining, x;
         gtmain_text_font(2);
@@ -1696,13 +1856,16 @@ uint32 gtmain_menu_text_layout(uint32 index, uint32 draw, uint32 y, uint32 order
     }
     cursor += r_u8(cursor) + 1;
     indent = r_u8(0x800C4C3D) != 3 ? 8 : 0;
-    for (group = 0; group < groups; ++group) {
+    for (group = 0; group < groups; ++group)
+    {
         uint32 words = r_u8(cursor++);
         uint32 first = 0;
-        while (first < words) {
+        while (first < words)
+        {
             uint32 render_cursor = cursor;
             uint32 used = indent, end = first;
-            while (end < words) {
+            while (end < words)
+            {
                 uint32 width = gtmain_text_width(1, cursor + 1);
                 uint32 candidate;
                 if (end != first)
@@ -1714,19 +1877,22 @@ uint32 gtmain_menu_text_layout(uint32 index, uint32 draw, uint32 y, uint32 order
                 cursor += r_u8(cursor) + 1;
                 used = candidate;
             }
-            if (draw) {
+            if (draw)
+            {
                 uint32 slack = 288 - used;
                 sint32 gaps = end - first - 1;
                 uint32 x = indent + 16, word;
                 if (!gaps)
                     gaps = 1;
-                for (word = first; word < end; ++word) {
+                for (word = first; word < end; ++word)
+                {
                     uint32 text = render_cursor + 1;
                     uint32 width = gtmain_text_width(1, text);
                     gtmain_font_text_draw(ordering, x, y, text);
                     x += 4 + width;
                     render_cursor += r_u8(render_cursor) + 1;
-                    if (end != words) {
+                    if (end != words)
+                    {
                         uint32 product = slack * (word - first);
                         sint32 before = (sint32)product / gaps;
                         sint32 after;
@@ -1760,8 +1926,7 @@ uint32 gtmain_menu_text_panel_draw(uint32 ordering, uint32 index)
     gtmain_text_font(1);
     gtmain_text_color(0x808080);
     gtmain_menu_text_layout(index, 1, y, ordering);
-    return gtmain_packet_draw_area(ordering, offset,
-        ((page + 64) << 10) | 8, ((page + 195) << 10) | 0x137);
+    return gtmain_packet_draw_area(ordering, offset, ((page + 64) << 10) | 8, ((page + 195) << 10) | 0x137);
 }
 
 uint32 gtmain_menu_background_draw(uint32 ordering)
@@ -1827,7 +1992,8 @@ uint32 gtmain_packet_line_segment(uint32 ordering, uint32 endpoints, uint32 colo
     address &= ~3;
     previous = second;
     /* Preserve LWL merge lanes before either SWL can alias the source */
-    for (byte = 0; byte <= lane; ++byte) {
+    for (byte = 0; byte <= lane; ++byte)
+    {
         uint32 shift = (3 - lane + byte) * 8;
         uint32 value = r_u8(address + byte);
         previous = (previous & ~((uint32)255 << shift)) | (value << shift);
@@ -1848,7 +2014,8 @@ uint32 gtmain_menu_request_draw(uint32 ordering, uint32 first_text, uint32 secon
     uint32 first, second = 0;
     FUNCTION_MARKER(0x80029740, "GTMAIN.EXE");
     first = gtmain_menu_request_pulse_color(0);
-    if (r_s8(0x8008F88D)) {
+    if (r_s8(0x8008F88D))
+    {
         second = first;
         first = 0;
     }
@@ -1872,13 +2039,15 @@ uint32 gtmain_menu_scroll_tick(void)
     offset = r_s8(0x8008F891);
     line = r_s8(0x8008F88F);
     offset += velocity;
-    if (offset >= 12) {
+    if (offset >= 12)
+    {
         offset = 0;
         velocity = 0;
         ++line;
     }
     upward = offset < -11;
-    if (upward) {
+    if (upward)
+    {
         offset = 0;
         velocity = 0;
         --line;
@@ -1958,7 +2127,8 @@ uint32 gtmain_race_result_hints_draw(uint32 ordering, uint32 first_text, uint32 
     uint32 first, second = 0;
     FUNCTION_MARKER(0x80030A3C, "GTMAIN.EXE");
     first = gtmain_race_choice_highlight(0);
-    if (r_s16(0x800912E0)) {
+    if (r_s16(0x800912E0))
+    {
         second = first;
         first = 0;
     }
@@ -1975,25 +2145,25 @@ uint32 gtmain_race_choice_initialize(void)
     return selected;
 }
 
-uint32 gtmain_menu_result_mode5_run(uint8 flags, sint16 index, uint32 unused, uint32 alternate,
-    uint32 record, uint32 metric, sint16 threshold, uint32 extra, uint8 panel)
+uint32 gtmain_menu_result_mode5_run(uint8 flags, sint16 index, uint32 unused, uint32 alternate, uint32 record, uint32 metric, sint16 threshold, uint32 extra, uint8 panel)
 {
     uint32 second;
     FUNCTION_MARKER(0x80033FF8, "GTMAIN.EXE");
-    if (alternate) {
+    if (alternate)
+    {
         second = record + 56;
         printf((const char *)psx_addr(0x8008CB08, 7));
-    } else {
+    }
+    else
+    {
         second = record + 28;
         printf((const char *)psx_addr(0x8008CB10, 9));
     }
     gtmain_menu_draw_callback_set(0x8009197C);
-    return gtmain_menu_result_panel_run(flags, index, record, second, metric, threshold,
-        extra, 5, 23, panel);
+    return gtmain_menu_result_panel_run(flags, index, record, second, metric, threshold, extra, 5, 23, panel);
 }
 
-uint32 gtmain_menu_reward_title_draw(uint32 ordering, sint32 x, sint32 y, uint32 text,
-    sint32 palette, sint32 intensity, sint32 elapsed)
+uint32 gtmain_menu_reward_title_draw(uint32 ordering, sint32 x, sint32 y, uint32 text, sint32 palette, sint32 intensity, sint32 elapsed)
 {
     uint32 remaining, product, brightness, position, color;
     sint32 quotient;
@@ -2005,7 +2175,8 @@ uint32 gtmain_menu_reward_title_draw(uint32 ordering, sint32 x, sint32 y, uint32
     quotient = (sint32)product / 8;
     brightness = (uint32)intensity - (uint32)quotient;
     position = (uint32)x + remaining * 18;
-    if (palette < 0) {
+    if (palette < 0)
+    {
         uint32 animation = r_u8(0x801D3024);
         palette = r_s8(0x80091A08 + animation);
         color = gtmain_menu_palette_color(palette, (sint32)brightness >> 1);

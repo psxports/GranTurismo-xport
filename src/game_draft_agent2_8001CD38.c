@@ -30,14 +30,11 @@
         remaining -= length;
     } while (segment < count - 1u);
     if (length)
-        fraction = (sint32)(uint32)gtmain_signed_divide64(
-            (sint64)(sint32)remaining * 4096, (sint32)length, 0x8001CE3Cu);
+        fraction = (sint32)(uint32)gtmain_signed_divide64((sint64)(sint32)remaining * 4096, (sint32)length, 0x8001CE3Cu);
     if (fraction < 0)
         fraction = 0;
     else if (fraction >= 4096)
         fraction = 4096;
-    gtmain_vector_lerp(psx_addr(output, 12u),
-        psx_addr(path + (segment << 4) + 8u, 12u),
-        psx_addr(path + (segment << 4) + 24u, 12u), fraction);
+    gtmain_vector_lerp(xport_guest_ref(output), path + (segment << 4) + 8u, path + (segment << 4) + 24u, fraction);
     return output;
 }

@@ -45,12 +45,4 @@ uint32 sub_80038CA0(uint32 draw)
     return sub_8003A438(index);
 }
 
-uint32 sub_80038D54(uint32 callback)
-{
-    uint32 previous;
-    FUNCTION_MARKER(0x80038D54, "GTOS.EXE");
-    previous = r_u32(0x8004FB40);
-    if (!callback) callback = 0x8002C7FC;
-    w_u32(0x8004FB40, callback);
-    return previous;
-}
+

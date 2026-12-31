@@ -9,7 +9,7 @@ uint32 gtmenu_trade_open(void)
     sint32 size;
     sint32 count;
 
-    allocation = gtmenu_heap_alloc(40960);
+    allocation = sub_800452F8(40960);
     if (!allocation) {
         gtmenu_sound_effect(6);
         return 0;
@@ -19,12 +19,12 @@ uint32 gtmenu_trade_open(void)
     count = size == 27560 ? r_s16(payload + 26) : 0;
     if (size != 27560 || !gtmenu_save_payload_valid(payload) ||
         !r_u32(payload + 8) || count <= 0 || count > 100) {
-        gtmain_heap_free(allocation);
+        sub_8004526C(allocation);
         gtmenu_sound_effect(6);
         return 0;
     }
     callback = r_u32(0x800A77B4);
-    gtmenu_memory_fill(0x80080560, 0, 112);
+    sub_8007BD58(0x80080560, 0, 112);
     w_u32(0x800805D0, allocation);
     w_u32(0x800805E0, callback);
     previous_mode = r_u16(0x800A77C4);

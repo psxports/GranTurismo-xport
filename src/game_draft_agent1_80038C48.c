@@ -3,16 +3,12 @@
 
 static void menu_model_transform_initialize(uint32 transform)
 {
-    /* TODO Bind unselected one-argument model initializer 8003D1A8 */
-    (void)gt_draft_unresolved_call(0x8003D1A8u, transform,
-        0u, 0u, 0u, 0u, 0u, 0u, 0u);
+    gtmain_menu_pose_initialize(transform);
 }
 
 static void menu_assets_release(void)
 {
-    /* TODO Bind unselected no-argument menu release 8003A2DC */
-    (void)gt_draft_unresolved_call(0x8003A2DCu,
-        0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
+    gtmain_menu_asset_release();
 }
 
 /* GTMAIN.EXE 80038C48 */

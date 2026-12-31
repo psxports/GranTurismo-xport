@@ -52,11 +52,9 @@ uint32 sub_8002D0C8(uint32 object, uint32 parent)
     uint32 matrix = object + 160u, result;
     FUNCTION_MARKER(0x8002D0C8, "GTOS.EXE");
     sub_80031790(object + 132u, object + 140u);
-    result = gtmain_matrix_transpose((uint8 *)psx_addr(matrix, 18u),
-        (const uint8 *)psx_addr(object + 140u, 18u));
+    result = gtmain_matrix_transpose(matrix, object + 140u);
     if (parent)
-        result = (uint32)gtmain_matrix_multiply((uint8 *)psx_addr(matrix, 18u),
-            (const uint8 *)psx_addr(parent, 20u), (const uint8 *)psx_addr(matrix, 20u));
+        result = (uint32)gtmain_matrix_multiply(matrix, parent, matrix);
     return result;
 }
 

@@ -1,7 +1,5 @@
 #include "batch.h"
-#include <stdio.h>
-#include <string.h>
-#include <sys/stat.h>
+#include "game_cd_mode.h"
 #include "psx_spu.h"
 
 void gtos_cd_stream_start(void)
@@ -44,60 +42,25 @@ failed:
     gt_draft_unresolved_call(0x80030AF8u, r_u8(0x8004F6A6u), response[0], 0u, 0u, 0u, 0u, 0u, 0u);
 }
 
-static CdlLOC gtos_toc[2];
+/* fixed USA v1.0 disc; lead-out followed by track 1 */
+static const CdlLOC gtos_toc[2] = {
+    { 0x65u, 0x34u, 0x27u, 0u },
+    { 0x00u, 0x02u, 0x00u, 0u }
+};
 static uint32 gtos_toc_loaded;
 
-static uint8 gtos_bcd(uint32 value)
-{
-    return (uint8)((value / 10u) * 16u + value % 10u);
-}
+
 
 static void gtos_toc_load(void)
 {
-    FILE *file = NULL;
-    char line[512], name[260], path[512];
-    uint32 track = 0u, minute = 0u, second = 0u, frame = 0u, index = 0u, found = 0u;
-    struct _stat64 info;
-    uint64 sectors;
-    if (gtos_toc_loaded) return;
-    if (fopen_s(&file, "../iso/Gran Turismo (USA) (v1.0).cue", "rb") || !file) goto failed;
-    name[0] = 0;
-    while (fgets(line, sizeof(line), file)) {
-        char *text = line;
-        while (*text == ' ' || *text == '\t') ++text;
-        if (!strncmp(text, "FILE \"", 6u)) {
-            char *end = strchr(text + 6u, '"');
-            size_t length = end ? (size_t)(end - text - 6u) : sizeof(name);
-            if (length >= sizeof(name)) { fclose(file); goto failed; }
-            memcpy(name, text + 6u, length);
-            name[length] = 0;
-        } else if (!strncmp(text, "TRACK ", 6u)) {
-            char mode[32];
-            if (sscanf_s(text, "TRACK %u %31s", &track, mode, (unsigned)sizeof(mode)) != 2 ||
-                track != 1u || strcmp(mode, "MODE2/2352")) { fclose(file); goto failed; }
-        } else if (sscanf_s(text, "INDEX %u %u:%u:%u", &index, &minute, &second, &frame) == 4 && index == 1u) {
-            if (track != 1u || second >= 60u || frame >= 75u) { fclose(file); goto failed; }
-            found = 1u;
-        }
+    if (gtos_toc_loaded) {
+        return;
     }
-    fclose(file);
-    if (!found || !name[0] || sprintf_s(path, sizeof(path), "../iso/%s", name) < 0 || _stat64(path, &info)) goto failed;
-    if (info.st_size <= 0 || info.st_size % 2352) goto failed;
-    sectors = (uint64)info.st_size / 2352u + 150u;
-    if (sectors / 4500u >= 100u) goto failed;
-    gtos_toc[0].minute = gtos_bcd((uint32)(sectors / 4500u));
-    gtos_toc[0].second = gtos_bcd((uint32)(sectors / 75u % 60u));
-    gtos_toc[0].sector = gtos_bcd((uint32)(sectors % 75u));
-    sectors = (minute * 60u + second) * 75u + frame + 150u;
-    gtos_toc[1].minute = gtos_bcd((uint32)(sectors / 4500u));
-    gtos_toc[1].second = gtos_bcd((uint32)(sectors / 75u % 60u));
-    gtos_toc[1].sector = gtos_bcd((uint32)(sectors % 75u));
-    if (!CdSetToc(gtos_toc, 1)) goto failed;
+    if (!CdSetToc(gtos_toc, 1)) {
+        gt_draft_unresolved_call(0x8002FC7Cu, 19u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
+        return;
+    }
     gtos_toc_loaded = 1u;
-    return;
-failed:
-    /* TODO Support other CUE layouts when another disc is selected */
-    gt_draft_unresolved_call(0x8002FC7Cu, 19u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
 }
 
 void gt_project_disc_toc_bind(void)
@@ -210,16 +173,23 @@ uint32 gtos_cd_dispatch(void)
     return state;
 }
 
-uint32 sub_8002AE2C(uint32 mode)
+uint32 gt_cd_mode_set(uint32 mode, uint32 cache_address)
 {
     uint32 changed;
-    FUNCTION_MARKER(0x8002AE2C, "GTOS.EXE");
-    changed = (r_u8(0x8004F6AC) ^ mode) & 0x80;
-    w_u8(0x8004F6AC, mode);
-    if (!changed) return 0;
-    CdControlBPSX(CdlSetmode, (uint8 *)psx_addr(0x8004F6AC, 1), NULL);
+    changed = (r_u8(cache_address) ^ mode) & 0x80;
+    w_u8(cache_address, mode);
+    if (!changed) {
+        return 0;
+    }
+    CdControlBPSX(CdlSetmode, (uint8 *)psx_addr(cache_address, 1), NULL);
     VSync(0);
     return (uint32)VSync(3);
+}
+
+uint32 sub_8002AE2C(uint32 mode)
+{
+    FUNCTION_MARKER(0x8002AE2C, "GTOS.EXE");
+    return gt_cd_mode_set(mode, 0x8004F6AC);
 }
 
 void gtos_cd_movie_mode(void)

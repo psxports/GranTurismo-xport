@@ -1,5 +1,7 @@
 #include "batch.h"
+#include "game_native_assets.h"
 #include <string.h>
+#include <stdlib.h>
 
 uint32 sub_80019AB4(void)
 {
@@ -47,28 +49,42 @@ void gtos_music_prepare(uint32 name_index, uint32 repeat)
     w_u32(0x8007A164u, start);
 }
 
+/* native DATA lookup retains the original stream sector publication */
+sint32 sub_80029CF8(void)
+{
+    uint32 sector;
+    if (gtos_native_file_location(0x8004C880, &sector)) {
+        gt_draft_unresolved_call(0x80029CF8, 0x8004C880, 0, 0, 0, 0, 0, 0, 0);
+        abort();
+    }
+    w_u32(0x8004F6B0, sector);
+    return (sint32)sector;
+}
+
+/* native music metadata uses the existing configuration resolver */
+uint32 sub_80029D78(void)
+{
+    uint32 path, sector;
+    w_u16(0x1F801DAA, r_u16(0x1F801DAA) | 1);
+    if (!r_s16(0x801B16D2)) {
+        return 0;
+    }
+    path = sub_80041010(0x8004CB10);
+    if (!path) {
+        w_u32(0x80073AC0, 2);
+    }
+    if (!path || gtos_native_file_location(path, &sector)) {
+        gt_draft_unresolved_call(0x80029D78, path, 0, 0, 0, 0, 0, 0, 0);
+        abort();
+    }
+    w_u32(0x8004F6B4, sector);
+    return sector;
+}
+
+/* keep the existing native bootstrap interface */
 void gtos_music_location_init(void)
 {
-    uint32 entry = r_u32(0x801B1704u), path = 0u;
-    CdlFILE file;
-    w_u16(0x1F801DAAu, r_u16(0x1F801DAAu) | 1u);
-    if (!(sint16)r_u16(0x801B16D2u)) return;
-    while (r_u8(entry)) {
-        uint32 length = 0u;
-        while (r_u8(entry + length)) ++length;
-        if (length > 10u && !memcmp(psx_addr(entry, 11u), "music.file=", 11u)) {
-            path = entry + 11u;
-            break;
-        }
-        entry += length + 1u;
-    }
-    if (!path || !CdSearchFile(&file, (const char *)psx_addr(path, 1u))) {
-        w_u32(0x80073AC0u, 2u);
-        gt_draft_unresolved_call(0x80029D78u, path, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
-        return;
-    }
-    w_u32(0x80073AC0u, 0u);
-    w_u32(0x8004F6B4u, (uint32)CdPosToInt(&file.pos));
+    (void)sub_80029D78();
 }
 
 static void gtos_saved_defaults(uint32 destination)
@@ -83,22 +99,15 @@ static void gtos_saved_defaults(uint32 destination)
 void gtos_resources_init(void)
 {
     size_t size = 0u;
-    CdlFILE stream;
     w_u8(0x80081795u, 0u);
     gtos_saved_defaults(0x80081722u);
     gtos_saved_defaults(0x8008174Bu);
-    if (!xport_cd_file_read(0x8004B2E0u, "DATA", 0x801B16C0u, 0x4000u, &size)) {
+    if (!gt_native_disc_read_guest(0x8004B2E0u, 0x801B16C0u, 0x4000u, &size)) {
         w_u32(0x80073AC0u, 5u);
         gt_draft_unresolved_call(0x80029DD4u, 0x8004B2E0u, 0x801B16C0u, 0x4000u, 0u, 0u, 0u, 0u, 0u);
         return;
     }
     w_u32(0x80073AC0u, 0u);
     gt_resource_relocate(0x801B16C0u);
-    /* Resolve the actual stream location from the mounted original disc */
-    if (!CdSearchFile(&stream, "stream.dat")) {
-        w_u32(0x80073AC0u, 2u);
-        gt_draft_unresolved_call(0x80029CF8u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
-        return;
-    }
-    w_u32(0x8004F6B0u, (uint32)CdPosToInt(&stream.pos));
+    (void)sub_80029CF8();
 }

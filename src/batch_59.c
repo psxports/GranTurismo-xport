@@ -1,3 +1,4 @@
+#include "game_frame_wait.h"
 #include "batch.h"
 
 void sub_8002FCD0(uint32 draw)
@@ -27,11 +28,8 @@ void sub_8002B224(void)
 
 void sub_80038CE0(void)
 {
-    uint32 frames;
     FUNCTION_MARKER(0x80038CE0, "GTOS.EXE");
-    frames = r_u32(0x8007A144);
-    if (frames == 1) VSync(0);
-    else if (frames) VSync(r_s32(0x8007A144));
+    gt_frame_wait(0x8007A144);
 }
 
 void sub_80038D2C(uint32 index)

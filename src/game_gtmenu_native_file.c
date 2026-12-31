@@ -1,10 +1,13 @@
 #include "batch.h"
+#include "game_native_assets.h"
 #include <string.h>
 
 uint32 sub_80035E34(uint32 name, uint32 destination, uint32 requested_bytes, uint32 decoded_bytes)
 {
     GT_LOCAL_STACK_FRAME frame = gtmenu_local_stack_push(128, 0x80035E34);
     char path[128];
+    const GT_NATIVE_DISC_FILE *asset;
+    FILE *stream = NULL;
     size_t file_size, read_size;
     uint32 allocation_size, input_bytes, index, result = 0;
     uint8 *compressed = NULL;
@@ -20,7 +23,8 @@ uint32 sub_80035E34(uint32 name, uint32 destination, uint32 requested_bytes, uin
         w_u32(0x8007B630, 78);
         goto finish;
     }
-    if (!xport_cd_file_size_native(path, "DATA", &file_size)) {
+    asset = gt_native_disc_find_path(path);
+    if (!asset || !xport_file_size(asset->path, &file_size)) {
         w_u32(0x8007B630, 2);
         goto finish;
     }
@@ -30,7 +34,7 @@ uint32 sub_80035E34(uint32 name, uint32 destination, uint32 requested_bytes, uin
     }
     allocation_size = requested_bytes ? requested_bytes : decoded_bytes ? decoded_bytes : file_size;
     if (!destination) {
-        destination = gtmenu_heap_alloc(allocation_size);
+        destination = sub_800452F8(allocation_size);
         if (!destination) {
             w_u32(0x8007B630, 12);
             goto finish;
@@ -39,9 +43,11 @@ uint32 sub_80035E34(uint32 name, uint32 destination, uint32 requested_bytes, uin
     }
     input_bytes = allocation_size < file_size ? allocation_size : file_size;
     w_u32(0x8007B630, 5);
+    stream = xport_fopen(asset->path, "rb");
+    if (!stream) goto finish;
     if (!decoded_bytes) {
-        ok = xport_cd_file_read(frame.address, "DATA", destination, input_bytes, &read_size);
-        ok = ok && read_size == input_bytes;
+        read_size = xport_fread(psx_addr(destination, input_bytes), 1, input_bytes, stream);
+        ok = read_size == input_bytes && !ferror(stream);
     } else {
         uint32 input_capacity = (input_bytes + 7) & ~3;
         uint8 *output;
@@ -56,8 +62,8 @@ uint32 sub_80035E34(uint32 name, uint32 destination, uint32 requested_bytes, uin
             }
             /* provide bounded alignment lookahead for the existing word decoder */
             memset(compressed, 0, input_capacity);
-            ok = xport_cd_file_read_native(path, "DATA", compressed, input_bytes, &read_size);
-            ok = ok && read_size == input_bytes;
+            read_size = xport_fread(compressed, 1, input_bytes, stream);
+            ok = read_size == input_bytes && !ferror(stream);
             if (ok)
                 gtmain_lz_decode(output, decoded_bytes, compressed, input_capacity, decoded_bytes);
         }
@@ -69,8 +75,9 @@ uint32 sub_80035E34(uint32 name, uint32 destination, uint32 requested_bytes, uin
         allocated = 0;
     }
 finish:
+    if (stream) fclose(stream);
     free(compressed);
-    if (allocated) gtmain_heap_free(destination);
+    if (allocated) sub_8004526C(destination);
     gtmenu_local_stack_pop(frame);
     return result;
 }
@@ -81,6 +88,6 @@ uint32 sub_80030AEC(uint32 name, uint32 destination, uint32 requested_bytes, uin
     for (;;) {
         result = sub_80035E34(name, destination, requested_bytes, decoded_bytes);
         if (result || r_u32(0x8007B630) == 12) return result;
-        gtend_runtime_noop();
+        gt_draft_failure("Required GTMENU DATA file", name);
     }
 }

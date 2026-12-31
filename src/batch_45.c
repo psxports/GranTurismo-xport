@@ -41,7 +41,7 @@ void sub_8003CBE0(void)
 {
     FUNCTION_MARKER(0x8003CBE0, "GTOS.EXE");
     if (r_u32(0x80073734u)) return;
-    SpuInit();
+    gt_native_spu_init();
     w_u16(0x1F801D80u, 0x3FFFu);
     w_u16(0x1F801D82u, 0x3FFFu);
     sub_8003B9D8(0u);
@@ -160,5 +160,5 @@ void sub_8003CF40(void)
         sub_8003CD40(0u, 0u, 0u);
         gtend_sound_reverb_enable(0u);
     }
-    SpuQuit();
+    gtos_spu_shutdown();
 }

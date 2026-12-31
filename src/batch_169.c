@@ -30,7 +30,7 @@ uint32 sub_800190C8(uint32 state)
         garage = payload + 12;
         if (gtmenu_save_payload_valid(payload)) {
             gtmenu_save_record_ids_decode(r_u32(0x80081F70) + 512);
-            gtmenu_memory_copy(state + (uint32)player * 11080 + 36, garage, 11080);
+            gtend_memory_copy(state + (uint32)player * 11080 + 36, garage, 11080);
             phase = 0;
             if (!r_s16(garage + 14)) {
                 phase = 1;

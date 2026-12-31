@@ -1,5 +1,7 @@
+#include "game_temp.h"
 #include "game_first2_registry.h"
 #include "game_draft_registry.h"
+#include "game_frame_run.h"
 #include <string.h>
 
 static void frame_tables_publish(uint32 *first, uint32 *second, uint32 count)
@@ -21,30 +23,20 @@ uint8 *gtmain_frame_context_get(void)
     return (uint8 *)psx_addr(r_u32(0x800C0098u), 40u);
 }
 
-static void frame_context_publish(uint8 *context)
+static uint32 frame_context_address(uint8 *context)
 {
-    uintptr_t base = (uintptr_t)DRAM, address = (uintptr_t)context;
-    if (!context || address < base || address - base > PSX_DRAM_SIZE - 40u)
-        gt_draft_failure("GTMAIN frame context outside DRAM", 0x800C0098u);
-    w_u32(0x800C0098u, 0x80000000u + (uint32)(address - base));
+    uintptr base = (uintptr)DRAM, address = (uintptr)context;
+    if (!context || address < base || address - base > PSX_DRAM_SIZE - 40) {
+        gt_draft_failure("GTMAIN frame context outside DRAM", 0x800C0098);
+    }
+    return 0x80000000u + (uint32)(address - base);
 }
 
-static void frame_event_install(uint32 *event)
-{
-    gtmain_native_frame_callback_insert(event);
-}
 
-static void frame_event_remove(uint32 *event)
-{
-    gtmain_native_frame_callback_remove(event);
-}
 
-static uint32 frame_context_word(const uint8 *context, uint32 offset)
-{
-    uint32 value;
-    memcpy(&value, context + offset, sizeof(value));
-    return value;
-}
+
+
+
 
 static sint32 frame_callback(uint32 token, uint32 argument)
 {
@@ -99,12 +91,12 @@ static sint32 frame_status_callback(uint32 token)
 /* GTMAIN.EXE 80078914 */
 /* Original: GTMAIN.EXE:sub_80078914. */ void gtmain_font_texture_upload(uint32 destination, sint32 page, const uint8 *data)
 {
-    uint32 pixels[8192], value;
+    uint32 *pixels = gt_temp_acquire(32768), value;
     uint32 bits = (uint32)page, x = (bits & 15u) << 6, y = (bits >> 4) << 8;
     PSX_RECT rectangle = {(sint16)x, (sint16)y, 64, 256};
     uint8 *decoded;
     DrawSync(0);
-    decoded = gtmain_lz_decode((uint8 *)pixels, sizeof(pixels), data, 32768u, 32768);
+    decoded = gtmain_lz_decode((uint8 *)pixels, 32768u, data, 32768u, 32768);
     LoadImagePSX(&rectangle, (uint32 *)decoded);
     memset(psx_addr(destination, 32u), 0, 32u);
     w_u16(destination + 8u, (uint16)((x >> 4) | (y << 6)));
@@ -117,6 +109,7 @@ static sint32 frame_status_callback(uint32 token)
     w_u8(destination + 13u, 128u);
     w_u8(destination + 14u, 128u);
     DrawSync(0);
+    gt_temp_release(pixels);
 }
 
 /* GTMAIN.EXE 8006F078 */
@@ -130,13 +123,21 @@ static sint32 frame_status_callback(uint32 token)
 /* GTMAIN.EXE 80070240 */
 /* Original: GTMAIN.EXE:sub_80070240. */ uint32 gtmain_ordering_clear(uint32 index)
 {
-    uint32 table = r_u32(0x800C00E4u + 4u * index);
-    uint32 count = r_u32(0x800C00F0u), node;
+    return gt_ordering_clear_guest(index, 0x800C00E4, 0x800C00F0,
+        0x800C00E0, 0x800B2574, 0x800B2560, 0x80070240);
+}
+
+uint32 gt_ordering_clear_guest(uint32 index, uint32 table_slots,
+    uint32 count_slot, uint32 head_slot, uint32 header_address,
+    uint32 header_target, uint32 owner)
+{
+    uint32 table = r_u32(table_slots + 4u * index);
+    uint32 count = r_u32(count_slot), node;
     uint32 result = table;
-    if (count > 0x80000u) gt_draft_failure("Native ordering table extent", 0x80070240u);
+    if (count > 0x80000u) gt_draft_failure("Native ordering table extent", owner);
     ClearOTagRNativePSX((uint32 *)psx_addr(table, count ? count * 4u : 4u),
-        (sint32)count, 0x800B2574u, 0x800B2560u);
-    node = r_u32(0x800C00E0u);
+        (sint32)count, header_address, header_target);
+    node = r_u32(head_slot);
     while (node) {
         w_u32(node + 24u, r_u32(node + 16u + 4u * index));
         node = r_u32(node + 4u);
@@ -201,55 +202,127 @@ static sint32 frame_status_callback(uint32 token)
     if (!r_u32(0x800BFF70u)) gtmain_display_mask(1u);
 }
 
-/* GTMAIN.EXE 8006F174 */
-/* Original: GTMAIN.EXE:sub_8006F174. */ sint32 gtmain_frame_run(uint8 *context)
+static void main_frame_begin(void)
 {
-    uint32 event[4], callback = frame_context_word(context, 0u);
+    (void)gtmain_frame_display_begin();
+}
+
+static void main_frame_prepare(void)
+{
+    (void)gtmain_frame_prepare(0);
+}
+
+static void main_frame_swap(void)
+{
+    gtmain_frame_swap(0);
+}
+
+static void main_frame_submit(void)
+{
+    gtmain_frame_submit(1);
+}
+
+static void main_frame_dispatch(uint32 callback)
+{
+    (void)frame_callback(callback, 0);
+}
+
+static const GT_FRAME_RUN_PROFILE main_frame_profile = {
+    0x800C0098, 0x800C0094, 0x800C0090, 0x800C009C, 0x800BFF74,
+    0x8006F11C, 0x8006F124, 0x8006F174,
+    gt_local_stack_push, gt_local_stack_pop,
+    gtmain_frame_callback_insert, gtmain_frame_callback_remove,
+    main_frame_begin, main_frame_prepare, main_frame_swap, main_frame_submit,
+    main_frame_dispatch, frame_status_callback
+};
+
+sint32 gt_frame_run_with(uint32 descriptor, const GT_FRAME_RUN_PROFILE *profile)
+{
+    GT_LOCAL_STACK_FRAME frame = profile->push(0x38, profile->owner);
+    uint32 node = frame.address + 0x10;
+    uint32 callback = r_u32(descriptor);
     sint32 result;
-    frame_context_publish(context);
-    w_u32(0x800C0094u, 0u);
-    w_u32(0x800C0090u, callback ? callback : 0x8006F11Cu);
-    w_u32(0x800C009Cu, 0u);
-    event[2] = 0x8006F124u;
-    event[3] = 0u;
-    frame_event_install(event);
+    w_u32(profile->descriptor_slot, descriptor);
+    w_u32(profile->frame_slot, 0);
+    w_u32(profile->callback_slot, callback ? callback : profile->fallback);
+    w_u32(profile->tick_slot, 0);
+    w_u32(node + 8, profile->vblank);
+    w_u32(node + 12, 0);
+    profile->insert(node);
     VSync(0);
-    gtmain_frame_display_begin();
+    profile->begin();
     for (;;) {
-        callback = frame_context_word(context, 4u);
-        if (callback) frame_callback(callback, 0u);
-        if (!context[38]) gtmain_frame_prepare(0u);
-        callback = frame_context_word(context, 8u);
-        if (callback) frame_callback(callback, 0u);
-        callback = frame_context_word(context, 12u);
-        if (callback) { result = frame_status_callback(callback); if (result) break; }
-        callback = frame_context_word(context, 16u);
-        if (callback) frame_callback(callback, 0u);
-        if (!context[36]) DrawSync(0);
-        callback = frame_context_word(context, 20u);
-        if (callback) frame_callback(callback, 0u);
-        {
-            sint32 required = (sint32)r_u32(0x800BFF74u);
-            while ((sint32)r_u32(0x800C009Cu) < required) VSync(-1);
+        callback = r_u32(descriptor + 4);
+        if (callback) {
+            profile->dispatch(callback);
         }
-        if (context[37]) {
-            w_u32(0x800C009Cu, 0u);
-            while (!r_u32(0x800C009Cu)) {
-                callback = frame_context_word(context, 24u);
-                if (callback) frame_callback(callback, 0u);
+        if (!r_u8(descriptor + 38)) {
+            profile->prepare();
+        }
+        callback = r_u32(descriptor + 8);
+        if (callback) {
+            profile->dispatch(callback);
+        }
+        callback = r_u32(descriptor + 12);
+        if (callback) {
+            result = profile->status(callback);
+            if (result) {
+                break;
+            }
+        }
+        callback = r_u32(descriptor + 16);
+        if (callback) {
+            profile->dispatch(callback);
+        }
+        if (!r_u8(descriptor + 36)) {
+            DrawSync(0);
+        }
+        callback = r_u32(descriptor + 20);
+        if (callback) {
+            profile->dispatch(callback);
+        }
+        {
+            sint32 required = r_s32(profile->minimum_slot);
+            while (r_s32(profile->tick_slot) < required) {
                 VSync(-1);
             }
         }
-        w_u32(0x800C009Cu, 0u);
-        if (context[36]) ResetGraph(1);
-        callback = frame_context_word(context, 28u);
-        if (callback) frame_callback(callback, 0u);
-        gtmain_frame_swap(0u);
-        callback = frame_context_word(context, 32u);
-        if (callback) frame_callback(callback, 0u);
-        if (!context[38]) gtmain_frame_submit(1u);
+        if (r_u8(descriptor + 37)) {
+            w_u32(profile->tick_slot, 0);
+            while (!r_u32(profile->tick_slot)) {
+                callback = r_u32(descriptor + 24);
+                if (callback) {
+                    profile->dispatch(callback);
+                }
+                VSync(-1);
+            }
+        }
+        w_u32(profile->tick_slot, 0);
+        if (r_u8(descriptor + 36)) {
+            ResetGraph(1);
+        }
+        callback = r_u32(descriptor + 28);
+        if (callback) {
+            profile->dispatch(callback);
+        }
+        profile->swap();
+        callback = r_u32(descriptor + 32);
+        if (callback) {
+            profile->dispatch(callback);
+        }
+        if (!r_u8(descriptor + 38)) {
+            profile->submit();
+        }
     }
     DrawSync(0);
-    frame_event_remove(event);
+    profile->remove(node);
+    profile->pop(frame);
     return result;
+}
+
+/* GTMAIN.EXE 8006F174 */
+/* Original: GTMAIN.EXE:sub_8006F174. */ sint32 gtmain_frame_run(uint8 *context)
+{
+    FUNCTION_MARKER(0x8006F174, "GTMAIN.EXE");
+    return gt_frame_run_with(frame_context_address(context), &main_frame_profile);
 }

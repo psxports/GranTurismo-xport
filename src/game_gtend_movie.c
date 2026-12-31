@@ -1,3 +1,4 @@
+#include "game_temp.h"
 #include "batch.h"
 #include "psx_mdec.h"
 
@@ -32,8 +33,8 @@ uint32 gtend_render_enable(uint8 clip)
 
 uint32 gtend_render_tick(void)
 {
-    uint8 rgb[256 * 160 * 3];
-    uint32 pixels[256 * 160 / 2];
+    uint8 *rgb;
+    uint32 *pixels;
     XportFmvFrame frame;
     PSX_RECT rectangle;
     sint32 delay, status;
@@ -45,7 +46,9 @@ uint32 gtend_render_tick(void)
         if (delay == 1) gtend_movie_start();
         return 0;
     }
-    status = xport_fmv_next(rgb, sizeof(rgb), &frame);
+    rgb = gt_temp_acquire(256 * 160 * 5);
+    pixels = (uint32 *)(rgb + 256 * 160 * 3);
+    status = xport_fmv_next(rgb, 256 * 160 * 3, &frame);
     if (status == 1) {
         if (frame.width != 256 || frame.height != 160)
             gt_draft_failure("GTEND movie geometry", frame.number);
@@ -66,6 +69,7 @@ uint32 gtend_render_tick(void)
         gtend_frame_tick();
     } else if (status != 0 && status != 2)
         gt_draft_failure("GTEND movie frame", 9);
+    gt_temp_release(rgb);
     result = VSync(-1);
     w_u32(0x800589F8, result);
     return result;

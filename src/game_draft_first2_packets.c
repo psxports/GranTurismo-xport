@@ -1,3 +1,4 @@
+#include "game_render_list.h"
 #include "game_first2_registry.h"
 #include "xport_trace.h"
 
@@ -184,24 +185,36 @@ uint32 gtmain_packet_sprite(uint32 ordering_link, uint32 xy, uint32 uv_clut, uin
     return packet;
 }
 
+uint32 gt_packet_buffers_publish(uint32 first, uint32 second, uint32 bytes, uint32 slots)
+{
+    w_u32(slots, first); w_u32((slots + 4u), second); w_u32((slots - 16u), bytes);
+    return slots;
+}
+
 /* Original: GTMAIN.EXE:sub_8006F0A0. */ uint32 gtmain_packet_buffers(uint32 first, uint32 second, uint32 bytes)
 {
-    w_u32(0x800BFE58u, first); w_u32(0x800BFE5Cu, second); w_u32(0x800BFE48u, bytes);
-    return 0x800BFE58u;
+    FUNCTION_MARKER(0x8006F0A0, "GTMAIN.EXE");
+    return gt_packet_buffers_publish(first, second, bytes, 0x800BFE58);
 }
 
 /* Original: GTMAIN.EXE:sub_8006F0D0. */ sint32 gtmain_draw_background(uint8 enabled, uint8 red, uint8 green, uint8 blue)
 {
-    uint32 index;
-    for (index = 0u; index < 2u; ++index)
-    {
-        uint32 draw = 0x800BFE70u + index * 92u;
-        w_u8(draw + 88u, enabled); w_u8(draw + 89u, red); w_u8(draw + 90u, green); w_u8(draw + 91u, blue);
-    }
-    return 0;
+    FUNCTION_MARKER(0x8006F0D0, "GTMAIN.EXE");
+    return gt_draw_background(0x800BFE70, enabled, red, green, blue);
 }
 
 /* Original: GTMAIN.EXE:sub_80030AE4. */ uint32 gtmain_race_screen_rectangle(uint32 ordering_link)
 {
     return gtmain_packet_rectangle(ordering_link, 0x800912F4u, 0u);
+}
+
+uint32 gt_draw_background(uint32 context, uint8 enabled, uint8 red, uint8 green, uint8 blue)
+{
+    uint32 index;
+    for (index = 0u; index < 2u; ++index)
+    {
+        uint32 draw = context + index * 92u;
+        w_u8(draw + 88u, enabled); w_u8(draw + 89u, red); w_u8(draw + 90u, green); w_u8(draw + 91u, blue);
+    }
+    return 0;
 }

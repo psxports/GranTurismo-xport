@@ -1,3 +1,5 @@
+#include "game_temp.h"
+#include "game_font_texture.h"
 #include "batch.h"
 
 uint32 sub_8002F2D8(uint32 first, uint32 second, uint32 count)
@@ -54,13 +56,18 @@ uint32 sub_8002A0F0(uint32 first, uint32 second, uint32 count)
 
 uint32 sub_80030F48(uint32 font, uint32 page, uint32 resource)
 {
-    uint32 pixels[8192];
+    FUNCTION_MARKER(0x80030F48, "GTOS.EXE");
+    return gt_font_texture_initialize(font, page, resource);
+}
+
+uint32 gt_font_texture_initialize(uint32 font, uint32 page, uint32 resource)
+{
+    uint32 *pixels = gt_temp_acquire(32768), result;
     PSX_RECT rectangle;
     uint32 x, y, flags;
     size_t available;
     const uint8 *source;
     uint8 *decoded;
-    FUNCTION_MARKER(0x80030F48, "GTOS.EXE");
     x = (page & 15) << 6;
     y = (page >> 4) << 8;
     rectangle.x = (sint16)x;
@@ -69,7 +76,7 @@ uint32 sub_80030F48(uint32 font, uint32 page, uint32 resource)
     rectangle.h = 256;
     DrawSync(0);
     source = (const uint8 *)psx_addr_available(resource, &available);
-    decoded = gtmain_lz_decode((uint8 *)pixels, sizeof(pixels), source, (uint32)available, 32768);
+    decoded = gtmain_lz_decode((uint8 *)pixels, 32768u, source, (uint32)available, 32768);
     LoadImagePSX(&rectangle, (uint32 *)decoded);
     sub_8007BD58(font, 0, 32);
     w_u16(font + 8, (x >> 4) | (y << 6));
@@ -80,5 +87,7 @@ uint32 sub_80030F48(uint32 font, uint32 page, uint32 resource)
     w_u32(font + 8, flags);
     w_u16(font + 12, 0x8080);
     w_u8(font + 14, 0x80);
-    return DrawSync(0);
+    result = DrawSync(0);
+    gt_temp_release(pixels);
+    return result;
 }

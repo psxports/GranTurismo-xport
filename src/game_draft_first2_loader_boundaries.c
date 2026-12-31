@@ -1,23 +1,12 @@
-#include "game_first2_registry.h"
-#include "game_draft_registry.h"
-#include "game_local_stack.h"
-#include <stdlib.h>
+#include "batch.h"
+#include "game_native_policy.h"
 
-static uint32 loader_exec_thunk_missing(uint32 executable, uint32 argument,
-                                        uint32 copied_code, uint32 copied_size)
+uint32 gtmain_loader_exec_image(uint32 executable)
 {
-    /* TODO Bind the native owner of the original copied BIOS Exec thunk */
-    (void)executable; (void)argument; (void)copied_code; (void)copied_size;
-    gt_draft_failure("TODO native copied Exec thunk 8006A2B0", 0x8006A334u);
-    abort();
-}
-
-/* Original: GTMAIN.EXE:sub_8006A334. */ uint32 gtmain_loader_exec_image(uint32 executable)
-{
-    uint32 copied_code = gt_local_stack_workspace(0x2400u, 256u, 0x8006A334u);
     uint32 argument;
-    EnterCriticalSectionPSX(); FlushCache();
-    gtmain_memory_copy(copied_code, 0x8006A2B0u, 256u);
+    FUNCTION_MARKER(0x8006A334u, "GTMAIN.EXE");
+    (void)EnterCriticalSectionPSX();
+    FlushCache();
     argument = r_u32(0x8009997Cu);
-    return loader_exec_thunk_missing(executable, argument, copied_code, 256u);
+    return sub_8006A2B0(executable, argument);
 }

@@ -6,18 +6,12 @@
 
 static void menu_status_asset_cleanup(void)
 {
-    /* TODO Bind unrecorded original menu asset cleanup */
-    (void)gt_draft_unresolved_call(0x8003A2DCu, 0, 0, 0, 0, 0, 0, 0, 0);
+    gtmain_menu_asset_release();
 }
 
 uint32 gt_draft_8002C894(uint32 a0, uint32 a1, uint32 a2, uint32 a3, uint32 a4, uint32 a5, uint32 a6, uint32 a7)
 {
-    char buffer[8192];
-    uint32 address = gt_draft_buffer_address(buffer, sizeof(buffer));
-    gt_draft_unresolved_call(0x80070598u, address, 0x8008FB5Cu, 0, 0, 0, 0, 0, 0);
-    uint32 result = gt_draft_unresolved_call(0x800705F4u, address, 0x7C01A0u, 0xFFFFFFFFu, 0x6201A0u, 0xFFFFFFFFu, 0, 0, 0);
-    gt_draft_buffer_release(address);
-    return result;
+    return gtmain_race_icons_load();
 }
 
 uint32 gt_draft_8002C944(uint32 a0, uint32 a1, uint32 a2, uint32 a3, uint32 a4, uint32 a5, uint32 a6, uint32 a7)

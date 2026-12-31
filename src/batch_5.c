@@ -1,3 +1,6 @@
+#include "game_format.h"
+#include "batch.h"
+#include "game_runtime_finalize.h"
 #include "game_first2_registry.h"
 #include "game_draft_registry.h"
 #include "game_local_stack.h"
@@ -45,45 +48,57 @@ uint32 gtmain_menu_category_draw(uint32 ordering, uint32 selector, sint32 x, sin
     sint32 brightness, tile, width;
     uint32 color, row_y = (uint32)y, records, sprites, sprite, uv, dimensions, page, packed;
     FUNCTION_MARKER(0x8004B2FC, "GTMAIN.EXE");
-    (void)selection_style;
     phase = r_s8(0x80091B41);
     selected = r_s8(selector + 13);
     spacing = r_s8(selector + 12);
     color = gtmain_menu_palette_color(2, (sint32)((uint32)intensity * (uint32)phase));
-    if (selected && (active & 1)) gtmain_packet_triangle_up(ordering, x, (sint32)((uint32)y - 8), color);
+    if (selected && (active & 1))
+        gtmain_packet_triangle_up(ordering, x, (sint32)((uint32)y - 8), color);
     total = r_s8(selector);
     visible = r_s8(selector + 1);
-    if (visible < total - selected) {
-        if (active) gtmain_packet_triangle_down(ordering, x,
-            (sint32)((uint32)y + (uint32)spacing * (uint32)visible + 8), color);
-    } else visible = total - selected;
+    if (visible < total - selected)
+    {
+        if (active)
+            gtmain_packet_triangle_down(ordering, x, (sint32)((uint32)y + (uint32)spacing * (uint32)visible + 8), color);
+    }
+    else
+        visible = total - selected;
     row = selected;
     gtmain_packet_page(ordering, 544);
     previous = r_s8(selector + 14);
     end = selected + visible;
-    if (selected != previous) {
+    if (selected != previous)
+    {
         w_u8(selector + 15, previous < selected ? 3 : 4);
         w_u8(selector + 16, 8);
     }
-    if (r_s8(selector + 15)) {
+    if (r_s8(selector + 15))
+    {
         timer = r_u8(selector + 16) - 1;
         w_u8(selector + 16, timer);
         timer = (sint8)timer;
-        if (timer <= 0) {
+        if (timer <= 0)
+        {
             w_u8(selector + 15, 0);
             w_u8(selector + 16, 0);
-        } else {
+        }
+        else
+        {
             phase = r_s8(selector + 15);
-            if (phase == 3) {
+            if (phase == 3)
+            {
                 row_y -= (uint32)(spacing * (8 - timer) / 8);
                 --row;
                 fade_in = row;
                 fade_out = row + r_s8(selector + 1);
-            } else if (phase == 4) {
+            }
+            else if (phase == 4)
+            {
                 row_y -= (uint32)(spacing * timer / 8);
                 total = r_s8(selector);
                 ++end;
-                if (total < end) end = total;
+                if (total < end)
+                    end = total;
                 fade_out = row;
                 fade_in = row + r_s8(selector + 1);
             }
@@ -91,17 +106,25 @@ uint32 gtmain_menu_category_draw(uint32 ordering, uint32 selector, sint32 x, sin
     }
     records = r_u32(selector + 4) + (uint32)row * 3;
     sprites = r_u32(selector + 8);
-    while (row < end) {
+    while (row < end)
+    {
         phase = r_s8(selector + 15);
         brightness = intensity >> 1;
-        if (phase) {
-            if (row == fade_in) brightness = r_s8(selector + 16) * 16;
-            else if (row == fade_out) brightness = 128 - r_s8(selector + 16) * 16;
+        if (phase)
+        {
+            if (row == fade_in)
+                brightness = r_s8(selector + 16) * 16;
+            else if (row == fade_out)
+                brightness = 128 - r_s8(selector + 16) * 16;
         }
-        if (row == selected) {
-            if (active) brightness = gtmain_menu_pulse_component(0, brightness);
+        if (row == selected)
+        {
+            if (active)
+                brightness = gtmain_menu_pulse_component(0, brightness);
             tile = r_s8(records);
-        } else tile = r_s8(records + 1);
+        }
+        else
+            tile = r_s8(records + 1);
         color = (uint32)brightness & 255;
         color |= (color << 8) | (color << 16) | 0x01000000;
         packed = row_y << 16;
@@ -202,7 +225,8 @@ uint32 gtmain_menu_dropdown_list_row(uint32 ordering, uint32 record, sint32 x, s
     gtmain_menu_text_draw(ordering, (sint32)((uint32)x + 2), (sint32)((uint32)y + 4), text, 0);
     color = gtmain_menu_gray(half);
     gtmain_text_color(color);
-    for (index = 0; index < count; ++index) {
+    for (index = 0; index < count; ++index)
+    {
         text = r_u32(record + 8 + (uint32)index * 4);
         gtmain_menu_caption_plain_draw(ordering, (sint32)((uint32)x + 120), (sint32)row_y, text);
         value = r_s16(record + 40 + (uint32)index * 2);
@@ -248,7 +272,6 @@ uint32 gtmain_menu_dropdown_draw(uint32 ordering, uint32 selector, sint32 x, sin
     uint32 red, green, blue, pulse, bottom;
     sint32 count, selected, index, half = intensity >> 1, flags, left;
     FUNCTION_MARKER(0x8004BDB0, "GTMAIN.EXE");
-    (void)selection_style;
     frame = gt_local_stack_push(0xA8, 0x8004BDB0);
     corners = frame.address + 0x18;
     rows = r_u32(selector + 4);
@@ -271,21 +294,33 @@ uint32 gtmain_menu_dropdown_draw(uint32 ordering, uint32 selector, sint32 x, sin
     gtmain_menu_text_draw(ordering, left, y, text, 0);
     dropdown_corners(corners, (uint32)x + 112, y, (uint32)x + 239, (uint32)y + 7);
     gtmain_packet_rectangle(ordering, corners, background);
-    for (index = 0; index < count; ++index) {
+    for (index = 0; index < count; ++index)
+    {
         flags = r_s8(rows);
         gtmain_menu_dropdown_row_style(flags, half);
         row_y = (uint32)y + (uint32)(sint32)(sint16)offset;
         height = 0;
-        if ((flags & 31) <= 3) {
+        if ((flags & 31) <= 3)
+        {
             payload = r_u32(rows + 4);
-            switch (flags & 31) {
-            case 0: height = gtmain_menu_dropdown_pair_row(ordering, payload, x, (sint32)row_y, background, intensity); break;
-            case 1: height = gtmain_menu_dropdown_number_row(ordering, payload, x, (sint32)row_y, background, intensity); break;
-            case 2: height = gtmain_menu_dropdown_list_row(ordering, payload, x, (sint32)row_y, background, intensity); break;
-            case 3: height = gtmain_menu_dropdown_text_row(ordering, payload, x, (sint32)row_y, background); break;
+            switch (flags & 31)
+            {
+                case 0:
+                    height = gtmain_menu_dropdown_pair_row(ordering, payload, x, (sint32)row_y, background, intensity);
+                    break;
+                case 1:
+                    height = gtmain_menu_dropdown_number_row(ordering, payload, x, (sint32)row_y, background, intensity);
+                    break;
+                case 2:
+                    height = gtmain_menu_dropdown_list_row(ordering, payload, x, (sint32)row_y, background, intensity);
+                    break;
+                case 3:
+                    height = gtmain_menu_dropdown_text_row(ordering, payload, x, (sint32)row_y, background);
+                    break;
             }
         }
-        if (index == selected && (active & 1)) {
+        if (index == selected && (active & 1))
+        {
             pulse = gtmain_menu_pulse_component(0, half);
             red = r_u8(selector + 21) * pulse;
             green = r_u8(selector + 22) * pulse;
@@ -329,17 +364,21 @@ uint32 gtmain_menu_dropdown_draw(uint32 ordering, uint32 selector, sint32 x, sin
 uint32 gtmain_race_settings_triplet_set(uint32 preset)
 {
     FUNCTION_MARKER(0x80051F04, "GTMAIN.EXE");
-    if (preset == 1) {
+    if (preset == 1)
+    {
         w_u8(0x80093C08, 15);
         w_u8(0x80093C09, 20);
         w_u8(0x80093C0A, 100);
         return 100;
     }
-    if (preset == 2) {
+    if (preset == 2)
+    {
         w_u8(0x80093C08, 20);
         w_u8(0x80093C09, 10);
         w_u8(0x80093C0A, 20);
-    } else {
+    }
+    else
+    {
         w_u8(0x80093C08, 0);
         w_u8(0x80093C09, 0);
         w_u8(0x80093C0A, 0);
@@ -361,17 +400,21 @@ sint32 gtmain_race_route_fraction(sint32 time, sint32 *mode)
     duration = r_u32(0x800BF518);
     five = duration * 5;
     half = (sint32)duration / 2;
-    if (time >= (sint32)(five - (uint32)half)) {
+    if (time >= (sint32)(five - (uint32)half))
+    {
         *mode = 1;
         duration = r_u32(0x800BF518);
         numerator = (sint32)((duration * 5 - (uint32)time) * 1228);
         half = (sint32)duration / 2;
-        if (!half) gt_draft_exception(7);
-        if (half == -1 && numerator == (sint32)0x80000000) gt_draft_exception(6);
+        if (!half)
+            gt_draft_exception(7);
+        if (half == -1 && numerator == (sint32)0x80000000)
+            gt_draft_exception(6);
         return numerator / half;
     }
     duration = r_u32(0x800BF518);
-    if (time < (sint32)duration / 2) {
+    if (time < (sint32)duration / 2)
+    {
         *mode = 0;
         return 0;
     }
@@ -385,7 +428,8 @@ sint32 gtmain_race_ai_mode3(uint32 mode)
     FUNCTION_MARKER(0x80053C68, "GTMAIN.EXE");
     routes = r_u32(0x800BF51C);
     available = r_u32(routes + 20);
-    if (!available || mode == 3) return -1;
+    if (!available || mode == 3)
+        return -1;
     return 3;
 }
 
@@ -395,7 +439,8 @@ sint32 gtmain_race_ai_mode4(uint32 mode)
     FUNCTION_MARKER(0x80053CA0, "GTMAIN.EXE");
     routes = r_u32(0x800BF51C);
     available = r_u32(routes + 24);
-    if (!available || mode == 4) return -1;
+    if (!available || mode == 4)
+        return -1;
     return 4;
 }
 
@@ -406,31 +451,38 @@ uint32 gtmain_race_ai_alternate_position(sint32 mode, sint32 unused_segment, sin
     sint32 fraction = 0, difference;
     sint64 product_x, product_z;
     FUNCTION_MARKER(0x800546BC, "GTMAIN.EXE");
-    (void)unused_segment;
     routes = r_u32(0x800BF51C);
     path = r_u32(routes + (uint32)mode * 4 + 8);
     length_address = r_u32(0x800BC1A8);
     records = path + 4;
     length = r_u32(length_address);
     count = r_u32(path);
-    if (progress < 0) progress = (sint32)((uint32)progress + length);
-    else if (progress >= (sint32)length) progress = (sint32)((uint32)progress - length);
-    if (progress < (sint32)length / 2) progress = (sint32)((uint32)progress + length);
+    if (progress < 0)
+        progress = (sint32)((uint32)progress + length);
+    else if (progress >= (sint32)length)
+        progress = (sint32)((uint32)progress - length);
+    if (progress < (sint32)length / 2)
+        progress = (sint32)((uint32)progress + length);
     start = r_u32(records + 20);
-    if (progress < (sint32)start) return 0;
+    if (progress < (sint32)start)
+        return 0;
     end = r_u32(records + count * 40 - 20);
-    if (progress >= (sint32)end) return 0;
-    if ((sint32)(count - 1) > 0) {
-        for (index = 0; (sint32)index < (sint32)(count - 1); ++index) {
+    if (progress >= (sint32)end)
+        return 0;
+    if ((sint32)(count - 1) > 0)
+    {
+        for (index = 0; (sint32)index < (sint32)(count - 1); ++index)
+        {
             first = index;
             start = r_u32(records + index * 40 + 20);
             second = index + 1;
-            if (progress >= (sint32)start) {
+            if (progress >= (sint32)start)
+            {
                 end = r_u32(records + second * 40 + 20);
-                if (progress < (sint32)end) {
+                if (progress < (sint32)end)
+                {
                     difference = (sint32)((uint32)progress - start);
-                    fraction = (sint32)(uint32)gtmain_signed_divide64((sint64)difference * 4096,
-                        (sint32)(end - start), 0x800547B4);
+                    fraction = (sint32)(uint32)gtmain_signed_divide64((sint64)difference * 4096, (sint32)(end - start), 0x800547B4);
                     break;
                 }
             }
@@ -478,10 +530,12 @@ uint32 gtmain_race_objective_initialize(sint32 mode, uint32 car, uint32 first, u
     w_u32(0x800BF524, first);
     w_u32(0x800BF528, second);
     w_u32(0x800BF52C, 359999999);
-    if (mode == 4) {
+    if (mode == 4)
+    {
         progress = gtmain_race_course_progress(car + 60);
         w_u32(car + 1804, progress);
-        if (progress <= 4063231) w_u16(car + 56, 1);
+        if (progress <= 4063231)
+            w_u16(car + 56, 1);
     }
     return 0;
 }
@@ -491,9 +545,11 @@ uint32 gtmain_race_objective_mode2_time(uint32 time)
     uint32 mode, best;
     FUNCTION_MARKER(0x80056EBC, "GTMAIN.EXE");
     mode = r_u16(0x800BF520);
-    if (mode != 2) return 2;
+    if (mode != 2)
+        return 2;
     best = r_u32(0x800BF52C);
-    if (time >= best) return 0;
+    if (time >= best)
+        return 0;
     w_u32(0x800BF52C, time);
     return 1;
 }
@@ -503,10 +559,13 @@ uint32 gtmain_race_objective_mode3_time(uint32 time)
     uint32 mode, best;
     FUNCTION_MARKER(0x80056EF8, "GTMAIN.EXE");
     mode = r_u16(0x800BF520);
-    if (mode == 2) return 1;
-    if (mode != 3) return 3;
+    if (mode == 2)
+        return 1;
+    if (mode != 3)
+        return 3;
     best = r_u32(0x800BF52C);
-    if (time >= best) return 0;
+    if (time >= best)
+        return 0;
     w_u32(0x800BF52C, time);
     return 1;
 }
@@ -516,11 +575,15 @@ uint32 gtmain_race_objective_mode4_time(uint32 lap, uint32 time)
     uint32 mode, target;
     FUNCTION_MARKER(0x80056F44, "GTMAIN.EXE");
     mode = r_u16(0x800BF520);
-    if (mode == 2) return 1;
-    if (mode < 3) return 3;
-    if (mode != 4) return 4;
+    if (mode == 2)
+        return 1;
+    if (mode < 3)
+        return 3;
+    if (mode != 4)
+        return 4;
     target = r_u32(0x800BF524);
-    if (target == lap) w_u32(0x800BF52C, time);
+    if (target == lap)
+        w_u32(0x800BF52C, time);
     return target;
 }
 
@@ -528,9 +591,11 @@ uint32 gtmain_race_wheel_class_count(uint32 car)
 {
     uint32 index, count = 0, classification;
     FUNCTION_MARKER(0x80056F94, "GTMAIN.EXE");
-    for (index = 0; index < 4; ++index) {
+    for (index = 0; index < 4; ++index)
+    {
         classification = r_u8(car + 176 + index * 68);
-        if (classification >= 2) ++count;
+        if (classification >= 2)
+            ++count;
     }
     return count;
 }
@@ -559,12 +624,14 @@ sint32 gtmain_race_course_progress(uint32 position)
     uint32 index, value, origin, longitudinal = 0, lateral = 0, result;
     sint64 product;
     FUNCTION_MARKER(0x8005F2D0, "GTMAIN.EXE");
-    for (index = 0; index < 3; ++index) {
+    for (index = 0; index < 3; ++index)
+    {
         value = r_u32(position + index * 4);
         origin = r_u32(0x80093E7C + index * 4);
         delta[index] = (sint32)(value - origin);
     }
-    for (index = 0; index < 3; ++index) {
+    for (index = 0; index < 3; ++index)
+    {
         coefficient = r_s16(0x80093E88 + index * 2);
         product = (sint64)coefficient * delta[index];
         longitudinal += (uint32)(product / 4096);
@@ -572,16 +639,24 @@ sint32 gtmain_race_course_progress(uint32 position)
         product = (sint64)coefficient * delta[index];
         lateral += (uint32)(product / 4096);
     }
-    if ((sint32)longitudinal > 40959) {
+    if ((sint32)longitudinal > 40959)
+    {
         result = gtmain_angle_atan_wide((sint32)(longitudinal - 40960), (sint32)lateral);
         result = result * 84 + 40960;
-    } else if ((sint32)longitudinal <= -40960) {
+    }
+    else if ((sint32)longitudinal <= -40960)
+    {
         result = gtmain_angle_atan_wide((sint32)(0 - (longitudinal + 40960)), (sint32)(0 - lateral));
         result = (result + 2048) * 84 + 122880;
-    } else if ((sint32)lateral > 0) {
+    }
+    else if ((sint32)lateral > 0)
+    {
         result = longitudinal;
-        if ((sint32)result < 0) result += 507904;
-    } else result = 253952 - longitudinal;
+        if ((sint32)result < 0)
+            result += 507904;
+    }
+    else
+        result = 253952 - longitudinal;
     return (sint32)(result * 16);
 }
 
@@ -596,17 +671,21 @@ uint32 gtmain_race_wheel_progress_range(uint32 car, sint32 *minimum, sint32 *max
     length_address = r_u32(0x800BC1A8);
     length = r_s32(length_address);
     half = length / 2;
-    for (index = 0; index < 4; ++index) {
+    for (index = 0; index < 4; ++index)
+    {
         variant = r_u8(car + 1961);
         point = car + index * 8 + variant * 32;
         w_u32(vector, r_u32(point + 1824) * 16);
         w_u32(vector + 4, r_u32(car + 68) * 16);
         w_u32(vector + 8, r_u32(point + 1828) * 16);
         course = r_u32(car + 1892);
-        progress = gtmain_course_progress(course, psx_addr(vector, 12));
-        if (progress > half) progress = (sint32)((uint32)progress - (uint32)length);
-        if (progress < low) low = progress;
-        if (progress > high) high = progress;
+        progress = gtmain_course_progress(course, xport_guest_ref(vector));
+        if (progress > half)
+            progress = (sint32)((uint32)progress - (uint32)length);
+        if (progress < low)
+            low = progress;
+        if (progress > high)
+            high = progress;
     }
     *minimum = low;
     *maximum = high;
@@ -620,57 +699,84 @@ uint32 gtmain_race_objective_update(uint32 car)
     sint32 low, high;
     FUNCTION_MARKER(0x80057180, "GTMAIN.EXE");
     state = r_u16(0x800BF522);
-    if (state == 3) return 0;
+    if (state == 3)
+        return 0;
     state = r_u16(0x800BF522);
-    if (state == 2) return 0;
+    if (state == 2)
+        return 0;
     wheels = gtmain_race_wheel_class_count(car);
-    if (wheels == 4) {
+    if (wheels == 4)
+    {
         gtmain_race_objective_fail(car);
         return 4;
     }
-    if (r_s16(car + 42) >= 1025) {
+    if (r_s16(car + 42) >= 1025)
+    {
         gtmain_race_objective_fail(car);
         return 5;
     }
     mode = r_u16(0x800BF520);
-    if (mode == 2) {
+    if (mode == 2)
+    {
         state = r_u16(0x800BF522);
-        if (state != 1) w_u16(0x800BF522, 1);
-        if (r_u8(car + 59) != 1) return 0;
+        if (state != 1)
+            w_u16(0x800BF522, 1);
+        if (r_u8(car + 59) != 1)
+            return 0;
         gtmain_race_objective_complete(car);
         return 1;
     }
-    if (mode >= 3) {
+    if (mode >= 3)
+    {
         sint32 lap, target;
-        if (mode >= 5) return 0;
+        if (mode >= 5)
+            return 0;
         state = r_u16(0x800BF522);
-        if (state != 1) w_u16(0x800BF522, 1);
+        if (state != 1)
+            w_u16(0x800BF522, 1);
         lap = r_s16(car + 56);
         target = r_s32(0x800BF524);
-        if (target >= lap) return 0;
+        if (target >= lap)
+            return 0;
         gtmain_race_objective_complete(car);
         return 1;
     }
-    if (mode != 1) return 0;
+    if (mode != 1)
+        return 0;
     gtmain_race_wheel_progress_range(car, &low, &high);
-    if (r_s32(0x800BF528) < high) {
+    if (r_s32(0x800BF528) < high)
+    {
         gtmain_race_objective_fail(car);
         return 3;
     }
     state = r_u16(0x800BF522);
-    if (state != 1) w_u16(0x800BF522, 1);
-    if (low < r_s32(0x800BF524)) return 0;
+    if (state != 1)
+        w_u16(0x800BF522, 1);
+    if (low < r_s32(0x800BF524))
+        return 0;
     first = r_u32(car + 1712);
     second = r_u32(car + 1716);
     third = r_u32(car + 1720);
     first = (sint32)first < 0 ? 0 - first : first;
     second = (sint32)second < 0 ? 0 - second : second;
     third = (sint32)third < 0 ? 0 - third : third;
-    if ((sint32)first < (sint32)second) { swap = first; first = second; second = swap; }
-    if ((sint32)first < (sint32)third) { swap = first; first = third; third = swap; }
+    if ((sint32)first < (sint32)second)
+    {
+        swap = first;
+        first = second;
+        second = swap;
+    }
+    if ((sint32)first < (sint32)third)
+    {
+        swap = first;
+        first = third;
+        third = swap;
+    }
     speed = first + (uint32)((sint32)(second + third) >> 2);
-    if ((sint32)speed >= 1138) return 0;
-    if (wheels) {
+    if ((sint32)speed >= 1138)
+        return 0;
+    if (wheels)
+    {
         gtmain_race_objective_fail(car);
         return 4;
     }
@@ -701,7 +807,8 @@ uint32 gtmain_race_course_projection_set(uint32 position, uint32 first_basis, ui
 {
     uint32 index, value;
     FUNCTION_MARKER(0x8005F260, "GTMAIN.EXE");
-    for (index = 0; index < 3; ++index) {
+    for (index = 0; index < 3; ++index)
+    {
         value = r_u32(position + index * 4);
         w_u32(0x80093E7C + index * 4, value);
         value = r_u16(first_basis + index * 2);
@@ -719,7 +826,8 @@ uint32 gtmain_race_route_pose_apply(uint32 car, uint32 route)
     offset = r_u32(car + 104);
     height = r_u32(car + 68);
     next = route + offset;
-    if ((sint32)next < (sint32)height) return 0;
+    if ((sint32)next < (sint32)height)
+        return 0;
     w_u32(car + 68, next);
     w_u32(car + 1800, 0);
     w_u32(car + 1796, 0);
@@ -734,17 +842,23 @@ uint32 gtmain_race_pair_cache_clear(sint32 car_index, sint32 count)
     uint32 bank, index, byte, address, base, column;
     sint32 row_count = (sint32)((uint32)count - 1);
     FUNCTION_MARKER(0x80062138, "GTMAIN.EXE");
-    for (bank = 0; bank < 2; ++bank) {
+    for (bank = 0; bank < 2; ++bank)
+    {
         base = 0x800BFD10 + bank * 120;
-        for (index = 0; (sint32)index < row_count; ++index) {
+        for (index = 0; (sint32)index < row_count; ++index)
+        {
             address = base + (uint32)car_index * 20 + index * 4;
-            for (byte = 0; byte < 4; ++byte) w_u8(address + byte, 0);
+            for (byte = 0; byte < 4; ++byte)
+                w_u8(address + byte, 0);
         }
-        for (index = 0; (sint32)index < count; ++index) {
-            if (index == (uint32)car_index) continue;
+        for (index = 0; (sint32)index < count; ++index)
+        {
+            if (index == (uint32)car_index)
+                continue;
             column = (uint32)car_index - (car_index >= (sint32)index);
             address = base + index * 20 + column * 4;
-            for (byte = 0; byte < 4; ++byte) w_u8(address + byte, 0);
+            for (byte = 0; byte < 4; ++byte)
+                w_u8(address + byte, 0);
         }
     }
     return 0;
@@ -755,20 +869,23 @@ sint32 gtmain_race_pair_boost_apply(uint32 unused_peer, uint32 car, sint32 laps,
     uint32 flags, factor = 4096, coefficient, base;
     sint32 upper, lower, fraction, result;
     FUNCTION_MARKER(0x8006199C, "GTMAIN.EXE");
-    (void)unused_peer;
     flags = r_u8(car + 58);
-    if (!(flags & 0x10) && laps >= 0) {
-        if (laps > 0) factor = r_u32(0x80093EAC) + 4096;
-        else {
+    if (!(flags & 0x10) && laps >= 0)
+    {
+        if (laps > 0)
+            factor = r_u32(0x80093EAC) + 4096;
+        else
+        {
             upper = r_s32(0x80093EB4);
-            if (distance >= upper) factor = r_u32(0x80093EAC) + 4096;
-            else {
+            if (distance >= upper)
+                factor = r_u32(0x80093EAC) + 4096;
+            else
+            {
                 lower = r_s32(0x80093EB0);
-                if (distance > lower) {
+                if (distance > lower)
+                {
                     upper = r_s32(0x80093EB4);
-                    fraction = (sint32)(uint32)gtmain_signed_divide64(
-                        (sint64)(sint32)((uint32)distance - (uint32)lower) * 4096,
-                        (sint32)((uint32)upper - (uint32)lower), 0x80061A44);
+                    fraction = (sint32)(uint32)gtmain_signed_divide64((sint64)(sint32)((uint32)distance - (uint32)lower) * 4096, (sint32)((uint32)upper - (uint32)lower), 0x80061A44);
                     coefficient = r_u32(0x80093EAC);
                     factor = (uint32)((sint32)((uint32)fraction * coefficient) / 4096) + 4096;
                 }
@@ -787,11 +904,11 @@ sint32 gtmain_race_pair_boost_update(uint32 first_car, uint32 second_car)
     sint32 laps, distance;
     FUNCTION_MARKER(0x80061AAC, "GTMAIN.EXE");
     enabled = r_u32(0x80093EAC);
-    if (!enabled) return 0;
+    if (!enabled)
+        return 0;
     gtmain_race_position_delta(first_car, second_car, &laps, &distance);
     gtmain_race_pair_boost_apply(first_car, second_car, laps, distance);
-    return gtmain_race_pair_boost_apply(second_car, first_car,
-        (sint32)(0 - (uint32)laps), (sint32)(0 - (uint32)distance));
+    return gtmain_race_pair_boost_apply(second_car, first_car, (sint32)(0 - (uint32)laps), (sint32)(0 - (uint32)distance));
 }
 
 uint32 gtmain_race_tire_wear_update(uint32 car)
@@ -801,13 +918,16 @@ uint32 gtmain_race_tire_wear_update(uint32 car)
     sint32 component, other, fraction, indicator, signed_state;
     sint64 product;
     FUNCTION_MARKER(0x8005D718, "GTMAIN.EXE");
-    for (index = 0; index < 4; ++index) {
+    for (index = 0; index < 4; ++index)
+    {
         contact = car + 132 + index * 68;
         state = r_u8(contact + 44);
         w_u8(contact + 42, 0);
-        if (state) continue;
+        if (state)
+            continue;
         load = r_u32(contact + 20);
-        if (!load) continue;
+        if (!load)
+            continue;
         bias = r_u32(car + 1652);
         average = (uint32)((sint32)(load + bias) / 3);
         axis = index < 2 ? 0 : 2;
@@ -823,14 +943,17 @@ uint32 gtmain_race_tire_wear_update(uint32 car)
         increment = (uint32)((sint32)(combined * coefficient) / 65536);
         wear = r_u32(contact + 36);
         w_u32(contact + 36, wear + increment);
-        if ((sint32)increment >= 256) increment = 255;
+        if ((sint32)increment >= 256)
+            increment = 255;
         w_u8(contact + 42, increment);
     }
-    for (index = 0; index < 4; ++index) {
+    for (index = 0; index < 4; ++index)
+    {
         contact = car + 132 + index * 68;
         wear = r_u32(contact + 36);
         maximum = r_u32(0x80093E30);
-        if ((sint32)wear >= (sint32)maximum) {
+        if ((sint32)wear >= (sint32)maximum)
+        {
             adjustment = r_u16(0x80093E34);
             w_u32(contact + 36, maximum);
             w_u8(contact + 43, 127);
@@ -839,11 +962,10 @@ uint32 gtmain_race_tire_wear_update(uint32 car)
         }
         wear = r_u32(contact + 36);
         threshold = r_u32(0x80093E44);
-        if ((sint32)wear >= (sint32)threshold) {
+        if ((sint32)wear >= (sint32)threshold)
+        {
             maximum = r_u32(0x80093E30);
-            fraction = (sint32)(uint32)gtmain_signed_divide64(
-                (sint64)(sint32)(wear - threshold) * 4096,
-                (sint32)(maximum - threshold), 0x8005D9FC);
+            fraction = (sint32)(uint32)gtmain_signed_divide64((sint64)(sint32)(wear - threshold) * 4096, (sint32)(maximum - threshold), 0x8005D9FC);
             first = r_u32(0x80093E34);
             second = r_u32(0x80093E48);
             product = (sint64)fraction * (sint32)(first - second);
@@ -851,25 +973,31 @@ uint32 gtmain_race_tire_wear_update(uint32 car)
             second = r_u16(0x80093E48);
             w_u16(contact + 40, 4096 - adjustment - second);
             indicator = fraction >= 4096 ? 127 : (fraction >> 6) + 64;
-        } else {
+        }
+        else
+        {
             wear = r_u32(contact + 36);
-            if ((sint32)wear >= 0) {
+            if ((sint32)wear >= 0)
+            {
                 threshold = r_u32(0x80093E44);
-                fraction = (sint32)(uint32)gtmain_signed_divide64(
-                    (sint64)(sint32)wear * 4096, (sint32)threshold, 0x8005DAB0);
+                fraction = (sint32)(uint32)gtmain_signed_divide64((sint64)(sint32)wear * 4096, (sint32)threshold, 0x8005DAB0);
                 coefficient = r_u32(0x80093E48);
                 product = (sint64)fraction * (sint32)coefficient;
                 w_u16(contact + 40, 4096 - (uint32)(product / 4096));
                 indicator = fraction >= 4096 ? 63 : fraction >> 6;
-            } else {
+            }
+            else
+            {
                 wear = r_u32(contact + 36);
                 threshold = r_u32(0x80093E3C);
-                if ((sint32)wear < (sint32)threshold) {
+                if ((sint32)wear < (sint32)threshold)
+                {
                     w_u16(contact + 40, 4096);
                     indicator = -128;
-                } else {
-                    fraction = (sint32)(uint32)gtmain_signed_divide64(
-                        (sint64)(sint32)(0 - wear) * 4096, (sint32)(0 - threshold), 0x8005DB54);
+                }
+                else
+                {
+                    fraction = (sint32)(uint32)gtmain_signed_divide64((sint64)(sint32)(0 - wear) * 4096, (sint32)(0 - threshold), 0x8005DB54);
                     coefficient = r_u32(0x80093E40);
                     product = (sint64)fraction * (sint32)coefficient;
                     w_u16(contact + 40, 4096 - (uint32)(product / 4096));
@@ -880,18 +1008,23 @@ uint32 gtmain_race_tire_wear_update(uint32 car)
         w_u8(contact + 43, indicator);
     }
     flags = r_u32(car + 56) & 0xC0000;
-    if (flags) return flags;
-    for (index = 0; index < 4; ++index) {
+    if (flags)
+        return flags;
+    for (index = 0; index < 4; ++index)
+    {
         contact = car + 132 + index * 68;
         wear = r_u32(contact + 36);
-        if ((sint32)wear < 0) continue;
+        if ((sint32)wear < 0)
+            continue;
         component = r_s16(contact + 40);
         threshold = r_u32(0x80093E38);
-        if (component >= (sint32)threshold) continue;
+        if (component >= (sint32)threshold)
+            continue;
         flags = r_u8(car + 58);
         signed_state = r_s8(car + 1689);
         w_u8(car + 58, flags | 4);
-        if (signed_state) {
+        if (signed_state)
+        {
             w_u8(car + 58, flags | 12);
             return flags | 12;
         }
@@ -908,12 +1041,16 @@ sint32 gtmain_settings_range_index(sint32 minimum, sint32 maximum, sint32 value,
      */
     sint32 span, numerator, index;
     span = (sint32)((uint32)maximum - (uint32)minimum);
-    if (!span) return 0;
+    if (!span)
+        return 0;
     numerator = (sint32)(((uint32)value - (uint32)minimum) * ((uint32)count - 1));
-    if (span == -1 && numerator == (sint32)0x80000000) gt_draft_exception(6);
+    if (span == -1 && numerator == (sint32)0x80000000)
+        gt_draft_exception(6);
     index = numerator / span;
-    if (index < 0) index = 0;
-    if (index >= count) return (sint32)((uint32)count - 1);
+    if (index < 0)
+        index = 0;
+    if (index >= count)
+        return (sint32)((uint32)count - 1);
     return index;
 }
 
@@ -922,75 +1059,78 @@ void gtmain_parts_settings_import(uint32 settings, uint32 category, uint32 sourc
     uint32 first, second, value, count, index;
     sint32 selected;
     FUNCTION_MARKER(0x8006BE00, "GTMAIN.EXE");
-    switch (category) {
-    case 17:
-        w_u8(settings + 64, r_u8(source));
-        first = r_u8(source + 2);
-        second = r_u8(source + 3);
-        value = r_u8(source);
-        count = r_u8(source + 4);
-        selected = gtmain_settings_range_index(first, second, value, count);
-        w_u8(settings + 74, selected);
-        w_u8(settings + 77, r_u8(source + 1));
-        first = r_u8(source + 5);
-        second = r_u8(source + 6);
-        value = r_u8(source + 1);
-        count = r_u8(source + 7);
-        selected = gtmain_settings_range_index(first, second, value, count);
-        w_u8(settings + 87, selected);
-        break;
-    case 23:
-        gtmain_memory_copy(settings + 46, source + 2, 16);
-        break;
-    case 30:
-        w_u8(settings + 65, r_u8(source + 8));
-        w_u8(settings + 78, r_u8(source + 9));
-        break;
-    case 31:
-        w_u8(settings + 66, r_u8(source));
-        first = r_u8(source + 2);
-        second = r_u8(source + 3);
-        value = r_u8(source);
-        count = r_u8(source + 1);
-        selected = gtmain_settings_range_index(first, second, value, count);
-        w_u8(settings + 75, selected);
-        break;
-    case 32:
-        w_u8(settings + 79, r_u8(source));
-        first = r_u8(source + 2);
-        second = r_u8(source + 3);
-        value = r_u8(source);
-        count = r_u8(source + 1);
-        selected = gtmain_settings_range_index(first, second, value, count);
-        w_u8(settings + 88, selected);
-        break;
-    case 33:
-        w_u8(settings + 68, r_u8(source + 11));
-        w_u8(settings + 69, r_u8(source + 12));
-        w_u8(settings + 67, r_u8(source + 10));
-        for (index = 0; index < 4; ++index) w_u8(settings + 70 + index, r_u8(source + 13 + index));
-        first = r_u8(source + 30);
-        second = r_u8(source + 31);
-        value = r_u8(source + 13);
-        count = r_u8(source + 38);
-        selected = gtmain_settings_range_index(first, second, value, count);
-        w_u8(settings + 76, selected);
-        w_u8(settings + 81, r_u8(source + 18));
-        w_u8(settings + 82, r_u8(source + 19));
-        w_u8(settings + 80, r_u8(source + 17));
-        for (index = 0; index < 4; ++index) w_u8(settings + 83 + index, r_u8(source + 20 + index));
-        first = r_u8(source + 45);
-        second = r_u8(source + 46);
-        value = r_u8(source + 20);
-        count = r_u8(source + 53);
-        selected = gtmain_settings_range_index(first, second, value, count);
-        w_u8(settings + 89, selected);
-        break;
-    case 35:
-        w_u8(settings + 63, r_u8(source + 16));
-        break;
-    default:
-        break;
+    switch (category)
+    {
+        case 17:
+            w_u8(settings + 64, r_u8(source));
+            first = r_u8(source + 2);
+            second = r_u8(source + 3);
+            value = r_u8(source);
+            count = r_u8(source + 4);
+            selected = gtmain_settings_range_index(first, second, value, count);
+            w_u8(settings + 74, selected);
+            w_u8(settings + 77, r_u8(source + 1));
+            first = r_u8(source + 5);
+            second = r_u8(source + 6);
+            value = r_u8(source + 1);
+            count = r_u8(source + 7);
+            selected = gtmain_settings_range_index(first, second, value, count);
+            w_u8(settings + 87, selected);
+            break;
+        case 23:
+            gtmain_memory_copy(settings + 46, source + 2, 16);
+            break;
+        case 30:
+            w_u8(settings + 65, r_u8(source + 8));
+            w_u8(settings + 78, r_u8(source + 9));
+            break;
+        case 31:
+            w_u8(settings + 66, r_u8(source));
+            first = r_u8(source + 2);
+            second = r_u8(source + 3);
+            value = r_u8(source);
+            count = r_u8(source + 1);
+            selected = gtmain_settings_range_index(first, second, value, count);
+            w_u8(settings + 75, selected);
+            break;
+        case 32:
+            w_u8(settings + 79, r_u8(source));
+            first = r_u8(source + 2);
+            second = r_u8(source + 3);
+            value = r_u8(source);
+            count = r_u8(source + 1);
+            selected = gtmain_settings_range_index(first, second, value, count);
+            w_u8(settings + 88, selected);
+            break;
+        case 33:
+            w_u8(settings + 68, r_u8(source + 11));
+            w_u8(settings + 69, r_u8(source + 12));
+            w_u8(settings + 67, r_u8(source + 10));
+            for (index = 0; index < 4; ++index)
+                w_u8(settings + 70 + index, r_u8(source + 13 + index));
+            first = r_u8(source + 30);
+            second = r_u8(source + 31);
+            value = r_u8(source + 13);
+            count = r_u8(source + 38);
+            selected = gtmain_settings_range_index(first, second, value, count);
+            w_u8(settings + 76, selected);
+            w_u8(settings + 81, r_u8(source + 18));
+            w_u8(settings + 82, r_u8(source + 19));
+            w_u8(settings + 80, r_u8(source + 17));
+            for (index = 0; index < 4; ++index)
+                w_u8(settings + 83 + index, r_u8(source + 20 + index));
+            first = r_u8(source + 45);
+            second = r_u8(source + 46);
+            value = r_u8(source + 20);
+            count = r_u8(source + 53);
+            selected = gtmain_settings_range_index(first, second, value, count);
+            w_u8(settings + 89, selected);
+            break;
+        case 35:
+            w_u8(settings + 63, r_u8(source + 16));
+            break;
+        default:
+            break;
     }
 }
 
@@ -998,12 +1138,22 @@ uint32 gtmain_menu_fixed_text_extent(sint32 font, uint32 text)
 {
     uint32 width;
     FUNCTION_MARKER(0x8006C888, "GTMAIN.EXE");
-    switch (font) {
-    case 0: width = 6; break;
-    case 1: width = 8; break;
-    case 2: width = 12; break;
-    case 3: width = 24; break;
-    default: return 0;
+    switch (font)
+    {
+        case 0:
+            width = 6;
+            break;
+        case 1:
+            width = 8;
+            break;
+        case 2:
+            width = 12;
+            break;
+        case 3:
+            width = 24;
+            break;
+        default:
+            return 0;
     }
     return gtmain_string_length(text) * width;
 }
@@ -1015,12 +1165,15 @@ uint32 gtmain_text_character_encode(uint16 character)
      * GTOS.EXE:0x8002BF90
      */
     uint32 high, low, encoded;
-    if (character == 0x2D7F) return 0x877F;
+    if (character == 0x2D7F)
+        return 0x877F;
     high = character >> 8;
     low = character & 255;
     encoded = ((high + 33) << 7) ^ 0xA000;
-    if (high & 1) encoded = encoded - (low < 96) + 32;
-    else encoded -= 2;
+    if (high & 1)
+        encoded = encoded - (low < 96) + 32;
+    else
+        encoded -= 2;
     return (uint16)(encoded + low);
 }
 
@@ -1038,73 +1191,94 @@ uint32 gtmain_menu_image_upload(uint32 image)
     return cursor;
 }
 
-uint32 gtmain_stream_playlist_shuffle(uint32 output, sint32 count)
+uint32 gt_playlist_shuffle(uint32 output, sint32 count, GT_LOCAL_STACK_FRAME (*push)(uint32, uint32), void (*pop)(GT_LOCAL_STACK_FRAME), uint32 owner)
 {
     GT_LOCAL_STACK_FRAME frame;
     uint32 seed, result, candidate, index = 0, previous;
-    FUNCTION_MARKER(0x8007917C, "GTMAIN.EXE");
-    frame = gt_local_stack_push(0x38, 0x8007917C);
+
+    frame = push(0x38, owner);
     seed = frame.address + 0x10;
     result = gtmain_timer_random();
     w_u32(seed, result);
-    if (count > 0) {
-        while ((sint32)index < count) {
+    if (count > 0)
+    {
+        while ((sint32)index < count)
+        {
             candidate = gtmain_random_step(seed) % (uint32)count;
-            for (previous = 0; previous < index; ++previous) {
-                if (r_u8(output + previous) == candidate) break;
+            for (previous = 0; previous < index; ++previous)
+            {
+                if (r_u8(output + previous) == candidate)
+                    break;
             }
-            if (previous != index) continue;
+            if (previous != index)
+                continue;
             w_u8(output + index, candidate);
             ++index;
         }
         result = 0;
     }
-    gt_local_stack_pop(frame);
+    pop(frame);
     return result;
 }
 
-sint32 gtmain_format_octal(sint32 (*emit)(sint8), uint8 flags, sint32 width, sint32 precision,
-    uint32 low, uint32 high, sint8 sign)
+uint32 gtmain_stream_playlist_shuffle(uint32 output, sint32 count)
 {
-    GT_LOCAL_STACK_FRAME frame;
-    uint32 digits, length = 0, digit;
+    FUNCTION_MARKER(0x8007917C, "GTMAIN.EXE");
+    return gt_playlist_shuffle(output, count, gt_local_stack_push, gt_local_stack_pop, 0x8007917C);
+}
+
+sint32 gt_format_octal(sint32 (*emit)(sint8), uint8 flags, sint32 width, sint32 precision, uint32 low, uint32 high, sint8 sign)
+{
+    uint8 buffer[23];
+    uint8 *digits;
+    uint32 length = 0, digit;
     uint64 value = ((uint64)high << 32) | low;
     sint32 shift, result;
-    FUNCTION_MARKER(0x8007C8F4, "GTMAIN.EXE");
-    frame = gt_local_stack_push(0x48, 0x8007C8F4);
-    digits = frame.address + 0x21;
-    w_u8(frame.address + 0x20, sign);
-    for (shift = 63; shift >= 0; shift -= 3) {
+    digits = buffer + 1;
+    buffer[0] = (uint8)sign;
+    for (shift = 63; shift >= 0; shift -= 3)
+    {
         digit = (uint32)(value >> shift) & 7;
-        if (length || digit) w_u8(digits + length++, digit + 48);
+        if (length || digit)
+            digits[length++] = (uint8)(digit + 48);
     }
-    sign = r_s8(frame.address + 0x20);
-    result = gtmain_format_number(emit, flags, width, precision, (uint8)sign, digits, length, 8);
-    gt_local_stack_pop(frame);
+    sign = (sint8)buffer[0];
+    result = format_number_native(emit, flags, width, precision, (uint8)sign, 0, digits, length, 8);
     return result;
 }
 
-sint32 gtmain_format_hex(sint32 (*emit)(sint8), uint8 flags, sint32 width, sint32 precision,
-    uint32 low, uint32 high, uint32 letter)
+sint32 gtmain_format_octal(sint32 (*emit)(sint8), uint8 flags, sint32 width, sint32 precision, uint32 low, uint32 high, sint8 sign)
 {
-    GT_LOCAL_STACK_FRAME frame;
-    uint32 digits, length = 0, digit, table, character;
+    FUNCTION_MARKER(0x8007C8F4, "GTMAIN.EXE");
+    return gt_format_octal(emit, flags, width, precision, low, high, sign);
+}
+
+sint32 gt_format_hex(sint32 (*emit)(sint8), uint8 flags, sint32 width, sint32 precision, uint32 low, uint32 high, uint32 letter, uint32 lower_table, uint32 upper_table)
+{
+    uint8 buffer[16];
+    uint8 *digits;
+    uint32 length = 0, digit, table, character;
     uint64 value = ((uint64)high << 32) | low;
     sint32 shift, result;
-    FUNCTION_MARKER(0x8007C9B4, "GTMAIN.EXE");
-    frame = gt_local_stack_push(0x48, 0x8007C9B4);
-    digits = frame.address + 0x20;
-    table = letter == 120 ? 0x8008E3A0 : 0x8008E3B4;
-    for (shift = 60; shift >= 0; shift -= 4) {
+    digits = buffer;
+    table = letter == 120 ? lower_table : upper_table;
+    for (shift = 60; shift >= 0; shift -= 4)
+    {
         digit = (uint32)(value >> shift) & 15;
-        if (length || digit) {
+        if (length || digit)
+        {
             character = r_u8(table + digit);
-            w_u8(digits + length++, character);
+            digits[length++] = (uint8)character;
         }
     }
-    result = gtmain_format_number(emit, flags, width, precision, 0, digits, length, letter == 88 ? 17 : 16);
-    gt_local_stack_pop(frame);
+    result = format_number_native(emit, flags, width, precision, 0, 0, digits, length, letter == 88 ? 17 : 16);
     return result;
+}
+
+sint32 gtmain_format_hex(sint32 (*emit)(sint8), uint8 flags, sint32 width, sint32 precision, uint32 low, uint32 high, uint32 letter)
+{
+    FUNCTION_MARKER(0x8007C9B4, "GTMAIN.EXE");
+    return gt_format_hex(emit, flags, width, precision, low, high, letter, 0x8008E3A0, 0x8008E3B4);
 }
 
 uint32 gtmain_heap_free(uint32 allocation)
@@ -1116,17 +1290,22 @@ uint32 gtmain_heap_free(uint32 allocation)
     previous = r_u32(allocation - 16);
     result &= ~1;
     w_u32(allocation - 4, result);
-    while (previous) {
+    while (previous)
+    {
         result = r_u32(previous + 12) & 1;
-        if (result) break;
+        if (result)
+            break;
         block = previous;
         previous = r_u32(previous);
     }
-    for (;;) {
+    for (;;)
+    {
         next = r_u32(block + 4);
-        if (!next) return result;
+        if (!next)
+            return result;
         result = r_u32(next + 12) & 1;
-        if (result) return result;
+        if (result)
+            return result;
         result = gt_heap_block_merge_next(block, result);
     }
 }
@@ -1134,9 +1313,11 @@ uint32 gtmain_heap_free(uint32 allocation)
 static uint32 sequence_variable_length(uint32 *cursor, uint32 value)
 {
     uint32 next;
-    if (!(value & 0x80)) return value;
+    if (!(value & 0x80))
+        return value;
     value &= 0x7F;
-    do {
+    do
+    {
         next = r_u8((*cursor)++);
         value = (value << 7) + (next & 0x7F);
     } while (next & 0x80);
@@ -1166,30 +1347,42 @@ void gtmain_sound_sequence_note(uint32 sequence, uint32 channel, sint32 key, sin
     pan_base += r_u8(program + 1);
     count = r_u8(program);
     cursor = program;
-    for (index = 0; index < count; ++index, ++cursor) {
+    for (index = 0; index < count; ++index, ++cursor)
+    {
         number = r_u8(cursor + 4);
         tone_table = r_u32(bank + 28);
         tone = tone_table + number * 20;
         lower = r_u8(tone + 12);
-        if (key < (sint32)lower) continue;
+        if (key < (sint32)lower)
+            continue;
         upper = r_u8(tone + 13);
-        if (key > (sint32)upper) continue;
+        if (key > (sint32)upper)
+            continue;
         slot_index = r_u8(0x800B59A4);
         slot = 0x800B59B4 + slot_index * 28;
-        for (attempt = 0; attempt < 25; ++attempt) {
+        for (attempt = 0; attempt < 25; ++attempt)
+        {
             slot += 28;
-            if (++slot_index == 25) { slot_index = 0; slot = 0x800B59B4; }
-            if (r_s8(slot + 27) < 0) break;
+            if (++slot_index == 25)
+            {
+                slot_index = 0;
+                slot = 0x800B59B4;
+            }
+            if (r_s8(slot + 27) < 0)
+                break;
         }
-        if (attempt == 25) continue;
+        if (attempt == 25)
+            continue;
         value = (uint32)r_s16(tone + 2);
         pan = r_u8(tone + 9);
         bend = r_s16(channel + 12);
         amplitude = (sint32)(value * gain) >> 14;
         pan = (sint32)((uint32)pan + pan_base - 128);
         w_u8(0x800B59A4, slot_index);
-        if (pan < 0) pan = 0;
-        else if (pan >= 128) pan = 127;
+        if (pan < 0)
+            pan = 0;
+        else if (pan >= 128)
+            pan = 127;
         w_u32(slot, sequence);
         w_u32(slot + 4, channel);
         w_u32(slot + 12, tone);
@@ -1207,7 +1400,8 @@ void gtmain_sound_sequence_note(uint32 sequence, uint32 channel, sint32 key, sin
         w_u16(instrument + 12, r_u16(tone + 6));
         w_u8(instrument + 15, r_u8(tone + 10));
         pitch = (uint32)key << 8;
-        if (bend) {
+        if (bend)
+        {
             value = r_u8(tone + (bend > 0 ? 15 : 14));
             pitch += (uint32)((sint32)((uint32)bend * value) >> 5);
         }
@@ -1228,16 +1422,20 @@ void gtmain_sound_sequence_events(uint32 sequence)
     sint32 depth;
     FUNCTION_MARKER(0x8007E3F8, "GTMAIN.EXE");
     channel = sequence + 40;
-    for (index = 0; index < 16; ++index, channel += 40) {
+    for (index = 0; index < 16; ++index, channel += 40)
+    {
         cursor = r_u32(channel);
-        if (!cursor) continue;
+        if (!cursor)
+            continue;
         remaining = r_u32(channel + 4);
         clock = r_u32(sequence + 20);
         remaining -= clock;
         w_u32(channel + 4, remaining);
-        while ((sint32)remaining <= 0) {
+        while ((sint32)remaining <= 0)
+        {
             command = r_u8(cursor++);
-            if (command & 0x80) {
+            if (command & 0x80)
+            {
                 duration = r_u8(cursor + 1);
                 velocity = r_u8(cursor);
                 cursor += 2;
@@ -1245,75 +1443,87 @@ void gtmain_sound_sequence_events(uint32 sequence)
                 clock = r_u32(sequence + 20);
                 gtmain_sound_sequence_note(sequence, channel, command & 0x7F, velocity, duration + clock + remaining);
                 remaining = r_u32(channel + 4);
-            } else if (command & 0x40) {
+            }
+            else if (command & 0x40)
+            {
                 value = r_u8(cursor++);
                 remaining = r_u32(channel + 4);
                 w_u16(channel + 12, (value | ((command & 0x3F) << 8)) - 0x2000);
-            } else if (command & 0x20) {
+            }
+            else if (command & 0x20)
+            {
                 depth = r_s8(channel + 18) + 1;
                 w_u8(channel + (uint32)depth + 36, (command & 31) + 1);
                 w_u32(channel + (uint32)depth * 4 + 20, cursor);
                 remaining = r_u32(channel + 4);
                 w_u8(channel + 18, depth);
-            } else {
-                switch (command) {
-                case 0:
-                    cursor = 0;
-                    break;
-                case 1:
-                    depth = r_s8(channel + 18) + 1;
-                    value = r_u8(cursor++);
-                    w_u8(channel + (uint32)depth + 36, value);
-                    w_u32(channel + (uint32)depth * 4 + 20, cursor);
-                    remaining = r_u32(channel + 4);
-                    w_u8(channel + 18, depth);
-                    break;
-                case 2:
-                    depth = r_s8(channel + 18);
-                    repeat = r_u8(channel + (uint32)depth + 36);
-                    if (!repeat) {
+            }
+            else
+            {
+                switch (command)
+                {
+                    case 0:
+                        cursor = 0;
+                        break;
+                    case 1:
+                        depth = r_s8(channel + 18) + 1;
+                        value = r_u8(cursor++);
+                        w_u8(channel + (uint32)depth + 36, value);
+                        w_u32(channel + (uint32)depth * 4 + 20, cursor);
                         remaining = r_u32(channel + 4);
-                        w_u8(channel + 18, depth - 1);
-                    } else {
-                        if (repeat != 255) {
-                            w_u8(channel + (uint32)depth + 36, repeat - 1);
-                            depth = r_s8(channel + 18);
+                        w_u8(channel + 18, depth);
+                        break;
+                    case 2:
+                        depth = r_s8(channel + 18);
+                        repeat = r_u8(channel + (uint32)depth + 36);
+                        if (!repeat)
+                        {
                             remaining = r_u32(channel + 4);
+                            w_u8(channel + 18, depth - 1);
                         }
-                        cursor = r_u32(channel + (uint32)depth * 4 + 20);
-                    }
-                    break;
-                case 3:
-                    value = r_u8(cursor++);
-                    remaining = r_u32(channel + 4);
-                    w_u8(channel + 17, value);
-                    break;
-                case 4:
-                    value = r_u8(cursor++);
-                    remaining = r_u32(channel + 4);
-                    value = r_u16(0x8008E888 + value * 2);
-                    w_u16(channel + 8, value);
-                    volume = r_u16(sequence + 6);
-                    value = (uint32)((sint32)(volume * value) >> 14);
-                    w_u16(channel + 10, value);
-                    break;
-                case 5:
-                    value = r_u8(cursor++);
-                    remaining = r_u32(channel + 4);
-                    w_u8(channel + 16, value);
-                    break;
-                case 6:
-                    first = r_u8(cursor);
-                    third = r_u8(cursor + 2);
-                    second = r_u8(cursor + 1);
-                    w_u32(sequence + 8, third | (first << 16) | (second << 8));
-                    remaining = r_u32(channel + 4);
-                    cursor += 3;
-                    break;
-                default:
-                    break;
+                        else
+                        {
+                            if (repeat != 255)
+                            {
+                                w_u8(channel + (uint32)depth + 36, repeat - 1);
+                                depth = r_s8(channel + 18);
+                                remaining = r_u32(channel + 4);
+                            }
+                            cursor = r_u32(channel + (uint32)depth * 4 + 20);
+                        }
+                        break;
+                    case 3:
+                        value = r_u8(cursor++);
+                        remaining = r_u32(channel + 4);
+                        w_u8(channel + 17, value);
+                        break;
+                    case 4:
+                        value = r_u8(cursor++);
+                        remaining = r_u32(channel + 4);
+                        value = r_u16(0x8008E888 + value * 2);
+                        w_u16(channel + 8, value);
+                        volume = r_u16(sequence + 6);
+                        value = (uint32)((sint32)(volume * value) >> 14);
+                        w_u16(channel + 10, value);
+                        break;
+                    case 5:
+                        value = r_u8(cursor++);
+                        remaining = r_u32(channel + 4);
+                        w_u8(channel + 16, value);
+                        break;
+                    case 6:
+                        first = r_u8(cursor);
+                        third = r_u8(cursor + 2);
+                        second = r_u8(cursor + 1);
+                        w_u32(sequence + 8, third | (first << 16) | (second << 8));
+                        remaining = r_u32(channel + 4);
+                        cursor += 3;
+                        break;
+                    default:
+                        break;
                 }
-                if (!command) break;
+                if (!command)
+                    break;
             }
             value = r_u8(cursor++);
             value = sequence_variable_length(&cursor, value);
@@ -1330,19 +1540,23 @@ sint32 gtmain_sound_ramp_initialize(uint32 ramp, sint32 current, sint32 target, 
     sint32 steps, quotient, remainder, direction;
     FUNCTION_MARKER(0x8007F2C8, "GTMAIN.EXE");
     difference = (uint32)target - (uint32)current;
-    if (!difference) {
+    if (!difference)
+    {
         w_u16(ramp, 0);
         return 0;
     }
     magnitude = (sint32)difference < 0 ? 0 - difference : difference;
     rate = r_u16(0x800B59A0);
     steps = (sint32)(rate * (uint32)milliseconds) / 1000;
-    if (!steps) steps = 1;
-    if (steps == -1 && magnitude == 0x80000000) gt_draft_exception(6);
+    if (!steps)
+        steps = 1;
+    if (steps == -1 && magnitude == 0x80000000)
+        gt_draft_exception(6);
     quotient = (sint32)magnitude / steps;
     remainder = (sint32)magnitude % steps;
     direction = remainder != 0;
-    if ((sint32)difference < 0) {
+    if ((sint32)difference < 0)
+    {
         quotient = (sint32)(0 - (uint32)quotient);
         direction = -direction;
     }
@@ -1364,15 +1578,18 @@ sint32 gtmain_sound_ramp_step(uint32 ramp)
     uint32 remaining;
     sint32 direction, delta, remainder, accumulator, steps;
     remaining = r_u16(ramp);
-    if (!remaining) return 0;
+    if (!remaining)
+        return 0;
     direction = r_s16(ramp + 4);
     delta = r_s16(ramp + 2);
     w_u16(ramp, remaining - 1);
-    if (direction) {
+    if (direction)
+    {
         remainder = r_s16(ramp + 6);
         accumulator = r_s16(ramp + 10);
         w_u16(ramp + 10, accumulator - remainder);
-        if (remainder < 0) {
+        if (remainder < 0)
+        {
             accumulator = r_s16(ramp + 10);
             steps = r_s16(ramp + 8);
             direction = r_s16(ramp + 4);
@@ -1419,7 +1636,8 @@ uint32 gtmain_sound_sequence_volume_apply(uint32 sequence)
     volume = r_u16(sequence + 4);
     gain = (uint32)((sint32)(master * volume) >> 14);
     w_u16(sequence + 6, gain);
-    for (group = 0; group < 4; ++group) {
+    for (group = 0; group < 4; ++group)
+    {
         channel = sequence + 40 + group * 160;
         first = r_u16(channel + 8);
         second = r_u16(channel + 48);
@@ -1438,11 +1656,15 @@ uint32 gtmain_sound_sequence_unlink(uint32 sequence)
     uint32 current, previous = 0, next;
     FUNCTION_MARKER(0x8007F808, "GTMAIN.EXE");
     current = r_u32(0x800B599C);
-    while (current) {
-        if (current == sequence) {
+    while (current)
+    {
+        if (current == sequence)
+        {
             next = r_u32(current);
-            if (previous) w_u32(previous, next);
-            else w_u32(0x800B599C, next);
+            if (previous)
+                w_u32(previous, next);
+            else
+                w_u32(0x800B599C, next);
             return previous;
         }
         previous = current;
@@ -1473,13 +1695,15 @@ uint32 gtmain_sound_sequence_initialize(uint32 sequence, uint32 data, uint32 ban
     w_u16(sequence + 6, volume);
     w_u32(sequence + 24, bank);
     rate = r_u16(0x800B59A0);
-    if (!rate) gt_draft_exception(7);
+    if (!rate)
+        gt_draft_exception(7);
     step = 480000000 / rate;
     w_u32(sequence + 16, step);
     w_u32(sequence + 12, step);
     tempo = r_u32(data + 4);
     w_u32(sequence + 8, tempo);
-    for (index = 0; index < 16; ++index) {
+    for (index = 0; index < 16; ++index)
+    {
         channel = sequence + 40 + index * 40;
         cursor = r_u32(data + 8 + index * 4);
         w_u32(channel, cursor);
@@ -1487,9 +1711,11 @@ uint32 gtmain_sound_sequence_initialize(uint32 sequence, uint32 data, uint32 ban
         value = r_u8(cursor);
         w_u32(channel, cursor + 1);
         w_u32(channel + 4, value);
-        if (value & 0x80) {
+        if (value & 0x80)
+        {
             w_u32(channel + 4, value & 0x7F);
-            do {
+            do
+            {
                 cursor = r_u32(channel);
                 remaining = r_u32(channel + 4);
                 value = r_u8(cursor);
@@ -1518,7 +1744,8 @@ sint32 gtmenu_record_count(void)
 uint32 gtmenu_record_address(sint32 index)
 {
     FUNCTION_MARKER(0x80011B90, "GTMENU.EXE");
-    if (index < 0) return 0;
+    if (index < 0)
+        return 0;
     return 0x8009BA0C + (uint32)index * 96;
 }
 
@@ -1528,8 +1755,10 @@ sint32 gtmenu_record_counters_decrement(void)
     uint32 record;
     FUNCTION_MARKER(0x80010154, "GTMENU.EXE");
     count = gtmenu_record_count();
-    if (count <= 0) return count;
-    for (index = 0; index < count; ++index) {
+    if (count <= 0)
+        return count;
+    for (index = 0; index < count; ++index)
+    {
         record = gtmenu_record_address(index);
         w_u16(record, r_u16(record) - 1);
     }
@@ -1542,8 +1771,10 @@ sint32 gtmenu_record_counters_increment(void)
     uint32 record;
     FUNCTION_MARKER(0x800101AC, "GTMENU.EXE");
     count = gtmenu_record_count();
-    if (count <= 0) return count;
-    for (index = 0; index < count; ++index) {
+    if (count <= 0)
+        return count;
+    for (index = 0; index < count; ++index)
+    {
         record = gtmenu_record_address(index);
         w_u16(record, r_u16(record) + 1);
     }
@@ -1553,10 +1784,17 @@ sint32 gtmenu_record_counters_increment(void)
 sint32 gtmenu_angle_wrap(sint32 angle)
 {
     FUNCTION_MARKER(0x800105E8, "GTMENU.EXE");
-    if (angle < -2048) {
-        do { angle += 4096; } while (angle < -2048);
-    } else {
-        while (angle >= 2048) angle -= 4096;
+    if (angle < -2048)
+    {
+        do
+        {
+            angle += 4096;
+        } while (angle < -2048);
+    }
+    else
+    {
+        while (angle >= 2048)
+            angle -= 4096;
     }
     return angle;
 }
@@ -1568,30 +1806,39 @@ sint32 gtmenu_angle_difference(sint32 first, sint32 second)
     first = gtmenu_angle_wrap(first);
     second = gtmenu_angle_wrap(second);
     difference = first - second;
-    if (difference >= 2048) return difference - 4096;
-    if (difference < -2048) return difference + 4096;
+    if (difference >= 2048)
+        return difference - 4096;
+    if (difference < -2048)
+        return difference + 4096;
     return difference;
 }
 
-uint32 gtmain_pad_events_take(void)
+uint32 gt_pad_events_take(uint32 event_address)
 {
     uint32 events;
-    FUNCTION_MARKER(0x800807F0, "GTMAIN.EXE");
-    events = r_u32(0x800B1F24);
-    w_u32(0x800B1F24, 0);
+
+    events = r_u32(event_address);
+    w_u32(event_address, 0);
     return events;
 }
 
 uint32 gtmain_runtime_finalizers(void)
 {
-    uint32 cursor = 0x801FB71C;
-    uint32 callback;
     FUNCTION_MARKER(0x80082958, "GTMAIN.EXE");
+    return gt_runtime_finalizers(0x801FB71C, gtmain_runtime_finalizer_invoke);
+}
+
+uint32 gt_runtime_finalizers(uint32 first, void (*invoke)(uint32 callback))
+{
+    uint32 cursor = first;
+    uint32 callback;
+
     callback = r_u32(cursor);
-    while (callback) {
+    while (callback)
+    {
         callback = r_u32(cursor);
         cursor += 4;
-        gtmain_runtime_finalizer_invoke(callback);
+        invoke(callback);
         callback = r_u32(cursor);
     }
     return callback;
@@ -1600,7 +1847,12 @@ uint32 gtmain_runtime_finalizers(void)
 uint32 gtmain_game_exit(sint32 status)
 {
     FUNCTION_MARKER(0x80082928, "GTMAIN.EXE");
-    gtmain_runtime_finalizers();
+    return gt_runtime_exit(status, gtmain_runtime_finalizers);
+}
+
+uint32 gt_runtime_exit(sint32 status, uint32 (*finalizers)(void))
+{
+    finalizers();
     return gtmain_platform_exit(status);
 }
 
@@ -1656,18 +1908,24 @@ sint32 gtmenu_cursor_position(sint32 x, sint32 y)
     w_u32(0x800A7574, x);
     w_u32(0x800A755C, y);
     w_u32(0x800A756C, 0xFFFFFFFF);
-    if (count <= 0) return -1;
+    if (count <= 0)
+        return -1;
     rectangles = r_u32(0x800A7570);
-    for (index = 0; index < count; ++index) {
+    for (index = 0; index < count; ++index)
+    {
         rectangle = rectangles + (uint32)index * 8;
         left = r_u16(rectangle);
-        if (x < left) continue;
+        if (x < left)
+            continue;
         width = r_u16(rectangle + 4);
-        if (x >= left + width) continue;
+        if (x >= left + width)
+            continue;
         top = r_u16(rectangle + 2);
-        if (y < top) continue;
+        if (y < top)
+            continue;
         height = r_u16(rectangle + 6);
-        if (y >= top + height) continue;
+        if (y >= top + height)
+            continue;
         w_u32(0x800A756C, index);
         w_u32(0x800566F4, 0);
         return index;
@@ -1682,9 +1940,11 @@ sint32 gtmenu_cursor_nearest(sint32 x, sint32 y)
     uint32 rectangles, rectangle, width, center_x, height, center_y;
     FUNCTION_MARKER(0x80010818, "GTMENU.EXE");
     count = r_s32(0x800A7564);
-    if (count > 0) {
+    if (count > 0)
+    {
         rectangles = r_u32(0x800A7570);
-        for (index = 0; index < count; ++index) {
+        for (index = 0; index < count; ++index)
+        {
             rectangle = rectangles + (uint32)index * 8;
             width = r_u16(rectangle + 4);
             center_x = r_u16(rectangle);
@@ -1694,18 +1954,23 @@ sint32 gtmenu_cursor_nearest(sint32 x, sint32 y)
             center_y += height >> 1;
             dx = (sint32)((uint32)x - center_x);
             dy = (sint32)((uint32)y - center_y);
-            if (dx < 0) dx = (sint32)(0u - (uint32)dx);
+            if (dx < 0)
+                dx = (sint32)(0u - (uint32)dx);
             minimum = dx;
-            if (dy < 0) dy = (sint32)(0u - (uint32)dy);
-            if (dy < minimum) minimum = dy;
+            if (dy < 0)
+                dy = (sint32)(0u - (uint32)dy);
+            if (dy < minimum)
+                minimum = dy;
             distance = (sint32)((uint32)dx + (uint32)dy - (uint32)(minimum >> 1));
-            if (distance < best) {
+            if (distance < best)
+            {
                 selected = index;
                 best = distance;
             }
         }
     }
-    if (selected != -1) {
+    if (selected != -1)
+    {
         gtmenu_cursor_snap(selected);
         w_u32(0x800566F4, 0);
     }
@@ -1717,13 +1982,16 @@ uint32 gtmenu_cursor_step(void)
     uint32 moving, x, target_x, y, target_y, next_x, next_y;
     FUNCTION_MARKER(0x800108F8, "GTMENU.EXE");
     moving = r_u32(0x800566F4);
-    if (!moving) return moving;
+    if (!moving)
+        return moving;
     x = r_u32(0x800A7560);
     target_x = r_u32(0x800A7574);
-    if (x == target_x) {
+    if (x == target_x)
+    {
         y = r_u32(0x800A7568);
         target_y = r_u32(0x800A755C);
-        if (y == target_y) w_u32(0x800566F4, 0);
+        if (y == target_y)
+            w_u32(0x800566F4, 0);
     }
     x = r_u32(0x800A7560);
     target_x = r_u32(0x800A7574);
@@ -1733,9 +2001,11 @@ uint32 gtmenu_cursor_step(void)
     next_y = (sint32)((y << 1) + target_y) / 3;
     w_u32(0x800A7560, next_x);
     w_u32(0x800A7568, next_y);
-    if (x == next_x) w_u32(0x800A7560, target_x);
+    if (x == next_x)
+        w_u32(0x800A7560, target_x);
     next_y = r_u32(0x800A7568);
-    if (y == next_y) {
+    if (y == next_y)
+    {
         next_y = r_u32(0x800A755C);
         w_u32(0x800A7568, next_y);
     }
@@ -1756,9 +2026,10 @@ void gtmenu_list_clear(uint32 list)
     uint32 node, next;
     FUNCTION_MARKER(0x80010CA8, "GTMENU.EXE");
     node = r_u32(list);
-    while (node) {
+    while (node)
+    {
         next = r_u32(node + 4);
-        gtmenu_heap_free(node);
+        sub_8004526C(node);
         node = next;
     }
     gtmenu_list_initialize(list);
@@ -1768,11 +2039,14 @@ uint32 gtmenu_list_append(uint32 list, uint32 node)
 {
     uint32 tail, count;
     FUNCTION_MARKER(0x80010CFC, "GTMENU.EXE");
-    if (r_u32(list) && (tail = r_u32(list + 4)) != 0) {
+    if (r_u32(list) && (tail = r_u32(list + 4)) != 0)
+    {
         w_u32(node, tail);
         tail = r_u32(list + 4);
         w_u32(tail + 4, node);
-    } else {
+    }
+    else
+    {
         w_u32(list, node);
     }
     w_u32(list + 4, node);
@@ -1788,8 +2062,9 @@ uint32 gtmenu_list_node_allocate(void)
      * GTMENU.EXE:0x80010D48
      * GTMENU.EXE:0x80019CD8
      */
-    node = gtmenu_heap_alloc(24);
-    if (node) gtmenu_memory_fill(node, 0, 24);
+    node = sub_800452F8(24);
+    if (node)
+        sub_8007BD58(node, 0, 24);
     return node;
 }
 
@@ -1808,38 +2083,48 @@ sint32 gtmenu_cursor_move(uint32 direction)
     x = r_u32(0x800A7560);
     y = r_u32(0x800A7568);
     vector_y = r_s16(vector + 2);
-    for (index = 0; index < count; ++index, rectangle += 8) {
+    for (index = 0; index < count; ++index, rectangle += 8)
+    {
         left = r_u16(rectangle);
         width = r_u16(rectangle + 4);
         top = r_u16(rectangle + 2);
         height = r_u16(rectangle + 6);
-        if (x - left < width && y - top < height) continue;
+        if (x - left < width && y - top < height)
+            continue;
         dx = (sint32)(left + (width >> 1) - x);
         dy = (sint32)(top + (height >> 1) - y);
         square_sum = (uint32)dx * (uint32)dx + (uint32)dy * (uint32)dy;
-        distance = gtmenu_square_root(square_sum, 0);
-        if (!distance) continue;
+        distance = gtmain_fixed_sqrt(square_sum, 0);
+        if (!distance)
+            continue;
         scaled_x = (uint32)dx << 12;
-        if (distance == -1 && scaled_x == 0x80000000) gt_draft_exception(6);
+        if (distance == -1 && scaled_x == 0x80000000)
+            gt_draft_exception(6);
         unit_x = (sint32)scaled_x / distance;
         scaled_y = (uint32)dy << 12;
-        if (distance == -1 && scaled_y == 0x80000000) gt_draft_exception(6);
+        if (distance == -1 && scaled_y == 0x80000000)
+            gt_draft_exception(6);
         unit_y = (sint32)scaled_y / distance;
         component = (sint32)((uint32)vector_x * (uint32)unit_x) >> 12;
         dot = (sint32)((uint32)component + (uint32)((sint32)((uint32)vector_y * (uint32)unit_y) >> 12));
         factor = 0x1000000 / distance;
-        if (dot < 0) continue;
+        if (dot < 0)
+            continue;
         square = (sint32)((uint32)dot * (uint32)dot) >> 12;
         product = (sint64)factor * square;
         score = (sint32)(product >> 12);
-        if (best < score) {
+        if (best < score)
+        {
             best = score;
             selected = index;
         }
     }
-    if (selected >= 0) {
+    if (selected >= 0)
+    {
         gtmenu_cursor_target(selected);
-    } else {
+    }
+    else
+    {
         w_u32(0x800566F4, 1);
         component = r_s16(vector);
         value = r_u32(0x800A7560);
@@ -1883,8 +2168,10 @@ sint32 gtmenu_catalog_nodes_build(void)
     FUNCTION_MARKER(0x80010D88, "GTMENU.EXE");
     models = gtmenu_resource_group(13) + 24;
     count = gtmenu_catalog_record_count();
-    if (count <= 0) return count;
-    for (index = 0; index < count; ++index) {
+    if (count <= 0)
+        return count;
+    for (index = 0; index < count; ++index)
+    {
         record = gtmenu_catalog_record_address(index);
         node = gtmenu_list_node_allocate();
         w_u8(node + 8, 0);
@@ -1906,8 +2193,10 @@ sint32 gtmenu_record_nodes_build(uint8 kind)
     FUNCTION_MARKER(0x80010E5C, "GTMENU.EXE");
     models = gtmenu_resource_group(13) + 24;
     count = gtmenu_record_count();
-    if (count <= 0) return count;
-    for (index = 0; index < count; ++index) {
+    if (count <= 0)
+        return count;
+    for (index = 0; index < count; ++index)
+    {
         record = gtmenu_record_address(index);
         node = gtmenu_list_node_allocate();
         w_u8(node + 8, 0);
@@ -1933,13 +2222,16 @@ uint32 gtmenu_offer_nodes_build(sint8 group, uint8 kind)
     offers = gtmenu_offer_period_table(period);
     table = gtmenu_offer_group_table(group, offers);
     result = r_u32(table);
-    if ((sint32)result <= 0) return result;
+    if ((sint32)result <= 0)
+        return result;
     index = 0;
-    do {
+    do
+    {
         entry = table + (uint32)index * 4;
         model_index = r_u16(entry + 6) & 0x1FF;
         model = models + model_index * 424;
-        if (gtmenu_model_name_index(model) >= 0 && !r_u8(model + 417)) {
+        if (sub_80031380(model) >= 0 && !r_u8(model + 417))
+        {
             node = gtmenu_list_node_allocate();
             w_u8(node + 8, 0);
             w_u8(node + 9, kind);
@@ -1965,12 +2257,13 @@ uint32 gtmenu_model_nodes_build(sint8 make, uint8 kind, sint8 group, uint32 flag
     archive = gtmenu_resource_group(13);
     models = archive + 24;
     result = r_u16(archive + 14);
-    if (!result) return result;
-    do {
+    if (!result)
+        return result;
+    do
+    {
         model = models + index * 424;
-        if (r_s8(model) == make && r_s8(model + 4) == group &&
-            r_s8(model + 416) == 48 && r_u8(model + 417) == flags &&
-            gtmenu_model_name_index(model) >= 0) {
+        if (r_s8(model) == make && r_s8(model + 4) == group && r_s8(model + 416) == 48 && r_u8(model + 417) == flags && sub_80031380(model) >= 0)
+        {
             node = gtmenu_list_node_allocate();
             w_u32(node + 12, model);
             stored_model = r_u32(node + 12);

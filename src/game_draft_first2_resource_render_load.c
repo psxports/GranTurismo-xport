@@ -2,17 +2,18 @@
 #include "game_draft_registry.h"
 #include "psx_gte.h"
 #ifdef _MSC_VER
-#include <malloc.h>
-#define RESOURCE_STACK_ALLOC _alloca
+    #include <malloc.h>
+    #define RESOURCE_STACK_ALLOC _alloca
 #else
-#include <alloca.h>
-#define RESOURCE_STACK_ALLOC alloca
+    #include <alloca.h>
+    #define RESOURCE_STACK_ALLOC alloca
 #endif
 
 static sint32 resource_render_divide(uint32 numerator, sint32 denominator)
 {
     sint32 value = (sint32)numerator;
-    if (!denominator) gt_draft_failure("Original wheel BREAK 7", 0x800714F8u);
+    if (!denominator)
+        gt_draft_failure("Original wheel BREAK 7", 0x800714F8u);
     if (value == (sint32)0x80000000u && denominator == -1)
         gt_draft_failure("Original wheel BREAK 6", 0x80071510u);
     return value / denominator;
@@ -29,11 +30,18 @@ static sint32 resource_render_divide(uint32 numerator, sint32 denominator)
         uint32 yaw = (index & 2u) ? 0u : (uint32)(sint32)steering;
         uint32 z = (uint32)roll, half;
         sint32 x, y, pz;
-        if (index & 1u) { yaw -= 1024u; z = 0u - z; }
-        else yaw += 1024u;
-        gtmain_model_rotation((uint8 *)psx_addr(context + 960u, 20u), (sint16)yaw, pitch, (sint16)z);
+        if (index & 1u)
+        {
+            yaw -= 1024u;
+            z = 0u - z;
+        }
+        else
+            yaw += 1024u;
+        gtmain_model_rotation(xport_guest_ref(context + 960u), (sint16)yaw, pitch, (sint16)z);
         gtmain_model_wheel_matrix(context, scale);
-        x = (sint16)r_u16(position); y = (sint16)r_u16(position + 2u); pz = (sint16)r_u16(position + 4u);
+        x = (sint16)r_u16(position);
+        y = (sint16)r_u16(position + 2u);
+        pz = (sint16)r_u16(position + 4u);
         half = (index & 1u) ? 0u - (uint32)width : (uint32)width;
         half = (uint32)((sint32)half >> 1);
         gtmain_model_position(context, (sint32)((uint32)x + half), y, pz);
@@ -43,8 +51,7 @@ static sint32 resource_render_divide(uint32 numerator, sint32 denominator)
     return 0;
 }
 
-/* Original: GTMAIN.EXE:sub_800787BC. */ sint32 gtmain_car_record_index(uint32 records, sint32 count, uint32 *ids, uint32 *keys,
-                               uint32 *id_count, uint32 *key_count)
+/* Original: GTMAIN.EXE:sub_800787BC. */ sint32 gtmain_car_record_index(uint32 records, sint32 count, uint32 *ids, uint32 *keys, uint32 *id_count, uint32 *key_count)
 {
     uint32 unique = 0, item = 0, key = 0;
     while ((sint32)item < count)
@@ -52,17 +59,24 @@ static sint32 resource_render_divide(uint32 numerator, sint32 denominator)
         uint32 record = records + item * 76u, flag = r_u8(record + 2u), id = r_u16(record), found = 0;
         while (found < unique)
         {
-            if (ids[found] == id) break;
+            if (ids[found] == id)
+                break;
             ++found;
         }
-        if (found == unique) ids[unique++] = id;
+        if (found == unique)
+            ids[unique++] = id;
         flag = (flag << 16) | id;
         record = records + item * 76u;
-        w_u16(record + 6u, found); keys[key] = flag; w_u16(record + 4u, key);
-        ++item; ++key;
+        w_u16(record + 6u, found);
+        keys[key] = flag;
+        w_u16(record + 4u, key);
+        ++item;
+        ++key;
     }
-    *id_count = unique; *key_count = key;
-    if ((sint16)r_u16(0x800C00C8u) < (sint32)unique) return 1;
+    *id_count = unique;
+    *key_count = key;
+    if ((sint16)r_u16(0x800C00C8u) < (sint32)unique)
+        return 1;
     return 2 * ((sint16)r_u16(0x800C00CAu) < (sint32)key);
 }
 
@@ -70,15 +84,14 @@ static sint32 resource_render_divide(uint32 numerator, sint32 denominator)
 {
     uint32 path = r_u32(0x800C00D4u), table = r_u32(0x800C00D0u);
     uint32 sector = r_u32(0x800C00D8u);
-    const uint8 *bytes = NULL;
     if (table)
     {
         uint64 extent = (uint64)section * 12u + 28u;
         if (extent > 0xFFFFFFFFu)
             gt_draft_failure("Native car archive table extent", 0x800788C0u);
-        bytes = (const uint8 *)psx_addr(table, (uint32)extent);
+        (void)psx_addr(table, (uint32)extent);
     }
-    return gtmain_archive_section_load(path, bytes, sector, section, destination, limit);
+    return gtmain_archive_section_load(path, xport_guest_ref(table), sector, section, destination, limit);
 }
 
 static uint32 resource_render_read32(uint32 address)
@@ -89,16 +102,20 @@ static uint32 resource_render_read32(uint32 address)
 
 static void resource_render_write32(uint32 address, uint32 value)
 {
-    w_u8(address, value); w_u8(address + 1u, value >> 8);
-    w_u8(address + 2u, value >> 16); w_u8(address + 3u, value >> 24);
+    w_u8(address, value);
+    w_u8(address + 1u, value >> 8);
+    w_u8(address + 2u, value >> 16);
+    w_u8(address + 3u, value >> 24);
 }
 
 static void resource_render_copy_block(uint32 destination, uint32 source)
 {
     uint32 a = resource_render_read32(source), b = resource_render_read32(source + 4u);
     uint32 c = resource_render_read32(source + 8u), d = resource_render_read32(source + 12u);
-    resource_render_write32(destination, a); resource_render_write32(destination + 4u, b);
-    resource_render_write32(destination + 8u, c); resource_render_write32(destination + 12u, d);
+    resource_render_write32(destination, a);
+    resource_render_write32(destination + 4u, b);
+    resource_render_write32(destination + 8u, c);
+    resource_render_write32(destination + 12u, d);
 }
 
 static void resource_render_image_free(uint32 image)
@@ -106,8 +123,7 @@ static void resource_render_image_free(uint32 image)
     gtmain_heap_free(image);
 }
 
-/* Original: GTMAIN.EXE:sub_8006E420. */ sint32 gtmain_car_records_decode(uint32 records, sint32 count, const uint32 *destinations,
-    uint32 destinations_count, uint32 texture_destination)
+/* Original: GTMAIN.EXE:sub_8006E420. */ sint32 gtmain_car_records_decode(uint32 records, sint32 count, const uint32 *destinations, uint32 destinations_count, uint32 texture_destination)
 {
     uint32 palette_indices = r_u32(0x800C00DCu), page_indices = r_u32(0x800C00CCu);
     uint32 capacity = count > 0 ? (uint32)count : 0u, unique, keys_count, group;
@@ -118,7 +134,8 @@ static void resource_render_image_free(uint32 image)
     ids = (uint32 *)RESOURCE_STACK_ALLOC(workspace_bytes);
     keys = (uint32 *)RESOURCE_STACK_ALLOC(workspace_bytes);
     sint32 result = gtmain_car_record_index(records, count, ids, keys, &unique, &keys_count);
-    if (result) return result;
+    if (result)
+        return result;
     sorted = (uint32 *)RESOURCE_STACK_ALLOC((size_t)(unique ? unique : 1u) * sizeof(uint32));
     for (group = 0; group < unique; ++group)
     {
@@ -126,7 +143,11 @@ static void resource_render_image_free(uint32 image)
         for (index = 0; index < group; ++index)
         {
             uint32 previous = sorted[index];
-            if ((sint32)value < (sint32)previous) { sorted[index] = value; value = previous; }
+            if ((sint32)value < (sint32)previous)
+            {
+                sorted[index] = value;
+                value = previous;
+            }
         }
         sorted[group] = value;
     }
@@ -147,7 +168,8 @@ static void resource_render_image_free(uint32 image)
                     page = (sint32)r_u16(page_indices + index * 2u);
                     gtmain_texture_page_upload(image, page);
                 }
-                record = records + item * 76u; w_u16(record + 6u, (uint32)page);
+                record = records + item * 76u;
+                w_u16(record + 6u, (uint32)page);
                 resource_render_copy_block(record + 44u, image + 64u);
                 resource_render_copy_block(record + 60u, image + 80u);
                 resource_render_copy_block(record + 12u, image + 32u);
@@ -174,7 +196,8 @@ static void resource_render_image_free(uint32 image)
             while ((sint32)item < count)
             {
                 uint32 record = records + item * 76u;
-                if (r_u16(record) == id) w_u32(record + 8u, bundle);
+                if (r_u16(record) == id)
+                    w_u32(record + 8u, bundle);
                 ++item;
             }
             gtmain_model_bundle_relocate(bundle, (uint32)page);
@@ -183,19 +206,24 @@ static void resource_render_image_free(uint32 image)
     return result;
 }
 
-
-
 /* Original: GTMAIN.EXE:sub_8006E890. */ uint16 gtmain_color555_blend(uint16 first, uint16 second, sint16 weight)
 {
     uint32 a, b, c, transparency = first >> 15;
     xport_gte_write_data(8u, 4096u - (uint32)(sint32)weight);
-    xport_gte_write_data(9u, first & 31u); xport_gte_write_data(10u, (first >> 5) & 31u);
-    xport_gte_write_data(11u, (first >> 10) & 31u); xport_gte_execute(0x190003Du);
+    xport_gte_write_data(9u, first & 31u);
+    xport_gte_write_data(10u, (first >> 5) & 31u);
+    xport_gte_write_data(11u, (first >> 10) & 31u);
+    xport_gte_execute(0x190003Du);
     xport_gte_write_data(8u, (uint32)(sint32)weight);
-    xport_gte_write_data(9u, second & 31u); xport_gte_write_data(10u, (second >> 5) & 31u);
-    xport_gte_write_data(11u, (second >> 10) & 31u); xport_gte_execute(0x1A0003Eu);
-    if (weight >= 2048) transparency = second >> 15;
-    a = xport_gte_read_data(25u); b = xport_gte_read_data(26u); c = xport_gte_read_data(27u);
+    xport_gte_write_data(9u, second & 31u);
+    xport_gte_write_data(10u, (second >> 5) & 31u);
+    xport_gte_write_data(11u, (second >> 10) & 31u);
+    xport_gte_execute(0x1A0003Eu);
+    if (weight >= 2048)
+        transparency = second >> 15;
+    a = xport_gte_read_data(25u);
+    b = xport_gte_read_data(26u);
+    c = xport_gte_read_data(27u);
     return (uint16)((a >> 12) | ((b >> 12) << 5) | ((c >> 12) << 10) | (transparency << 15));
 }
 
@@ -222,7 +250,8 @@ static sint32 resource_render_text_emit(sint8 character)
 
 /* Original: GTMAIN.EXE:sub_8006C6C8. */ sint32 gtmain_text_format(uint32 ordering, sint16 x, sint16 y, uint32 format, GTMainFormatArguments *arguments)
 {
-    gtmain_text_bind(ordering); gtmain_text_position(x, y);
+    gtmain_text_bind(ordering);
+    gtmain_text_position(x, y);
     return gtmain_format_engine(resource_render_text_emit, format, arguments);
 }
 

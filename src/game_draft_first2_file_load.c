@@ -4,11 +4,11 @@
 #include <string.h>
 
 static const uint8 *lz_read_span(const uint8 *owner, uint32 capacity,
-    uintptr_t address, uint32 bytes)
+    uintptr address, uint32 bytes)
 {
-    uintptr_t base = (uintptr_t)owner;
-    uintptr_t dram = (uintptr_t)psx_addr(0x80000000u, 0x200000u);
-    uintptr_t scratch = (uintptr_t)psx_addr(0x1F800000u, 0x400u);
+    uintptr base = (uintptr)owner;
+    uintptr dram = (uintptr)psx_addr(0x80000000u, 0x200000u);
+    uintptr scratch = (uintptr)psx_addr(0x1F800000u, 0x400u);
     if (!owner) gt_draft_failure("Native LZ readable memory owner", 0x80071698u);
     if (base >= dram && base - dram < 0x200000u) {
         base = dram;
@@ -23,7 +23,7 @@ static const uint8 *lz_read_span(const uint8 *owner, uint32 capacity,
     return (const uint8 *)address;
 }
 
-static uint32 lz_source_word(const uint8 *source, uint32 capacity, uintptr_t address)
+static uint32 lz_source_word(const uint8 *source, uint32 capacity, uintptr address)
 {
     uint32 word;
     memcpy(&word, lz_read_span(source, capacity, address, 4u), 4u);
@@ -46,23 +46,23 @@ uint8 *gtmain_lz_decode(uint8 *destination, uint32 destination_capacity,
     if (remaining <= 0) return destination;
     if (!destination || (uint32)remaining > destination_capacity)
         gt_draft_failure("Native LZ output extent", 0x80071698u);
-    (void)lz_read_span(destination, destination_capacity, (uintptr_t)destination, (uint32)remaining);
+    (void)lz_read_span(destination, destination_capacity, (uintptr)destination, (uint32)remaining);
     while (remaining > 0) {
         uint32 word, amount, distance, i;
-        uintptr_t address;
+        uintptr address;
         flags >>= 1;
         if (!bit) {
-            flags = *lz_read_span(source, source_capacity, (uintptr_t)source + cursor, 1u);
+            flags = *lz_read_span(source, source_capacity, (uintptr)source + cursor, 1u);
             ++cursor;
         }
-        address = (uintptr_t)source + cursor;
-        word = lz_source_word(source, source_capacity, address & ~(uintptr_t)3u) >> (8u * (uint32)(address & 3u));
+        address = (uintptr)source + cursor;
+        word = lz_source_word(source, source_capacity, address & ~(uintptr)3u) >> (8u * (uint32)(address & 3u));
         ++cursor;
         if (!(flags & 1u)) {
             destination[produced++] = (uint8)word;
             --remaining;
         } else {
-            uint32 upper = lz_source_word(source, source_capacity, (address + 3u) & ~(uintptr_t)3u);
+            uint32 upper = lz_source_word(source, source_capacity, (address + 3u) & ~(uintptr)3u);
             uint32 offset = (uint32)(address & 3u);
             if (offset) word |= upper << (8u * (4u - offset));
             else word = upper;
@@ -76,13 +76,13 @@ uint8 *gtmain_lz_decode(uint8 *destination, uint32 destination_capacity,
             if (distance >= 4u) while (amount >= 4u) {
                 uint8 bytes[4];
                 memcpy(bytes, lz_read_span(destination, destination_capacity,
-                    (uintptr_t)destination + produced - distance, 4u), 4u);
+                    (uintptr)destination + produced - distance, 4u), 4u);
                 memcpy(destination + produced, bytes, 4u);
                 produced += 4u; amount -= 4u;
             }
             for (i = 0; i < amount; ++i) {
                 uint8 value = *lz_read_span(destination, destination_capacity,
-                    (uintptr_t)destination + produced - distance, 1u);
+                    (uintptr)destination + produced - distance, 1u);
                 destination[produced++] = value;
             }
         }

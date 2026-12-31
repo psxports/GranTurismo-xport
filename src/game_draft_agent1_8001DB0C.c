@@ -1,3 +1,4 @@
+#include <string.h>
 #include "game_first2_registry.h"
 #include "game_draft_registry.h"
 
@@ -39,13 +40,12 @@
             break;
     }
     first_yaw = yaw + base_yaw;
-    gtmain_model_rotation(rotation, (sint16)first_yaw, (sint16)pitch, (sint16)roll);
-    gtmain_model_rotation(psx_addr(camera + 140u, 20u),
-        (sint16)(first_yaw + table_yaw), (sint16)(pitch + table_pitch), (sint16)roll);
-    gtmain_model_rotate_vector(vector, rotation, psx_addr(0x8008F2E0u + (mode << 4), 12u));
-    w_u32(camera + 120u, r_u32(car + 2228u) + xport_load_le32(vector));
-    w_u32(camera + 124u, r_u32(car + 2232u) + xport_load_le32(vector + 4u));
-    result = r_u32(car + 2236u) + xport_load_le32(vector + 8u);
+    gtmain_model_rotation(xport_host_ref(rotation), (sint16)first_yaw, (sint16)pitch, (sint16)roll);
+    gtmain_model_rotation(xport_guest_ref(camera + 140u), (sint16)(first_yaw + table_yaw), (sint16)(pitch + table_pitch), (sint16)roll);
+    gtmain_model_rotate_vector(xport_host_ref(vector), xport_host_ref(rotation), xport_guest_ref(0x8008F2E0u + (mode << 4)));
+    w_u32(camera + 120u, r_u32(car + 2228u) + (*(uint32 *)memcpy(&(uint32){0}, (vector), sizeof(uint32))));
+    w_u32(camera + 124u, r_u32(car + 2232u) + (*(uint32 *)memcpy(&(uint32){0}, (vector + 4u), sizeof(uint32))));
+    result = r_u32(car + 2236u) + (*(uint32 *)memcpy(&(uint32){0}, (vector + 8u), sizeof(uint32)));
     w_u32(camera + 128u, result);
     return result;
 }

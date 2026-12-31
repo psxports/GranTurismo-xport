@@ -2,6 +2,11 @@
 
 static uint32 menu_local_stack_top;
 
+void gtmenu_local_stack_reset(void)
+{
+    menu_local_stack_top = 0;
+}
+
 GT_LOCAL_STACK_FRAME gtmenu_local_stack_push(uint32 bytes, uint32 owner)
 {
     GT_LOCAL_STACK_FRAME frame;

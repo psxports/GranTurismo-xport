@@ -1,6 +1,7 @@
-#include "game_first2_registry.h"
-#include "game_draft_registry.h"
+#include "batch.h"
+#include "game_gpu_queue.h"
 #include "psx_gpu.h"
+#include "xport_trace.h"
 #include <stdio.h>
 
 static uint32 front_missing(uint32 token, uint32 a0, uint32 a1)
@@ -13,14 +14,17 @@ static sint32 front_detect_native(uint32 mode)
     /* Existing rasterizer reports the standard native GPU type */
     return GetGraphType();
 }
-static void front_pump_missing(void)
+static void front_pump(void)
 {
-    /* TODO Bind the original zero-argument GPU queue pump */
-    gt_draft_failure("Native GPU queue pump adapter", 0x80088B54u);
+    (void)sub_80088B54();
 }
 static uint32 front_read(uint32 address)
 {
-    /* TODO Bind the original GPU and DMA word bus contracts */
+    uint32 port = address & 0x1FFFFFFFu;
+    if (port == 0x1F8010A8u || port == 0x1F801814u) {
+        return gtend_gpu_queue_read_word(address);
+    }
+    /* TODO bind the remaining GPU and DMA word bus contracts */
     if (address >= 0x1F801000u && address < 0x1F802000u)
         gt_draft_failure("Native GPU front word read", address);
     return r_u32(address);
@@ -63,19 +67,12 @@ static sint32 front_log(uint32 format, uint32 a0, uint32 a1)
 }
 /* Original: GTMAIN.EXE:sub_80088790. */ uint32 gtmain_gpu_control_write(uint32 command)
 {
-    uint32 opcode;
-    front_write(r_u32(0x800B258Cu), command);
-    opcode = command >> 24;
-    w_u8(0x800B5FC4u + opcode, (uint8)command);
-    return opcode;
+    return gt_gpu_control_command(0x800B24B4u, 0x800B5FC4u, command);
 }
 /* Original: GTMAIN.EXE:sub_80088808. */ uint32 gtmain_gpu_dma_submit(uint32 packets)
 {
-    uint32 control;
-    front_write(r_u32(0x800B258Cu), 0x04000002u);
-    front_write(r_u32(0x800B2590u), packets);
-    front_write(r_u32(0x800B2594u), 0);
-    control = r_u32(0x800B2598u); front_write(control, 0x01000401u);
+    uint32 control = r_u32(0x800B2598u);
+    gt_gpu_linked_draw(0x800B24B4u, packets);
     return control;
 }
 /* Original: GTMAIN.EXE:sub_80087FC4. */ sint32 gtmain_gpu_ordering_dma_clear(uint32 table, uint32 count)
@@ -91,61 +88,84 @@ static sint32 front_log(uint32 format, uint32 a0, uint32 a1)
         if (gtmain_gpu_timeout_poll()) return -1;
     return (sint32)count;
 }
-/* Original: GTMAIN.EXE:sub_80088DB4. */ sint32 gtmain_gpu_device_reset(uint32 mode)
+static const GT_GPU_RESET_PROFILE gtmain_gpu_reset_profile = {
+    0x800B24B4, 0x800B5FC4, 0x800B6140, 0x80088DB4,
+    gtmain_interrupt_mask_exchange
+};
+
+/* Original: GTMAIN.EXE:sub_80088DB4. */
+sint32 gtmain_gpu_device_reset(uint32 mode)
 {
-    uint32 saved = gtmain_interrupt_mask_exchange(0), zero, selected = mode & 7u;
-    w_u32(0x800B25B0u, 0); zero = r_u32(0x800B25B0u);
-    w_u32(0x800B25BCu, saved); w_u32(0x800B25ACu, zero);
+    FUNCTION_MARKER(0x80088DB4, "GTMAIN.EXE");
+    return gt_gpu_device_reset(mode, &gtmain_gpu_reset_profile);
+}
+
+sint32 gt_gpu_device_reset(uint32 mode, const GT_GPU_RESET_PROFILE *profile)
+{
+    uint32 saved = profile->mask(0), zero, selected = mode & 7u;
+    w_u32(profile->state + 252, 0); zero = r_u32(profile->state + 252);
+    w_u32(profile->state + 264, saved); w_u32(profile->state + 248, zero);
     if (selected == 0u || selected == 5u) {
-        uint32 dma_control = r_u32(0x800B2598u);
-        uint32 dma_priority = r_u32(0x800B25A8u);
-        uint32 gpu_control = r_u32(0x800B258Cu);
-        /* Native transfers finish synchronously before a hard reset */
+        uint32 dma_control = r_u32(profile->state + 228);
+        uint32 dma_priority = r_u32(profile->state + 244);
+        uint32 gpu_control = r_u32(profile->state + 216);
+        /* native transfers finish synchronously before a hard reset */
         if (dma_control != 0x1F8010A8u || dma_priority != 0x1F8010F0u || gpu_control != 0x1F801814u)
-            gt_draft_failure("Native GPU hard reset register identity", 0x80088DB4u);
+            gt_draft_failure("Native GPU hard reset register identity", profile->owner);
         if (ResetGraph(0) < 0)
-            gt_draft_failure("Native GPU synchronous hard reset", 0x80088DB4u);
-        (void)gtmain_gpu_bytes_fill(0x800B5FC4u, 0, 256);
-        (void)gtmain_gpu_bytes_fill(0x800B6140u, 0, 384);
+            gt_draft_failure("Native GPU synchronous hard reset", profile->owner);
+        (void)gtmain_gpu_bytes_fill(profile->workspace, 0, 256);
+        (void)gtmain_gpu_bytes_fill(profile->queue, 0, 384);
     } else if (selected == 1u || selected == 3u) {
-        uint32 dma_control = r_u32(0x800B2598u);
-        uint32 dma_priority = r_u32(0x800B25A8u);
-        uint32 gpu_control = r_u32(0x800B258Cu);
-        /* Bind the reviewed device addresses to the synchronous native reset */
+        uint32 dma_control = r_u32(profile->state + 228);
+        uint32 dma_priority = r_u32(profile->state + 244);
+        uint32 gpu_control = r_u32(profile->state + 216);
+        /* bind reviewed device addresses to the synchronous native reset */
         if (dma_control != 0x1F8010A8u || dma_priority != 0x1F8010F0u || gpu_control != 0x1F801814u)
-            gt_draft_failure("Native GPU soft reset register identity", 0x80088DB4u);
-        if (!gpu_bind_soft_reset(0x800B25ACu, 0x800B25B0u) || ResetGraph(1) < 0)
-            gt_draft_failure("Native GPU synchronous soft reset", 0x80088DB4u);
+            gt_draft_failure("Native GPU soft reset register identity", profile->owner);
+        if (!gpu_bind_soft_reset(profile->state + 248, profile->state + 252) || ResetGraph(1) < 0)
+            gt_draft_failure("Native GPU synchronous soft reset", profile->owner);
     }
-    (void)gtmain_interrupt_mask_exchange((uint16)r_u32(0x800B25BCu));
+    (void)profile->mask((uint16)r_u32(profile->state + 264));
     if (!selected) return front_detect_native(mode);
     return 0;
 }
-/* Original: GTMAIN.EXE:sub_80088F04. */ sint32 gtmain_gpu_queue_sync(sint32 mode)
+static const GT_GPU_SYNC_PROFILE gtmain_gpu_sync_profile = {
+    0x800B24B4, gtmain_gpu_timeout_begin, gtmain_gpu_timeout_poll, front_pump
+};
+
+/* Original: GTMAIN.EXE:sub_80088F04. */
+sint32 gtmain_gpu_queue_sync(sint32 mode)
+{
+    FUNCTION_MARKER(0x80088F04, "GTMAIN.EXE");
+    return gt_gpu_queue_sync(mode, &gtmain_gpu_sync_profile);
+}
+
+sint32 gt_gpu_queue_sync(sint32 mode, const GT_GPU_SYNC_PROFILE *profile)
 {
     uint32 pending, head, tail;
     if (mode) {
-        head = r_u32(0x800B25ACu);
-        tail = r_u32(0x800B25B0u);
+        head = r_u32(profile->state + 248);
+        tail = r_u32(profile->state + 252);
         pending = (head - tail) & 3u;
-        if (pending) front_pump_missing();
-        if ((front_read(r_u32(0x800B2598u)) & 0x01000000u) ||
-            !(front_read(r_u32(0x800B258Cu)) & 0x04000000u))
-            return pending ? (sint32)pending : 1;
-        return (sint32)pending;
+        if (pending) profile->pump();
+        if ((front_read(r_u32(profile->state + 228)) & 0x01000000u) ||
+            !(front_read(r_u32(profile->state + 216)) & 0x04000000u))
+            return pending ? pending : 1;
+        return pending;
     }
-    (void)gtmain_gpu_timeout_begin();
+    (void)profile->begin();
     for (;;) {
-        head = r_u32(0x800B25ACu);
-        tail = r_u32(0x800B25B0u);
+        head = r_u32(profile->state + 248);
+        tail = r_u32(profile->state + 252);
         if (head == tail) break;
-        front_pump_missing();
-        if (gtmain_gpu_timeout_poll()) return -1;
+        profile->pump();
+        if (profile->poll()) return -1;
     }
     for (;;) {
-        if (!(front_read(r_u32(0x800B2598u)) & 0x01000000u))
-            if (front_read(r_u32(0x800B258Cu)) & 0x04000000u) return 0;
-        if (gtmain_gpu_timeout_poll()) return -1;
+        if (!(front_read(r_u32(profile->state + 228)) & 0x01000000u))
+            if (front_read(r_u32(profile->state + 216)) & 0x04000000u) return 0;
+        if (profile->poll()) return -1;
     }
 }
 /* Original: GTMAIN.EXE:sub_80086A5C. */ uint32 gtmain_gpu_display_mask(uint32 enabled)
@@ -163,41 +183,51 @@ static sint32 front_log(uint32 format, uint32 a0, uint32 a1)
     table = r_u32(0x800B24ACu);
     return (sint32)front_control(r_u32(table + 60u), (uint32)mode);
 }
-static sint32 front_rectangle_label(uint32 token, uint32 format, uint32 label)
+
+
+sint32 gt_gpu_rectangle_report(uint32 state, uint32 expected_printf,
+    uint32 bad_format, uint32 label_format, uint32 values_format,
+    uint32 label, uint32 rectangle)
 {
-    /* TODO Bind unknown two-argument diagnostic callbacks */
-    if (token != 0x8008B7D8u) gt_draft_failure("Native GPU rectangle label callback", token);
-    return printf(format == 0x8008EFB4u ? "%s:bad RECT" : "%s:", (const char *)psx_addr(label, 1));
-}
-static sint32 front_rectangle_values(uint32 token, uint32 format, sint32 x, sint32 y, sint32 width, sint32 height)
-{
-    /* TODO Bind unknown five-argument diagnostic callbacks */
-    if (token != 0x8008B7D8u) gt_draft_failure("Native GPU rectangle values callback", token);
-    return printf("(%d,%d)-(%d,%d)\n", (int)x, (int)y, (int)width, (int)height);
-}
-/* Original: GTMAIN.EXE:sub_80086B5C. */ sint32 gtmain_gpu_rectangle_report(uint32 label, uint32 rectangle)
-{
-    uint32 debug = r_u8(0x800B24B6u), token;
+    uint32 debug = r_u8((state + 2u)), token;
     sint32 x, y, width, height, limit;
     if (debug != 1u && debug != 2u) return 2;
     if (debug == 1u) {
-        width = (sint16)r_u16(rectangle + 4u); limit = (sint16)r_u16(0x800B24B8u);
+        width = r_s16(rectangle + 4u); limit = r_s16(state + 4u);
         if (limit < width) goto report;
-        x = (sint16)r_u16(rectangle);
+        x = r_s16(rectangle);
         if (limit < width + x) goto report;
-        y = (sint16)r_u16(rectangle + 2u); limit = (sint16)r_u16(0x800B24BAu);
+        y = r_s16(rectangle + 2u); limit = r_s16(state + 6u);
         if (limit < y) goto report;
-        height = (sint16)r_u16(rectangle + 6u);
+        height = r_s16(rectangle + 6u);
         if (limit < y + height || width <= 0 || x < 0 || y < 0 || height <= 0) goto report;
         return 0;
     }
 report:
-    token = r_u32(0x800B24B0u);
-    front_rectangle_label(token, debug == 1u ? 0x8008EFB4u : 0x8008EFD4u, label);
-    x = (sint16)r_u16(rectangle); y = (sint16)r_u16(rectangle + 2u);
-    width = (sint16)r_u16(rectangle + 4u); height = (sint16)r_u16(rectangle + 6u);
-    token = r_u32(0x800B24B0u);
-    return front_rectangle_values(token, 0x8008EFC0u, x, y, width, height);
+    token = r_u32(state - 4u);
+    if (token != expected_printf) {
+        gt_draft_failure("GPU rectangle label callback", token);
+    }
+    {
+        uint32 format = debug == 1u ? bad_format : label_format;
+        (void)printf(psx_addr(format, gtmain_string_length(format) + 1u),
+            (const char *)psx_addr(label, gtmain_string_length(label) + 1u));
+    }
+    x = r_s16(rectangle); y = r_s16(rectangle + 2u);
+    width = r_s16(rectangle + 4u); height = r_s16(rectangle + 6u);
+    token = r_u32(state - 4u);
+    if (token != expected_printf) {
+        gt_draft_failure("GPU rectangle values callback", token);
+    }
+    return printf(psx_addr(values_format, gtmain_string_length(values_format) + 1u),
+        (int)x, (int)y, (int)width, (int)height);
+}
+
+/* Original: GTMAIN.EXE:sub_80086B5C. */
+sint32 gtmain_gpu_rectangle_report(uint32 label, uint32 rectangle)
+{
+    return gt_gpu_rectangle_report(0x800B24B4u, 0x8008B7D8u,
+        0x8008EFB4u, 0x8008EFD4u, 0x8008EFC0u, label, rectangle);
 }
 /* Original: GTMAIN.EXE:sub_80086C78. */ sint32 gtmain_gpu_image_clear(uint32 rectangle, uint8 red, uint8 green, uint8 blue)
 {
@@ -249,4 +279,14 @@ report:
     (void)front_enqueue(dispatcher, callback, packet, 64, 0);
     (void)gtmain_memory_copy(0x800B24C4u, environment, 92);
     return environment;
+}
+
+static const GT_GPU_GRAPH_PROFILE gtmenu_graph_profile = {
+    0x8007BDF4u, 0x8007BDACu, 0x8004D05Cu, 0x8004F7C0u,
+    0x800563D0u, 0x800563F0u, sub_8004D05C
+};
+
+void gtmenu_gpu_graph_reset(sint32 mode)
+{
+    (void)gt_gpu_graph_reset((uint32)mode, &gtmenu_graph_profile);
 }

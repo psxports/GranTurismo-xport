@@ -1,9 +1,19 @@
+#include <string.h>
 #include "game_first2_registry.h"
 
 /* Original: GTMAIN.EXE:sub_8001E324. */ sint32 gtmain_driver_mode_set(uint32 unused, uint32 driver, sint32 mode)
 {
-    if (mode == 1) { w_u16(driver + 246u, 1); w_u8(driver + 253u, 0); return 1; }
-    if (!mode) { w_u16(driver + 246u, 0); return 2; }
+    if (mode == 1)
+    {
+        w_u16(driver + 246u, 1);
+        w_u8(driver + 253u, 0);
+        return 1;
+    }
+    if (!mode)
+    {
+        w_u16(driver + 246u, 0);
+        return 2;
+    }
     if (mode == 2)
     {
         sint32 result = (sint16)r_u16(0x800B63DEu) < 2;
@@ -11,7 +21,11 @@
         w_u8(driver + 253u, result ? 0 : 1);
         return 1;
     }
-    if (mode == 3) { w_u16(driver + 246u, 2); w_u8(driver + 253u, 2); }
+    if (mode == 3)
+    {
+        w_u16(driver + 246u, 2);
+        w_u8(driver + 253u, 2);
+    }
     return 2;
 }
 
@@ -24,7 +38,8 @@
         uint32 second_car = r_u32(second + 180u);
         sint32 first_position = (sint8)r_u8(first_car + 1737u);
         sint32 second_position = (sint8)r_u8(second_car + 1737u);
-        if (first_position >= second_position) return second;
+        if (first_position >= second_position)
+            return second;
     }
     return first;
 }
@@ -33,16 +48,20 @@
 {
     sint32 mode = (sint16)r_u16(car + 26u);
     uint32 driver = r_u32(0x800B6638u);
-    if (mode >= 3 || mode <= 0) return 0;
-    if (car != r_u32(driver + 180u) && !r_u8(0x800B633Cu)) return 0;
-    if (r_u8(driver + 254u)) return 2;
+    if (mode >= 3 || mode <= 0)
+        return 0;
+    if (car != r_u32(driver + 180u) && !r_u8(0x800B633Cu))
+        return 0;
+    if (r_u8(driver + 254u))
+        return 2;
     return (sint16)r_u16(driver + 246u) == 2;
 }
 
 /* Original: GTMAIN.EXE:sub_8001E438. */ sint32 gtmain_driver_demo_active(void)
 {
     uint32 driver = r_u32(0x800B6638u);
-    if (!r_u8(driver + 254u)) return 0;
+    if (!r_u8(driver + 254u))
+        return 0;
     return r_u8(driver + 255u) == 0;
 }
 
@@ -50,17 +69,19 @@
 {
     uint32 driver = r_u32(0x800B6638u);
     sint32 mode = (sint8)r_u8(driver + 253u);
-    if (mode < 0 || mode >= 2) return 0;
+    if (mode < 0 || mode >= 2)
+        return 0;
     return r_u32(driver + 180u) == car;
 }
 
 /* Original: GTMAIN.EXE:sub_8001E868. */ uint32 gtmain_car_configuration_export(void)
 {
-    if (r_u8(0x800CB7F4u) != 2) return 2;
+    if (r_u8(0x800CB7F4u) != 2)
+        return 2;
     uint32 mode = r_u8(0x800CB7F5u);
-    if (mode == 2u || mode == 4u) return 4;
-    return gtmain_memory_copy(0x800C4DECu + (uint32)(sint32)(sint16)r_u16(0x800C4C58u) * 96u,
-        0x800BB790u, 96u);
+    if (mode == 2u || mode == 4u)
+        return 4;
+    return gtmain_memory_copy(0x800C4DECu + (uint32)(sint32)(sint16)r_u16(0x800C4C58u) * 96u, 0x800BB790u, 96u);
 }
 
 /* Original: GTMAIN.EXE:sub_8001EFD8. */ sint32 gtmain_name_group_find(uint32 groups, uint32 name)
@@ -71,7 +92,8 @@
         uint32 entry = r_u32(group);
         while (entry)
         {
-            if (!gtmain_string_compare(name, entry)) return (sint32)index;
+            if (!gtmain_string_compare(name, entry))
+                return (sint32)index;
             group += 4u;
             entry = r_u32(group);
         }
@@ -86,15 +108,19 @@
     uint32 kind = r_u8(0x800CB7F4u);
     if (kind == 1)
     {
-        if (r_u8(0x800CB7F5u)) return -1;
+        if (r_u8(0x800CB7F5u))
+            return -1;
         return (sint32)(r_u8(0x800B63BDu) + 8u * r_u8(0x800CB7F9u) + 64u);
     }
     if (kind == 2 && r_u8(0x800CB7F5u) == 3)
     {
         uint32 index = r_u8(0x800CB7F8u);
-        if (index < 10u) return (sint32)(r_u8(0x8008F394u + index) + r_u8(0x800CB7F9u));
-        if (index < 15u) return (sint32)(index + 28u);
-        if (index < 22u) return (sint32)(r_u8(0x8008F391u + index) + r_u8(0x800CB7F9u));
+        if (index < 10u)
+            return (sint32)(r_u8(0x8008F394u + index) + r_u8(0x800CB7F9u));
+        if (index < 15u)
+            return (sint32)(index + 28u);
+        if (index < 22u)
+            return (sint32)(r_u8(0x8008F391u + index) + r_u8(0x800CB7F9u));
     }
     return -1;
 }
@@ -145,7 +171,8 @@
     uint32 geometry = r_u32(model + 68u);
     sint32 shift = (sint16)r_u16(geometry + 76u) - 12;
     sint32 value = (sint16)r_u16(geometry + 72u);
-    if (shift < 0) return value >> ((0u - (uint32)shift) & 31u);
+    if (shift < 0)
+        return value >> ((0u - (uint32)shift) & 31u);
     return (sint32)((uint32)value << ((uint32)shift & 31u));
 }
 
@@ -160,9 +187,14 @@
         if (shift < 0)
         {
             uint32 amount = (0u - (uint32)shift) & 31u;
-            x = (uint32)((sint32)x >> amount); z = (uint32)((sint32)z >> amount);
+            x = (uint32)((sint32)x >> amount);
+            z = (uint32)((sint32)z >> amount);
         }
-        else { x <<= (uint32)shift & 31u; z <<= (uint32)shift & 31u; }
+        else
+        {
+            x <<= (uint32)shift & 31u;
+            z <<= (uint32)shift & 31u;
+        }
         x = ((0u - x) * 125u) >> 9;
         z = (z * 125u) >> 9;
         w_u16(destination + 8u, z);
@@ -193,21 +225,33 @@
     return result;
 }
 
-/* Original: GTMAIN.EXE:sub_80020D58. */ sint32 gtmain_collision_layout(uint8 *out, const uint8 *source)
+/* Original: GTMAIN.EXE:sub_80020D58. */ sint32 gtmain_collision_layout(uint32 out, uint32 source)
 {
-    uint32 first = xport_load_le32(source);
-    uint32 second = xport_load_le32(source + 8u);
-    uint32 third = xport_load_le32(source + 4u);
+    uint32 first = r_u32(source);
+    uint32 second = r_u32(source + 8u);
+    uint32 third = r_u32(source + 4u);
     sint32 result;
-    xport_store_le32(out, first << 4);
-    xport_store_le32(out + 4u, second << 4);
-    xport_store_le32(out + 8u, third << 4);
-    first = xport_load_le16(source + 20u); second = xport_load_le16(source + 24u); third = xport_load_le16(source + 22u);
-    xport_store_le16(out + 20u, (uint16)first); xport_store_le16(out + 26u, (uint16)second); xport_store_le16(out + 32u, (uint16)third);
-    first = xport_load_le16(source + 28u); second = xport_load_le16(source + 32u); third = xport_load_le16(source + 30u);
-    xport_store_le16(out + 22u, (uint16)first); xport_store_le16(out + 28u, (uint16)second); xport_store_le16(out + 34u, (uint16)third);
-    result = (sint16)xport_load_le16(source + 12u); second = xport_load_le16(source + 16u); third = xport_load_le16(source + 14u);
-    xport_store_le16(out + 24u, (uint16)result); xport_store_le16(out + 30u, (uint16)second); xport_store_le16(out + 36u, (uint16)third);
+    w_u32(out, first << 4);
+    w_u32(out + 4u, second << 4);
+    w_u32(out + 8u, third << 4);
+    first = r_u16(source + 20u);
+    second = r_u16(source + 24u);
+    third = r_u16(source + 22u);
+    w_u16(out + 20u, (uint16)first);
+    w_u16(out + 26u, (uint16)second);
+    w_u16(out + 32u, (uint16)third);
+    first = r_u16(source + 28u);
+    second = r_u16(source + 32u);
+    third = r_u16(source + 30u);
+    w_u16(out + 22u, (uint16)first);
+    w_u16(out + 28u, (uint16)second);
+    w_u16(out + 34u, (uint16)third);
+    result = (sint16)r_u16(source + 12u);
+    second = r_u16(source + 16u);
+    third = r_u16(source + 14u);
+    w_u16(out + 24u, (uint16)result);
+    w_u16(out + 30u, (uint16)second);
+    w_u16(out + 36u, (uint16)third);
     return result;
 }
 
@@ -224,7 +268,8 @@ static void gtmain_roster_swl(uint32 address, uint32 value)
     uint32 base = address & ~3u;
     uint32 index;
     value >>= (4u - count) * 8u;
-    for (index = 0; index < count; ++index) w_u8(base + index, value >> (index * 8u));
+    for (index = 0; index < count; ++index)
+        w_u8(base + index, value >> (index * 8u));
 }
 
 /* Original: GTMAIN.EXE:sub_8006D14C. */ uint32 gtmain_packet_three_tiles(uint32 link, uint32 tile, uint32 xy)
@@ -236,11 +281,19 @@ static void gtmain_roster_swl(uint32 address, uint32 value)
     uint32 right = (low + 16u) | high;
     uint32 packet = r_u32(0x800BFE4Cu);
     uint32 tag;
-    w_u32(packet + 24u, right); w_u32(packet + 44u, right);
-    w_u32(packet + 4u, 0x80000000u); w_u32(packet + 20u, 0x80000000u); w_u32(packet + 36u, 0x80000000u);
+    w_u32(packet + 24u, right);
+    w_u32(packet + 44u, right);
+    w_u32(packet + 4u, 0x80000000u);
+    w_u32(packet + 20u, 0x80000000u);
+    w_u32(packet + 36u, 0x80000000u);
     w_u8(packet + 3u, 12);
-    w_u32(packet + 8u, left); w_u32(packet + 12u, xy); w_u32(packet + 28u, left); w_u32(packet + 40u, xy);
-    w_u32(packet + 16u, 0x10010u); w_u32(packet + 32u, 0x10010u); w_u32(packet + 48u, 0x10010u);
+    w_u32(packet + 8u, left);
+    w_u32(packet + 12u, xy);
+    w_u32(packet + 28u, left);
+    w_u32(packet + 40u, xy);
+    w_u32(packet + 16u, 0x10010u);
+    w_u32(packet + 32u, 0x10010u);
+    w_u32(packet + 48u, 0x10010u);
     tag = gtmain_roster_lwl(link + 2u, 0x10010u);
     gtmain_roster_swl(link + 2u, packet << 8);
     gtmain_roster_swl(packet + 2u, tag);
@@ -249,11 +302,11 @@ static void gtmain_roster_swl(uint32 address, uint32 value)
     return packet;
 }
 
-/* Original: GTMAIN.EXE:sub_8006E9CC. */ sint32 gtmain_vector_dot_fixed(const uint8 *vector, const uint8 *coefficients)
+/* Original: GTMAIN.EXE:sub_8006E9CC. */ sint32 gtmain_vector_dot_fixed(XportMemoryRef vector, uint32 coefficients)
 {
-    sint64 first = (sint64)(sint16)xport_load_le16(coefficients) * (sint32)xport_load_le32(vector);
-    sint64 second = (sint64)(sint16)xport_load_le16(coefficients + 2u) * (sint32)xport_load_le32(vector + 4u);
-    sint64 third = (sint64)(sint16)xport_load_le16(coefficients + 4u) * (sint32)xport_load_le32(vector + 8u);
+    sint64 first = (sint64)(sint16)r_u16(coefficients) * (sint32)(vector.kind == XPORT_MEMORY_REF_GUEST ? r_u32(vector.guest_address) : (*(uint32 *)memcpy(&(uint32){0}, (uint8 *)vector.host_pointer, sizeof(uint32))));
+    sint64 second = (sint64)(sint16)r_u16(coefficients + 2u) * (sint32)(vector.kind == XPORT_MEMORY_REF_GUEST ? r_u32(vector.guest_address + 4u) : (*(uint32 *)memcpy(&(uint32){0}, (uint8 *)vector.host_pointer + 4u, sizeof(uint32))));
+    sint64 third = (sint64)(sint16)r_u16(coefficients + 4u) * (sint32)(vector.kind == XPORT_MEMORY_REF_GUEST ? r_u32(vector.guest_address + 8u) : (*(uint32 *)memcpy(&(uint32){0}, (uint8 *)vector.host_pointer + 8u, sizeof(uint32))));
     uint64 sum = (uint64)first + (uint64)second + (uint64)third;
     return (sint32)(uint32)(sum >> 12);
 }

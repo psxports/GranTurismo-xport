@@ -1,13 +1,10 @@
+#include "game_stream_publish.h"
 #include "batch.h"
 
 sint32 sub_800299F0(uint32 shift)
 {
-    sint32 volume;
     FUNCTION_MARKER(0x800299F0, "GTOS.EXE");
-    volume = r_s16(0x8004F6A0u) >> (shift & 31u);
-    w_u16(0x1F801DB0u, volume);
-    w_u16(0x1F801DB2u, volume);
-    return volume;
+    return gt_cd_audio_output_scale(0x8004F6A0, shift, 0x800299F0);
 }
 
 uint32 sub_8002B24C(uint8 character)

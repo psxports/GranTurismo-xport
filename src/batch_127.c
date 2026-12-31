@@ -1,12 +1,10 @@
+#include "game_frame_wait.h"
 #include "batch.h"
 
 void sub_8003697C(void)
 {
-    uint32 fields;
     FUNCTION_MARKER(0x8003697C, "GTMENU.EXE");
-    fields = r_u32(0x800A8554);
-    if (fields == 1) VSync(0);
-    else if (fields) VSync(r_s32(0x800A8554));
+    gt_frame_wait(0x800A8554);
 }
 
 void sub_80032390(uint32 mode)
@@ -21,4 +19,12 @@ void sub_80032390(uint32 mode)
     if (mode == 1 || mode == 2) sub_8003697C();
     gtmenu_render_environments_bind();
     if (!r_u32(0x800A8550)) sub_80032418(1);
+}
+
+void gt_frame_wait(uint32 mode_address)
+{
+    uint32 fields;
+    fields = r_u32(mode_address);
+    if (fields == 1) VSync(0);
+    else if (fields) VSync(r_s32(mode_address));
 }

@@ -17,8 +17,8 @@
     x = (sint16)r_u16(saved + 34u);
     y = (sint16)r_u16(saved + 32u);
     z = (sint16)r_u16(saved + 36u);
-    gtmain_model_rotation((uint8 *)psx_addr(camera + 140u, 20u), x, y, z);
-    segment = gtmain_course_segment_find(r_u16(saved + 6u), (const uint8 *)psx_addr(camera + 120u, 12u));
+    gtmain_model_rotation(xport_guest_ref(camera + 140u), x, y, z);
+    segment = gtmain_course_segment_find(r_u16(saved + 6u), xport_guest_ref(camera + 120u));
     w_u16(camera + 244u, (uint16)segment);
     return segment;
 }
@@ -29,7 +29,8 @@
     uint32 first = 0x800CB8E0u;
     uint32 size = gtmain_race_record_size(first);
     gtmain_memory_copy(destination, first, size);
-    if (r_u8(0x800CBC11u) == 2u) {
+    if (r_u8(0x800CBC11u) == 2u)
+    {
         uint32 second = first + 0x2354u;
         uint32 second_size = gtmain_race_record_size(second);
         return gtmain_memory_copy(destination + size, second, second_size);

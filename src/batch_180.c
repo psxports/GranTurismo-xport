@@ -1,9 +1,5 @@
 #include "batch.h"
 
-static void gtend_draw_sync_empty(void)
-{
-}
-
 static sint32 gtend_timer_event_native(void)
 {
     return gtend_scene_timer_event();
@@ -39,21 +35,21 @@ uint32 sub_80010D0C(uint32 callbacks)
     gtend_80015e7c(frame.address);
     VSync(0);
     gtend_display_enable();
-    DrawSyncCallback(gtend_draw_sync_empty);
+    (void)gtend_gpu_completion_exchange(0x80010C10u);
     SetRCnt(0xF2000002, 0x1838, 0x2000);
     ResetRCnt(0xF2000002);
-    gtend_native_counter_stop(0xF2000002);
+    (void)StopRCnt(0xF2000002u, 0x80042358u, 0x80042360u);
     w_u32(0x8002566C, 0);
     event = OpenEvent(0xF2000002, 2, 0x1000, gtend_timer_event_native);
     if (event != -1)
         EnableEvent(event);
     w_u32(0x80042C04, event);
 
-    if (r_s32(0x1F801814) >= 0) {
-        while (!(r_u32(0x1F801814) & 0x80000000))
+    if ((gtend_gpu_queue_read_word(0x1F801814u) & 0x80000000u) == 0) {
+        while (!(gtend_gpu_queue_read_word(0x1F801814u) & 0x80000000))
             gtend_native_idle();
     }
-    while (r_u32(0x1F801814) & 0x80000000)
+    while (gtend_gpu_queue_read_word(0x1F801814u) & 0x80000000)
         gtend_native_idle();
 
     w_u32(0x80058A0C, 0);
@@ -80,11 +76,11 @@ uint32 sub_80010D0C(uint32 callbacks)
 
     DrawSync(0);
     gtend_callback_remove(frame.address);
-    gtend_native_counter_stop(0xF2000002);
+    (void)StopRCnt(0xF2000002u, 0x80042358u, 0x80042360u);
     event = r_s32(0x80042C04);
     DisableEvent(event);
     CloseEvent(event);
-    DrawSyncCallback(NULL);
+    (void)gtend_gpu_completion_exchange(0);
     gtend_local_stack_pop(frame);
     return result;
 }

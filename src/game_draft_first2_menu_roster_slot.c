@@ -1,9 +1,8 @@
-#include "game_first2_registry.h"
+#include "batch.h"
 
 static uint32 roster_slot_table(void)
 {
-    /* TODO Unselected 8002A3AC remains a typed fail-fast dependency */
-    gt_draft_failure("GTMAIN roster slot table", 0x8002A3ACu);
+    return gt_draft_8002A3AC();
 }
 
 static uint32 roster_slot_outline(uint32 ordering, const sint16 *corners, uint32 color)
@@ -13,8 +12,18 @@ static uint32 roster_slot_outline(uint32 ordering, const sint16 *corners, uint32
 
 static sint32 roster_slot_width(sint32 font, const char *text)
 {
-    /* TODO Bind native string storage to the original proportional width service */
-    gt_draft_failure("Native roster slot width adapter", 0x8006C900u);
+    GT_LOCAL_STACK_FRAME frame = gt_local_stack_push(8, 0x80038F08);
+    uint32 length = 0;
+    sint32 width;
+    do
+    {
+        if (length == 8)
+            gt_draft_failure("roster digit extent", length);
+        w_u8(frame.address + length, (uint8)text[length]);
+    } while (text[length++]);
+    width = gtmain_text_width(font, frame.address);
+    gt_local_stack_pop(frame);
+    return width;
 }
 
 /* GTMAIN.EXE:80038F08 */

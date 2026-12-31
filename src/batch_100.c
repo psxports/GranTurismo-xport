@@ -1,11 +1,7 @@
 #include "batch.h"
 #include "game_local_stack.h"
 
-uint32 sub_80029500(uint32 ordering, sint32 x, sint32 y, uint32 camera_yaw,
-    uint32 camera_pitch, uint32 camera_roll, uint32 object_yaw, uint32 object_pitch,
-    uint32 object_roll, uint32 translation_x, uint32 translation_y, uint32 translation_z,
-    uint32 offset_y, uint32 mesh, uint32 page_first, uint32 clut_first,
-    uint32 page_second, uint32 clut_second, uint32 projection, uint32 width, uint32 height)
+uint32 sub_80029500(uint32 ordering, sint32 x, sint32 y, uint32 camera_yaw, uint32 camera_pitch, uint32 camera_roll, uint32 object_yaw, uint32 object_pitch, uint32 object_roll, uint32 translation_x, uint32 translation_y, uint32 translation_z, uint32 offset_y, uint32 mesh, uint32 page_first, uint32 clut_first, uint32 page_second, uint32 clut_second, uint32 projection, uint32 width, uint32 height)
 {
     uint32 view, vector, matrix, temporary, first, second, third, result;
     GT_LOCAL_STACK_FRAME frame;
@@ -33,8 +29,7 @@ uint32 sub_80029500(uint32 ordering, sint32 x, sint32 y, uint32 camera_yaw,
     w_u32(vector + 4, 0xCCCC);
     w_u32(vector, 0);
     w_u32(vector + 8, 0xFFF40000);
-    gtmain_model_rotate_vector((uint8 *)psx_addr(vector, 12),
-        (const uint8 *)psx_addr(matrix, 20), (const uint8 *)psx_addr(vector, 12));
+    gtmain_model_rotate_vector(xport_guest_ref(vector), xport_guest_ref(matrix), xport_guest_ref(vector));
     sub_8002D0C8(view, 0x8004FB44);
     sub_8002D130(0x1F800000, view);
     gtmain_render_fog_set(0x1F800000, 0, 256, 0);
@@ -60,10 +55,8 @@ uint32 sub_80029500(uint32 ordering, sint32 x, sint32 y, uint32 camera_yaw,
     w_u32(temporary + 8, 0);
     w_u32(0x1F800368, translation_z);
     w_u32(temporary + 4, offset_y);
-    gtmain_model_rotate_vector((uint8 *)psx_addr(temporary, 12),
-        (const uint8 *)psx_addr(0x1F800374, 20), (const uint8 *)psx_addr(temporary, 12));
-    gtmain_vector_subtract((uint8 *)psx_addr(0x1F800360, 12),
-        (const uint8 *)psx_addr(0x1F800360, 12), (const uint8 *)psx_addr(temporary, 12));
+    gtmain_model_rotate_vector(xport_guest_ref(temporary), xport_guest_ref(0x1F800374), xport_guest_ref(temporary));
+    gtmain_vector_subtract(0x1F800360, 0x1F800360, temporary);
     ordering = r_u32(frame.address + 0xD8);
     w_u16(0x1F80038C, 0);
     w_u32(0x1F8003A0, ordering);

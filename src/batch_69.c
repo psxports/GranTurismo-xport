@@ -36,14 +36,7 @@ uint32 sub_8001872C(sint32 category, uint32 player)
     return 0;
 }
 
-uint32 sub_800189F8(void)
-{
-    uint32 result;
-    FUNCTION_MARKER(0x800189F8, "GTOS.EXE");
-    result = sub_8002C94C();
-    w_u8(0x8004E2D0, 0);
-    return result;
-}
+
 
 uint32 sub_80018DBC(uint32 entries, uint32 progress, uint32 index, uint32 style)
 {
@@ -82,19 +75,19 @@ sint32 sub_80019720(sint32 count, sint32 index, uint32 forward)
     return index < 0 ? 0 : index;
 }
 
-uint32 sub_800198CC(uint32 player)
+void sub_800198CC(uint32 player)
 {
-    uint32 result;
+    uint32 expected_owner;
     sint32 owner;
     FUNCTION_MARKER(0x800198CC, "GTOS.EXE");
     owner = r_s8(0x8004E330);
-    result = player + 1;
-    if ((uint32)owner == result) {
-        result = sub_800189F8();
+    expected_owner = player + 1;
+    if ((uint32)owner == expected_owner) {
+        sub_800189F8();
         w_u8(0x8004E330, 0);
     }
     w_u8(0x800762E2 + player, 0);
-    return result;
+    return;
 }
 
 uint32 sub_8001994C(uint32 index)

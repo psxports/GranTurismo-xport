@@ -7,8 +7,6 @@ uint32 sub_80012298(uint32 ordering, sint32 x, sint32 y, uint32 framebuffer, sin
     uint32 anchor, color, component, previous;
     sint32 half;
     FUNCTION_MARKER(0x80012298, "GTOS.EXE");
-    (void)framebuffer;
-    (void)background_color;
     previous = ordering - 32;
     anchor = 0x8004DA24 + (uint32)r_s8(0x8004DA20) * 4;
     frame = gtos_local_stack_push(8, 0x80012298);

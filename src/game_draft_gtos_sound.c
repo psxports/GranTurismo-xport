@@ -18,7 +18,8 @@ sint32 sub_8001017C(void)
 void gtos_sequence_init(void)
 {
     uint32 voice;
-    if (r_u32(0x80073744u)) return;
+    if (r_u32(0x80073744u))
+        return;
     memset(psx_addr(0x8007672Cu, 0x2D4u), 0, 0x2D4u);
     w_u32(0x8007672Cu, 0u);
     w_u16(0x80076732u, 0x3FFFu);
@@ -51,21 +52,24 @@ static void gtos_spu_complete(void)
     w_u16(registers + 426u, r_u16(registers + 426u) & 0xFFCFu);
     if (callback)
         gt_draft_unresolved_call(callback, 0xF0000000u, 0u, 0u, 0u, 0u, 0u, 0u, 0u);
-    else w_u32(0x80074148u, 1u);
+    else
+        w_u32(0x80074148u, 1u);
 }
 
 void gtos_sound_init(void)
 {
     uint32 registers, i;
-    SpuNativeTransferGuestBinding binding = {
-        0x80074184u, 0x80074130u, 0x8007412Cu, 0x80074148u,
-        0x8007414Cu, 0x80074168u, 0x8007416Cu, 3u
-    };
-    if (r_u32(0x80073734u)) return;
+    SpuNativeTransferGuestBinding binding = {0x80074184u, 0x80074130u, 0x8007412Cu, 0x80074148u, 0x8007414Cu, 0x80074168u, 0x8007416Cu, 3u};
+    if (r_u32(0x80073734u))
+        return;
     ResetCallback();
     gt_native_spu_init();
     registers = r_u32(0x80074114u);
-    w_u32(r_u32(0x80074124u), r_u32(r_u32(0x80074124u)) | 0xB0000u);
+    /* native SPU initialization owns DMA setup */
+    if (r_u32(0x80074124u) != 0x1F8010F0u)
+    {
+        gt_draft_failure("GTOS SPU DMA priority register identity", 0x80074124u);
+    }
     w_u32(0x80074130u, 0u);
     w_u32(0x80074134u, 0u);
     w_u16(0x8007412Cu, 0x200u);
@@ -81,11 +85,14 @@ void gtos_sound_init(void)
     w_u16(registers + 408u, 0u);
     w_u16(registers + 410u, 0u);
     memset(psx_addr(0x80078540u, 20u), 0, 20u);
-    for (i = 400u; i <= 406u; i += 2u) w_u16(registers + i, 0u);
-    for (i = 432u; i <= 438u; i += 2u) w_u16(registers + i, 0u);
+    for (i = 400u; i <= 406u; i += 2u)
+        w_u16(registers + i, 0u);
+    for (i = 432u; i <= 438u; i += 2u)
+        w_u16(registers + i, 0u);
     if (!spu_upload(0x1000u, psx_addr(0x80074154u, 16u), 16u))
         gt_draft_unresolved_call(0x80045720u, 0x80074154u, 16u, 0u, 0u, 0u, 0u, 0u, 0u);
-    for (i = 0u; i < 24u; ++i) {
+    for (i = 0u; i < 24u; ++i)
+    {
         uint32 voice = registers + i * 16u;
         w_u16(voice, 0u);
         w_u16(voice + 2u, 0u);

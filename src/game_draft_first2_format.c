@@ -1,3 +1,4 @@
+#include "game_format.h"
 #include "game_first2_registry.h"
 #include "game_draft_registry.h"
 
@@ -14,6 +15,12 @@ static sint32 format_sub(sint32 a, sint32 b) { return (sint32)((uint32)a - (uint
 /* GTMAIN.EXE 8007C3E0 */
 /* Original: GTMAIN.EXE:sub_8007C3E0. */ sint32 gtmain_format_string(sint32 (*emit)(sint8), uint8 flags, sint32 width, sint32 precision, uint32 source)
 {
+    FUNCTION_MARKER(0x8007C3E0, "GTMAIN.EXE");
+    return gt_format_string(emit, flags, width, precision, source);
+}
+
+sint32 gt_format_string(sint32 (*emit)(sint8), uint8 flags, sint32 width, sint32 precision, uint32 source)
+{
     sint32 length = (sint32)gtmain_string_length(source), padding, left = 0, right = 0, i;
     uint32 count = 0;
     if (precision >= 0 && precision < length) length = precision;
@@ -21,12 +28,12 @@ static sint32 format_sub(sint32 a, sint32 b) { return (sint32)((uint32)a - (uint
     if (padding < 0) padding = 0;
     if (flags & 1u) right = padding; else left = padding;
     for (i = 0; i < left; ++i) { if (emit(flags & 4u ? 48 : 32) < 0) return -1; ++count; }
-    for (i = 0; i < length; ++i) { if (emit((sint8)r_u8(source + (uint32)i)) < 0) return -1; ++count; }
+    for (i = 0; i < length; ++i) { if (emit(r_s8(source + i)) < 0) return -1; ++count; }
     for (i = 0; i < right; ++i) { if (emit(32) < 0) return -1; ++count; }
     return (sint32)count;
 }
 
-static sint32 format_number_native(sint32 (*emit)(sint8), uint8 flags,
+sint32 format_number_native(sint32 (*emit)(sint8), uint8 flags,
     sint32 width, sint32 precision, uint8 sign, uint32 digits, const uint8 *native_digits, sint32 length, sint32 radix)
 {
     uint8 prefix[3];
@@ -66,10 +73,15 @@ static sint32 format_number_native(sint32 (*emit)(sint8), uint8 flags,
     return (sint32)count;
 }
 
-/* GTMAIN.EXE 8007C534 */
-/* Original: GTMAIN.EXE:sub_8007C534. */ sint32 gtmain_format_number(sint32 (*emit)(sint8), uint8 flags, sint32 width, sint32 precision,
+sint32 gtmain_format_number(sint32 (*emit)(sint8), uint8 flags, sint32 width, sint32 precision,
     uint8 sign, uint32 digits, sint32 length, sint32 radix)
 {
+    /* original occurrences
+     * GTEND.EXE:0x8001D738
+     * GTMAIN.EXE:0x8007C534
+     * GTMENU.EXE:0x80046178
+     * GTOS.EXE:0x800412F8
+     */
     return format_number_native(emit, flags, width, precision, sign, digits, NULL, length, radix);
 }
 
@@ -77,30 +89,38 @@ static sint32 format_number_native(sint32 (*emit)(sint8), uint8 flags,
 /* Original: GTMAIN.EXE:sub_8007C7A4. */ sint32 gtmain_format_decimal(sint32 (*emit)(sint8), uint8 flags, sint32 width, sint32 precision,
     uint32 low, uint32 high, sint8 sign, uint32 decimal_point)
 {
+    FUNCTION_MARKER(0x8007C7A4, "GTMAIN.EXE");
+    return gt_format_decimal(emit, flags, width, precision, low, high, sign, decimal_point, 0x800B1AB4);
+}
+
+sint32 gt_format_decimal(sint32 (*emit)(sint8), uint8 flags, sint32 width, sint32 precision,
+    uint32 low, uint32 high, sint8 sign, uint32 decimal_point, uint32 divisor_table)
+{
     uint8 digits[20];
-    uint32 index, length = 0, started = 0;
-    sint32 point = format_sub(18, precision);
-    unsigned long long value = ((unsigned long long)high << 32) | low;
-    if (!decimal_point || precision < 0 || point < 0) point = 19;
+    uint32 index, point = 19u, started = 0;
+    sint32 length = 0;
+    uint64 value = ((uint64)high << 32) | low;
+    if (decimal_point && precision >= 0 && precision <= 18) point = 18u - precision;
     for (index = 0; index < 19u; ++index) {
-        uint32 address = 0x800B1AB4u + 8u * index;
-        uint32 divisor_low = r_u32(address), divisor_high = r_u32(address + 4u);
-        unsigned long long divisor = ((unsigned long long)divisor_high << 32) | divisor_low;
+        uint32 address = divisor_table + 8u * index;
+        uint32 divisor_low = r_u32(address);
+        uint32 divisor_high = r_u32(address + 4u);
+        uint64 divisor = ((uint64)divisor_high << 32) | divisor_low;
         uint32 digit = 0;
         while (value >= divisor) { value -= divisor; ++digit; }
-        if (started || digit || (sint32)index == point) {
-            if ((sint32)index == point) { digits[length++] = (uint8)(digit + 48u); digits[length++] = 46u; }
+        if (started || digit || index == point) {
+            if (index == point) { digits[length++] = (uint8)(digit + 48u); digits[length++] = 46u; }
             else digits[length++] = (uint8)(digit + 48u);
             started = 1;
         }
     }
-    return format_number_native(emit, flags, width, precision, (uint8)sign, 0, digits, (sint32)length, 10);
+    return format_number_native(emit, flags, width, precision, (uint8)sign, 0, digits, length, 10);
 }
 
-static uint32 format_argument_peek(GTMainFormatArguments *arguments, uint32 width)
+static uint32 format_argument_peek(GTMainFormatArguments *arguments, uint32 width, uint32 guest_arguments)
 {
     uint32 index = arguments->index;
-    if (arguments->words || !arguments->guest_address) {
+    if (!guest_arguments && (arguments->words || !arguments->guest_address)) {
         uint32 value;
         if (index >= arguments->count) gt_draft_failure("Native formatter argument bound", 0x8007CAE4u);
         value = arguments->words[index];
@@ -111,9 +131,9 @@ static uint32 format_argument_peek(GTMainFormatArguments *arguments, uint32 widt
     return r_u32(arguments->guest_address + 4u * index);
 }
 
-static uint32 format_argument(GTMainFormatArguments *arguments)
+static uint32 format_argument(GTMainFormatArguments *arguments, uint32 guest_arguments)
 {
-    uint32 value = format_argument_peek(arguments, 4u);
+    uint32 value = format_argument_peek(arguments, 4u, guest_arguments);
     ++arguments->index;
     return value;
 }
@@ -130,31 +150,25 @@ static sint32 format_cursor_decimal(uint32 *cursor)
     return (sint32)result;
 }
 
-static sint32 format_octal_missing(sint32 (*emit)(sint8), uint8 flags, sint32 width,
-    sint32 precision, uint32 low, uint32 high, sint8 sign)
-{
-    return gtmain_format_octal(emit, flags, width, precision, low, high, sign);
-}
 
-static sint32 format_hex_missing(sint32 (*emit)(sint8), uint8 flags, sint32 width,
-    sint32 precision, uint32 low, uint32 high, sint8 letter)
-{
-    return gtmain_format_hex(emit, flags, width, precision, low, high, (uint32)(sint32)letter);
-}
+
+
 
 /* GTMAIN.EXE 8007CAE4 */
-/* Original: GTMAIN.EXE:sub_8007CAE4. */ sint32 gtmain_format_engine(sint32 (*emit)(sint8), uint32 format, GTMainFormatArguments *arguments)
+/* Original: GTMAIN.EXE:sub_8007CAE4. */ sint32 gt_format_engine(sint32 (*emit)(sint8), uint32 format, GTMainFormatArguments *arguments,
+    uint32 divisor_table, uint32 lower_table, uint32 upper_table, uint32 guest_arguments)
 {
     uint32 count = 0, cursor = format;
     for (;;) {
-        uint8 character = r_u8(cursor++), lookahead;
+        uint8 character = r_u8(cursor++);
+        sint8 lookahead;
         uint32 spec_start, modifier = 0;
         uint8 flags = 0;
         sint32 width = -1, precision = -1, added = 0;
-        if (!character) return (sint32)count;
-        lookahead = r_u8(cursor);
-        if ((sint8)character != 37 || (sint8)lookahead == 37) {
-            if ((sint8)character == 37) ++cursor;
+        if (!character) return count;
+        lookahead = r_s8(cursor);
+        if (character != 37 || lookahead == 37) {
+            if (character == 37) ++cursor;
             if (emit((sint8)character)) return -1;
             ++count; continue;
         }
@@ -169,22 +183,22 @@ static sint32 format_hex_missing(sint32 (*emit)(sint8), uint8 flags, sint32 widt
             else break;
             ++cursor;
         }
-        if ((uint32)character - 48u < 10u) {
+        if (character - 48u < 10u) {
             width = format_cursor_decimal(&cursor);
             character = r_u8(cursor);
-        } else if ((sint8)character == 42) {
-            width = (sint32)format_argument(arguments);
+        } else if (character == 42) {
+            width = format_argument(arguments, guest_arguments);
             character = r_u8(++cursor);
         }
-        if ((sint8)character == 46) {
+        if (character == 46) {
             character = r_u8(++cursor);
-            if ((uint32)character - 48u < 10u) precision = format_cursor_decimal(&cursor);
-            else if ((sint8)character == 42) { width = (sint32)format_argument(arguments); ++cursor; }
+            if (character - 48u < 10u) precision = format_cursor_decimal(&cursor);
+            else if (character == 42) { width = format_argument(arguments, guest_arguments); ++cursor; }
         }
         character = r_u8(cursor++);
-        if ((sint8)character == 104) modifier = 1;
-        else if ((sint8)character == 108) modifier = 2;
-        else if ((sint8)character == 76) modifier = 3;
+        if (character == 104) modifier = 1;
+        else if (character == 108) modifier = 2;
+        else if (character == 76) modifier = 3;
         else --cursor;
         character = r_u8(cursor++);
         switch (character) {
@@ -192,40 +206,47 @@ static sint32 format_hex_missing(sint32 (*emit)(sint8), uint8 flags, sint32 widt
             uint32 low, high, magnitude_low, magnitude_high;
             sint8 sign = 0;
             if (modifier == 1) {
-                low = (uint32)(sint32)(sint16)format_argument_peek(arguments, 2u);
+                low = (sint16)format_argument_peek(arguments, 2u, guest_arguments);
                 ++arguments->index;
-                high = (uint32)((sint32)low >> 31); magnitude_low = low & 65535u; magnitude_high = 0;
+                high = ((sint32)low >> 31); magnitude_low = low & 65535u; magnitude_high = 0;
             } else {
-                low = format_argument(arguments);
-                if (modifier == 3) { high = format_argument(arguments); magnitude_low = low; magnitude_high = high; }
-                else { high = (uint32)((sint32)low >> 31); magnitude_low = low; magnitude_high = 0; }
+                low = format_argument(arguments, guest_arguments);
+                if (modifier == 3) { high = format_argument(arguments, guest_arguments); magnitude_low = low; magnitude_high = high; }
+                else { high = ((sint32)low >> 31); magnitude_low = low; magnitude_high = 0; }
             }
             if ((sint32)high < 0 && (character == 'd' || character == 'i' || character == 't')) {
                 magnitude_low = 0u - low; magnitude_high = 0u - high - (magnitude_low != 0); sign = 45;
             }
             if (character == 'o' || character == 'i')
-                added = format_octal_missing(emit, flags, width, precision, magnitude_low, magnitude_high, sign);
+                added = gt_format_octal(emit, flags, width, precision, magnitude_low, magnitude_high, sign);
             else if (character == 'x' || character == 'X')
-                added = format_hex_missing(emit, flags, width, precision, magnitude_low, magnitude_high, (sint8)character);
-            else added = gtmain_format_decimal(emit, flags, width, precision, magnitude_low, magnitude_high, sign, character == 't');
+                added = gt_format_hex(emit, flags, width, precision, magnitude_low, magnitude_high, character, lower_table, upper_table);
+            else added = gt_format_decimal(emit, flags, width, precision, magnitude_low, magnitude_high, sign, character == 't', divisor_table);
             break;
         }
         case 'E': case 'G': case 'e': case 'f': case 'g':
             arguments->index += modifier < 2 ? 1u : 2u; break;
         case 'n': case 'p': ++arguments->index; break;
         case 'c':
-            added = emit((sint8)format_argument_peek(arguments, 1u));
+            added = emit((sint8)format_argument_peek(arguments, 1u, guest_arguments));
             ++arguments->index;
             if (added < 0) return -1;
             added = 1; break;
         case 's':
-            added = gtmain_format_string(emit, flags, width, precision, format_argument_peek(arguments, 4u));
+            added = gt_format_string(emit, flags, width, precision, format_argument_peek(arguments, 4u, guest_arguments));
             ++arguments->index; break;
         default: cursor = spec_start; break;
         }
         if (added < 0) return -1;
-        count += (uint32)added;
+        count += added;
     }
+}
+
+sint32 gtmain_format_engine(sint32 (*emit)(sint8), uint32 format, GTMainFormatArguments *arguments)
+{
+    FUNCTION_MARKER(0x8007CAE4, "GTMAIN.EXE");
+    return gt_format_engine(emit, format, arguments, 0x800B1AB4,
+        0x8008E3A0, 0x8008E3B4, 0);
 }
 
 /* GTMAIN.EXE 8007D408 */

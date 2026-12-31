@@ -196,8 +196,7 @@ uint32 gt_draft_8001DD9C(uint32 a0, uint32 a1, uint32 a2, uint32 a3, uint32 a4, 
 
 static uint32 assist_activation_missing(uint32 enabled)
 {
-    /* TODO Bind unselected one-argument assist activation */
-    gt_draft_failure("GTMAIN assist activation", 0x800204ECu);
+    return gtmain_race_selector_set((sint32)enabled);
 }
 
 /* GTMAIN.EXE:8001EE00 */
@@ -208,8 +207,7 @@ static uint32 assist_activation_missing(uint32 enabled)
 
 static uint32 result_record_missing(void)
 {
-    /* TODO Bind unselected no-argument result record selector */
-    gt_draft_failure("GTMAIN result record selector", 0x8002278Cu);
+    return gtmain_event_result_record();
 }
 
 /* GTMAIN.EXE:80022BFC */

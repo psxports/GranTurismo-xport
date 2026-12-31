@@ -1,4 +1,5 @@
 #include "game_draft_registry.h"
+#include "batch.h"
 #include "psx_spu.h"
 
 uint32 sub_8007BD58(uint32 address, uint32 value, uint32 size);

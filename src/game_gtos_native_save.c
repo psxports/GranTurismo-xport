@@ -1,4 +1,5 @@
 #include "batch.h"
+#include "game_temp.h"
 #include "xport_trace.h"
 
 uint32 sub_80011ED4(void)
@@ -12,15 +13,19 @@ uint32 sub_80011ED4(void)
 
 sint32 gtos_native_profile_load(void)
 {
-    uint8 payload[27560];
-    sint32 size;
+    uint8 *payload = gt_temp_acquire(27560);
+    sint32 size, copied;
     uint32 destination = 0x8018917C;
 
     size = gt_native_load_payload(GT_NATIVE_SAVE_CAREER, payload, 27560);
-    if (!size) return 0;
-    if (size != 27560) return -1;
+    if (size != 27560) {
+        gt_temp_release(payload);
+        return size ? -1 : 0;
+    }
     sub_80014C44();
-    if (!xport_guest_copy(xport_guest_ref(destination), xport_host_ref(payload), sizeof(payload)) ||
+    copied = xport_guest_copy(xport_guest_ref(destination), xport_host_ref(payload), 27560);
+    gt_temp_release(payload);
+    if (!copied ||
         !sub_80010CCC(destination)) return -1;
     sub_8001017C();
     return 1;

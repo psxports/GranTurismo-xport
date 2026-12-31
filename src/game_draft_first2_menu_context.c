@@ -11,12 +11,32 @@ static uint32 menu_scale(uint32 product)
 static uint32 menu_callback_dispatch(uint32 token)
 {
     switch (token) {
+    case 0x80039468: return gtmain_menu_event_options_initialize();
+    case 0x80038D14: return gtmain_menu_event_options_tick();
+    case 0x80037878: return gtmain_menu_option_detail_initialize();
+    case 0x80037948: return gtmain_menu_quick_options_initialize();
+    case 0x80037A38: return gtmain_menu_selector_1c20_initialize();
+    case 0x80037A64: return gtmain_menu_selector_1ca8_initialize();
+    case 0x80037ADC: return gtmain_menu_selector_1d4c_initialize();
+    case 0x80037B54: return gtmain_menu_selector_1da8_initialize();
+    case 0x80037BCC: return gtmain_menu_selector_1e28_initialize();
+    case 0x80044D50: return gtmain_menu_settings_initialize();
+    case 0x80044B28: return (uint32)sub_80044B28();
+    case 0x800440F4: return gt_draft_800440F4();
+    case 0x800444EC: return gtmain_parts_menu_initialize();
     case 0x80035D88u: return (uint32)gtmain_menu_default_callback();
     case 0x8003A3B4u: return (uint32)gtmain_menu_effect_reset();
+    case 0x8003A3D0u: return gtmain_menu_effect_fade_begin();
     case 0x8003A424u: return (uint32)gtmain_menu_effect_restart();
     case 0x8003A3F0u: return (uint32)gtmain_menu_effect_tick();
     case 0x8003A344u: return gtmain_menu_effect_begin();
     case 0x800335ECu: return gtmain_menu_result_prepare();
+    case 0x800325C4u: return (uint32)gtmain_menu_result_list_tick();
+    case 0x80032EE4u: return gtmain_menu_result_plateau_tick();
+    case 0x80033154u: return gtmain_menu_replay_caption_initialize();
+    case 0x800331FCu: return gtmain_menu_result_reveal_tick();
+    case 0x80033A1Cu: return gtmain_menu_result_name_request_initialize();
+    case 0x800336D8u: return (uint32)gtmain_menu_name_commit_tick();
     case 0x80032D1Cu: return gtmain_menu_lap_results_prepare();
     case 0x800379C0u: return gtmain_menu_quick_end_initialize();
     case 0x80036350u: return (uint32)gtmain_menu_race_selection_tick();
@@ -143,8 +163,7 @@ sint32 gtmain_menu_push_tail(uint32 descriptor, uint32 context, sint32 previous_
 }
 static void menu_draw_prepare_missing(void)
 {
-    /* TODO Bind the unselected no-argument menu draw preparation */
-    gt_draft_failure("Native menu draw preparation", 0x80035DC0u);
+    (void)gtmain_menu_font_prepare();
 }
 
 /* Original: GTMAIN.EXE:sub_80035810. */ uint32 gtmain_menu_draw(void)

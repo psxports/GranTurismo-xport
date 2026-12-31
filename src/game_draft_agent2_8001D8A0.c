@@ -1,3 +1,4 @@
+#include <string.h>
 #include "game_draft_registry.h"
 #include "game_first2_registry.h"
 
@@ -12,26 +13,37 @@
     w_u16(camera + 244u, r_u16(car + 20u));
     next = mode == 2 ? 2 : mode + 1;
     base_yaw = r_u16(car + 80u);
-    if (!mode) {
-        pitch = r_u16(car + 2240u); roll = r_u16(car + 2244u);
-        if (r_s8(camera + 255u)) { pitch = 0u - pitch; roll = 0u - roll; }
-        first_pitch = pitch; first_roll = roll; base_yaw = 0;
-    } else {
-        pitch = r_u16(0x8008F24Cu + 2u * (uint32)mode); roll = 0;
+    if (!mode)
+    {
+        pitch = r_u16(car + 2240u);
+        roll = r_u16(car + 2244u);
+        if (r_s8(camera + 255u))
+        {
+            pitch = 0u - pitch;
+            roll = 0u - roll;
+        }
+        first_pitch = pitch;
+        first_roll = roll;
+        base_yaw = 0;
+    }
+    else
+    {
+        pitch = r_u16(0x8008F24Cu + 2u * (uint32)mode);
+        roll = 0;
         first_pitch = first_roll = 0;
     }
     /* Original interpolation factor is zero; retain the next-angle preload */
     (void)r_u16(0x8008F24Cu + 2u * (uint32)next);
     yaw = base_yaw + r_u16(car + 2242u);
-    if (r_s8(camera + 255u)) yaw += 2048u;
-    gtmain_model_rotation(rotation, (sint16)yaw, (sint16)first_pitch, (sint16)first_roll);
-    gtmain_model_rotation(psx_addr(camera + 140u, 20u), (sint16)yaw, (sint16)pitch, (sint16)roll);
-    gtmain_vector_lerp(vector, psx_addr(0x8008F228u + 12u * (uint32)mode, 12u),
-        psx_addr(0x8008F228u + 12u * (uint32)next, 12u), 0);
-    gtmain_model_rotate_vector(vector, rotation, vector);
-    w_u32(camera + 120u, r_u32(car + 2228u) + xport_load_le32(vector));
-    w_u32(camera + 124u, r_u32(car + 2232u) + xport_load_le32(vector + 4u));
-    result = r_u32(car + 2236u) + xport_load_le32(vector + 8u);
+    if (r_s8(camera + 255u))
+        yaw += 2048u;
+    gtmain_model_rotation(xport_host_ref(rotation), (sint16)yaw, (sint16)first_pitch, (sint16)first_roll);
+    gtmain_model_rotation(xport_guest_ref(camera + 140u), (sint16)yaw, (sint16)pitch, (sint16)roll);
+    gtmain_vector_lerp(xport_host_ref(vector), 0x8008F228u + 12u * (uint32)mode, 0x8008F228u + 12u * (uint32)next, 0);
+    gtmain_model_rotate_vector(xport_host_ref(vector), xport_host_ref(rotation), xport_host_ref(vector));
+    w_u32(camera + 120u, r_u32(car + 2228u) + (*(uint32 *)memcpy(&(uint32){0}, (vector), sizeof(uint32))));
+    w_u32(camera + 124u, r_u32(car + 2232u) + (*(uint32 *)memcpy(&(uint32){0}, (vector + 4u), sizeof(uint32))));
+    result = r_u32(car + 2236u) + (*(uint32 *)memcpy(&(uint32){0}, (vector + 8u), sizeof(uint32)));
     w_u32(camera + 128u, result);
     return result;
 }

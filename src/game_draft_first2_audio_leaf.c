@@ -1,3 +1,4 @@
+#include "game_stream_publish.h"
 #include "game_first2_registry.h"
 #include "game_draft_registry.h"
 #include "psx_spu.h"
@@ -75,11 +76,17 @@
 /* GTMAIN.EXE 80078C74 */
 /* Original: GTMAIN.EXE:sub_80078C74. */ sint32 gtmain_audio_output_scale(uint32 shift)
 {
-    sint32 value = (sint16)r_u16(0x800994BCu);
+    FUNCTION_MARKER(0x80078C74, "GTMAIN.EXE");
+    return gt_cd_audio_output_scale(0x800994BC, shift, 0x80078C74);
+}
+
+sint32 gt_cd_audio_output_scale(uint32 volume, uint32 shift, uint32 owner)
+{
+    sint32 value = r_s16(volume);
     value >>= shift & 31u;
     if (!spu_mmio_write(NULL, 0x1F801DB0u, 2u, (uint16)value, 3u))
-        gt_draft_failure("Native SPU CD left volume write", 0x80078C74u);
+        gt_draft_failure("Native SPU CD left volume write", owner);
     if (!spu_mmio_write(NULL, 0x1F801DB2u, 2u, (uint16)value, 3u))
-        gt_draft_failure("Native SPU CD right volume write", 0x80078C74u);
+        gt_draft_failure("Native SPU CD right volume write", owner);
     return value;
 }

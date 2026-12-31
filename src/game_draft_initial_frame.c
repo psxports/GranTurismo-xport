@@ -149,12 +149,19 @@ static void gtmain_vblank_dispatch(uint32 callback)
     gtmain_frame_callback(callback);
 }
 
+void gt_frame_counter_tick(uint32 tick_slot, uint32 callback_slot, uint32 frame_slot, void (*dispatch)(uint32))
+{
+    uint32 ticks = r_u32(tick_slot), callback = r_u32(callback_slot);
+    w_u32(tick_slot, ticks + 1u);
+    w_u32(frame_slot, r_u32(frame_slot) + 1u);
+    dispatch(callback);
+}
+
 /* Original: GTMAIN.EXE:sub_8006F124. */ void gtmain_frame_vblank(void)
 {
-    uint32 ticks = r_u32(0x800C009Cu), callback = r_u32(0x800C0090u);
-    w_u32(0x800C009Cu, ticks + 1u);
-    w_u32(0x800C0094u, r_u32(0x800C0094u) + 1u);
-    gtmain_vblank_dispatch(callback);
+    FUNCTION_MARKER(0x8006F124, "GTMAIN.EXE");
+    gt_frame_counter_tick(0x800C009C, 0x800C0090, 0x800C0094,
+        gtmain_vblank_dispatch);
 }
 
 static void gtmain_frame_environments(void)
