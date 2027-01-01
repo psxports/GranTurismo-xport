@@ -1,0 +1,618 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="arcade">
+      <UniqueIdentifier>{3940715C-3616-5B5C-A03F-E3A8B79481B9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="boot">
+      <UniqueIdentifier>{FD6575F4-D987-5498-A370-65AE93AEE910}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="camera">
+      <UniqueIdentifier>{B795A72F-3472-5A3F-BD19-5BA19676CAF5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="car">
+      <UniqueIdentifier>{E5D41879-03D4-5AFB-A754-E68DA36FA989}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="cd">
+      <UniqueIdentifier>{FBB334FC-D8C6-53AF-AC8B-B52763FCE866}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="course">
+      <UniqueIdentifier>{0ABCCB1C-4243-51F0-8855-EDEF404F6397}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="disc">
+      <UniqueIdentifier>{EA02488D-C9CB-5208-BFAE-3DDEAAA8F6A5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ending">
+      <UniqueIdentifier>{5C67A68C-4753-50C1-9B82-91EE432D743C}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="font">
+      <UniqueIdentifier>{D4B6C205-3FF3-5778-8620-4BACD7CD5733}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="frame">
+      <UniqueIdentifier>{E004206A-905F-5558-B50B-31446DB1E491}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="game">
+      <UniqueIdentifier>{44B0FE99-42FC-5F53-8753-DF89E5033EC2}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="math">
+      <UniqueIdentifier>{FE76AA22-509D-5888-B51D-00441BE84513}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="menu">
+      <UniqueIdentifier>{3B722F5C-DC78-53A4-AFB3-2434DA728400}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="parts">
+      <UniqueIdentifier>{613B9F85-2564-56B0-A0AA-F060BDAF8564}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="pit">
+      <UniqueIdentifier>{A8FA424F-67AC-5CA2-A792-6895A3BB24DF}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="platform">
+      <UniqueIdentifier>{857230D7-A3D9-593A-A115-317E7E8096D1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="polygon">
+      <UniqueIdentifier>{56DEE7CF-1D7E-5723-A420-19718D5C4EF4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="race">
+      <UniqueIdentifier>{0B131C1E-B37C-5652-ABB1-45AEDFD6C02B}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="race\menu">
+      <UniqueIdentifier>{EC86CF97-FDE2-559A-90BC-3CA562FBD43E}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="render">
+      <UniqueIdentifier>{D8B6D720-9712-5250-8B28-96928F379EBD}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="replay">
+      <UniqueIdentifier>{E994AE92-8E12-5E19-8BC1-64A19BFCC149}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="sound">
+      <UniqueIdentifier>{7CF8903B-C702-500B-AE37-CD9EED630988}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="stream">
+      <UniqueIdentifier>{48877BF9-BB47-5987-BFEE-2D6C51793EEA}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="vehicle">
+      <UniqueIdentifier>{EBD4D634-DBB2-54F2-8477-996B05A1D277}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="xport">
+      <UniqueIdentifier>{01AD6C56-FC78-5DD4-AE22-3F85806A34DA}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\..\..\..\xport\src\psx.c">
+      <Filter>xport</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\xport\src\psx_gpu.c">
+      <Filter>xport</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\xport\src\psx_mdec.c">
+      <Filter>xport</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\xport\src\psx_spu.c">
+      <Filter>xport</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\xport\src\psx_xa.c">
+      <Filter>xport</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\xport\src\xport_trace.c">
+      <Filter>xport</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\xport\src\platform\win\main.c">
+      <Filter>xport</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\xport\src\platform\win\xcrt.c">
+      <Filter>xport</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\xport\src\vid_ogl.c">
+      <Filter>xport</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\xport\src\psx_press.c">
+      <Filter>xport</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\xport\src\psx_vlc.c">
+      <Filter>xport</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\xport\src\psx_stream.c">
+      <Filter>xport</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\xport\src\xport_fmv.c">
+      <Filter>xport</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\xport\src\psx_font.c">
+      <Filter>xport</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\arcade_video.c">
+      <Filter>arcade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\arcade_audio.c">
+      <Filter>arcade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\arcade_selection.c">
+      <Filter>arcade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\arcade_calibration.c">
+      <Filter>arcade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\arcade_models.c">
+      <Filter>arcade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\arcade_controls.c">
+      <Filter>arcade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\arcade_display.c">
+      <Filter>arcade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\arcade_frame.c">
+      <Filter>arcade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\arcade_interface.c">
+      <Filter>arcade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\arcade_options.c">
+      <Filter>arcade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\arcade_program.c">
+      <Filter>arcade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\arcade_replays.c">
+      <Filter>arcade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\arcade_scenes.c">
+      <Filter>arcade</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\disc_archive.c">
+      <Filter>disc</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\boot.c">
+      <Filter>boot</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\camera.c">
+      <Filter>camera</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\car_catalog.c">
+      <Filter>car</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\car_faces.c">
+      <Filter>car</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\car_geometry.c">
+      <Filter>car</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\car_scene.c">
+      <Filter>car</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\car_specification.c">
+      <Filter>car</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\course_clipping.c">
+      <Filter>course</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\course_data.c">
+      <Filter>course</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\course_render.c">
+      <Filter>course</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\render_depth_cue.c">
+      <Filter>render</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\disc_commands.c">
+      <Filter>disc</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\disc_streams.c">
+      <Filter>disc</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\ending.c">
+      <Filter>ending</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\vehicle_engine.c">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\math_fixed.c">
+      <Filter>math</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\font_draw.c">
+      <Filter>font</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\game_format.c">
+      <Filter>game</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\menu_frames.c">
+      <Filter>menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\render_packets.c">
+      <Filter>render</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\game_main.c">
+      <Filter>game</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\disc_files.c">
+      <Filter>disc</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\replay_storage.c">
+      <Filter>replay</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\save.c">
+      <Filter>game</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\game_runtime.c">
+      <Filter>game</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\race_hud.c">
+      <Filter>race</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\race_events.c">
+      <Filter>race</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\menu_catalog.c">
+      <Filter>menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\menu_effects.c">
+      <Filter>menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\menu_events.c">
+      <Filter>menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\menu_font.c">
+      <Filter>menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\menu_garage.c">
+      <Filter>menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\menu_layout.c">
+      <Filter>menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\menu_resources.c">
+      <Filter>menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\menu_input.c">
+      <Filter>menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\menu_installation.c">
+      <Filter>menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\menu_models.c">
+      <Filter>menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\menu_navigation.c">
+      <Filter>menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\menu_offers.c">
+      <Filter>menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\menu_pages.c">
+      <Filter>menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\menu_performance.c">
+      <Filter>menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\menu_pointer.c">
+      <Filter>menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\menu_preview.c">
+      <Filter>menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\menu_preview_geometry.c">
+      <Filter>menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\menu_session.c">
+      <Filter>menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\menu_shop.c">
+      <Filter>menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\menu_sound.c">
+      <Filter>menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\menu_text.c">
+      <Filter>menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\menu_versus.c">
+      <Filter>menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\race_menu_text.c">
+      <Filter>race\menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\race_opponents.c">
+      <Filter>race</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\parts_inventory.c">
+      <Filter>parts</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\parts_tuning.c">
+      <Filter>parts</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\parts_menu.c">
+      <Filter>parts</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\parts_settings.c">
+      <Filter>parts</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\pit_menu.c">
+      <Filter>pit</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\polygon_clipping.c">
+      <Filter>polygon</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\polygon_colors.c">
+      <Filter>polygon</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\render_projection.c">
+      <Filter>render</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\race_audio.c">
+      <Filter>race</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\race_balance.c">
+      <Filter>race</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\race_flow.c">
+      <Filter>race</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\race_frame.c">
+      <Filter>race</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\race_input.c">
+      <Filter>race</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\race_menu_main.c">
+      <Filter>race\menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\race_menu_lists.c">
+      <Filter>race\menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\race_menu_options.c">
+      <Filter>race\menu</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\race_music.c">
+      <Filter>race</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\race_prizes.c">
+      <Filter>race</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\race_program.c">
+      <Filter>race</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\race_results.c">
+      <Filter>race</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\race_rankings.c">
+      <Filter>race</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\race_scene.c">
+      <Filter>race</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\race_selectors.c">
+      <Filter>race</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\race_timing.c">
+      <Filter>race</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\race_transitions.c">
+      <Filter>race</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\race_trials.c">
+      <Filter>race</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\replay.c">
+      <Filter>replay</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\game_saved_settings.c">
+      <Filter>game</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\vehicle_setup.c">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\render_sky.c">
+      <Filter>render</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\vehicle_suspension.c">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\vehicle_collision.c">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\vehicle_contact.c">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\vehicle_physics.c">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\vehicle_preview.c">
+      <Filter>vehicle</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\..\..\..\xport\src\xport.h">
+      <Filter>xport</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\xport\src\psx.h">
+      <Filter>xport</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\xport\src\xport_trace.h">
+      <Filter>xport</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\xport\src\psx_gpu.h">
+      <Filter>xport</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\xport\src\psx_spu.h">
+      <Filter>xport</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\cd.h">
+      <Filter>cd</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\ending.h">
+      <Filter>ending</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\font.h">
+      <Filter>font</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\frame.h">
+      <Filter>frame</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\frame_run.h">
+      <Filter>frame</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\game_format.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\arcade_audio.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\arcade_calibration.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\arcade_controls.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\arcade_display.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\arcade_frame.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\arcade_interface.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\arcade_models.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\arcade_options.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\arcade_program.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\arcade_replays.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\arcade_scenes.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\arcade_selection.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\arcade_video.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\boot.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\car_catalog.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\game_main.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\menu_catalog.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\menu_frames.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\menu_models.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\menu_resources.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\menu_session.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\menu_sound.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\menu_versus.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\pit_menu.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\polygon_clipping.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\race_program.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\race_transitions.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\replay.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\save.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\vehicle_setup.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\game_services.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\game_state.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\game_runtime.h">
+      <Filter>game</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\archive.h">
+      <Filter>disc</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\disc_files.h">
+      <Filter>disc</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\render.h">
+      <Filter>render</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\sound_bank.h">
+      <Filter>sound</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\stream.h">
+      <Filter>stream</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="icon.rc">
+      <Filter>platform</Filter>
+    </ResourceCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <MASM Include="..\..\..\..\xport\src\platform\win\xcrt_x86.asm">
+      <Filter>xport</Filter>
+    </MASM>
+    <MASM Include="..\..\..\..\xport\src\platform\win\xcrt_x64.asm">
+      <Filter>xport</Filter>
+    </MASM>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\angle_samples.inc">
+      <Filter>math</Filter>
+    </None>
+    <None Include="..\..\asin_angles.inc">
+      <Filter>render</Filter>
+    </None>
+    <None Include="..\..\atan_angles.inc">
+      <Filter>render</Filter>
+    </None>
+    <None Include="..\..\boot_first_logo_data.inc">
+      <Filter>boot</Filter>
+    </None>
+    <None Include="..\..\boot_second_logo_data.inc">
+      <Filter>boot</Filter>
+    </None>
+    <None Include="..\..\circle_height.inc">
+      <Filter>math</Filter>
+    </None>
+    <None Include="..\..\kerning_rows.inc">
+      <Filter>font</Filter>
+    </None>
+    <None Include="..\..\menu_font_pixels.inc">
+      <Filter>menu</Filter>
+    </None>
+    <None Include="..\..\menu_routes.inc">
+      <Filter>menu</Filter>
+    </None>
+    <None Include="..\..\menu_symbol_pixels.inc">
+      <Filter>menu</Filter>
+    </None>
+  </ItemGroup>
+</Project>

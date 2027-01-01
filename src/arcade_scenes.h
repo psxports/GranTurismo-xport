@@ -1,0 +1,86 @@
+#ifndef GT_ARCADE_SCENES_H
+#define GT_ARCADE_SCENES_H
+
+#include "game_state.h"
+
+void arcade_replay_import_hook(void);
+uint32 intro_frame_advance(void);
+uint32 intro_delay_elapsed(void);
+uint32 arcade_profile_import(const PROFILE_FILE *source);
+uint32 arcade_profile_export(void);
+uint32 arcade_replay_size(void);
+void arcade_record_copy(RACE_REPLAY *record, const uint8 *source, uint32 size);
+void arcade_ghost_import(const uint8 *source, uint32 bytes);
+void arcade_replay_import(const uint8 *source, uint32 bytes);
+void arcade_replay_export(uint8 *destination);
+uint32 arcade_sample_play(const SOUND_SAMPLE *instrument, uint32 alternate);
+uint32 arcade_sample_mix(const SOUND_SAMPLE *instrument, sint32 gain, uint32 pan, sint32 priority);
+void arcade_display_mask_set(uint32 mode);
+uint32 arcade_page_music_poll(void);
+uint32 arcade_ui_effect_play(uint32 index);
+uint32 arcade_page_music_select(uint32 state);
+sint32 arcade_model_find(const char *name);
+void arcade_effects_load(uint32 section);
+void arcade_music_load(void);
+uint32 arcade_effect_play(uint32 index);
+uint32 arcade_effect_mix(uint32 index, sint32 gain, uint32 pan, sint32 priority);
+uint32 title_draw(uint32 selection);
+uint32 title_blink(void);
+uint32 title_finished(void);
+void arcade_display_hide(void);
+uint32 language_input(void);
+uint32 arcade_replay_music_start(void);
+sint32 arcade_car_index(uint32 row, uint32 column);
+sint32 arcade_variant_count_get(uint32 row, uint32 column);
+uint32 arcade_spinner_next(void);
+void arcade_bank_load(void);
+sint32 arcade_replay_free_block(const REPLAY_DIRECTORY *directory, sint32 index);
+void arcade_replay_set_entry(REPLAY_DIRECTORY *directory, uint32 index, const REPLAY_ENTRY *entry);
+void arcade_replay_name_set(REPLAY_DIRECTORY *directory, uint32 index, const char *name);
+void arcade_next_page(ARCADE_PAGE *state);
+uint32 arcade_page_music_stop(void);
+sint32 arcade_car_count_get(void);
+const char *arcade_model_code(uint32 index);
+void arcade_replay_rename(REPLAY_DIRECTORY *directory, const char *name, uint32 index);
+sint32 arcade_menu_pop(void);
+void arcade_menu_flags_set(uint32 mode);
+uint32 arcade_caption_enable(void);
+void arcade_caption_disable(void);
+uint32 arcade_transition_begin(void);
+uint32 arcade_timed_transition_begin(void);
+uint32 arcade_exit_tick(void);
+uint32 arcade_transition_reset(void);
+uint32 arcade_pad_poll(void);
+uint32 arcade_menu_transition(uint32 mode);
+uint32 arcade_menu_transition_tick(void);
+uint32 arcade_menu_tick(void);
+uint32 arcade_menu_bind_full(ARCADE_PAGE *descriptor);
+uint32 arcade_menu_bind_panel(ARCADE_PAGE *descriptor);
+sint32 arcade_selection_scene_run(void);
+uint32 arcade_intro_reset(void);
+uint32 arcade_intro_poll(void);
+uint32 arcade_intro_vram_clear(void);
+uint32 arcade_intro_blank(void);
+void title_strip_ready(void);
+void title_upload(const ARCHIVE_TABLE *table, uint32 index, const PSX_RECT *rectangle);
+uint32 arcade_replay_launch(void);
+uint32 intro_wait_vblank(void);
+uint32 arcade_draw_page_content(ARCADE_PAGE_CALLBACK callback, uint8 *ordering, sint32 x, sint32 y, uint32 framebuffer, sint32 intensity, uint32 background_color);
+sint32 language_select(uint8 restore);
+sint32 arcade_sequence_stop(void);
+uint32 arcade_options_run(void);
+uint32 arcade_replay_run(void);
+uint32 arcade_mode_box_draw(uint8 *ordering, sint32 x, sint32 y, uint32 palette, sint32 intensity);
+uint32 arcade_mode_music_start(void);
+uint32 arcade_mode_music_stop(void);
+sint32 arcade_mode_open(void);
+sint32 arcade_mode_music_restore(sint32 previous);
+sint32 arcade_mode_return(void);
+sint32 arcade_selector_input(VERTICAL_MENU *selector, const PAD_STATE *input);
+sint32 arcade_race_input(void);
+sint32 arcade_race_choices_open(void);
+sint32 arcade_race_choices_return(void);
+uint32 arcade_time_format(char *destination, uint32 milliseconds);
+uint32 language_draw(uint8 *ordering, sint32 x, sint32 y, uint32 framebuffer, sint32 intensity, uint32 background_color);
+
+#endif

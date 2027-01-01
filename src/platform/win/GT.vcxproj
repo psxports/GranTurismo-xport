@@ -9,6 +9,14 @@
       <Configuration>Release</Configuration>
       <Platform>Win32</Platform>
     </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <VCProjectVersion>17.0</VCProjectVersion>
@@ -17,13 +25,13 @@
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
     <PlatformToolset>v143</PlatformToolset>
     <CharacterSet>MultiByte</CharacterSet>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
+  <PropertyGroup Condition="'$(Configuration)'=='Release'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
     <PlatformToolset>v143</PlatformToolset>
@@ -35,26 +43,28 @@
     <Import Project="$(VCTargetsPath)\BuildCustomizations\masm.props" />
   </ImportGroup>
   <PropertyGroup>
+    <NativeArch Condition="'$(Platform)'=='Win32'">x86</NativeArch>
+    <NativeArch Condition="'$(Platform)'=='x64'">x64</NativeArch>
     <OutDir>$(ProjectDir)..\..\..\bin\</OutDir>
-    <IntDir>$(ProjectDir)..\..\..\_build\x86\$(Configuration)\</IntDir>
+    <IntDir>$(ProjectDir)..\..\..\_build\$(NativeArch)\$(Configuration)\</IntDir>
     <LocalDebuggerWorkingDirectory>$(OutDir)</LocalDebuggerWorkingDirectory>
     <LocalDebuggerCommand>$(TargetPath)</LocalDebuggerCommand>
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
     <LinkIncremental>false</LinkIncremental>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'">
     <TargetName>GT_debug</TargetName>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+  <PropertyGroup Condition="'$(Configuration)'=='Release'">
     <TargetName>GT</TargetName>
   </PropertyGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <TreatWarningAsError>true</TreatWarningAsError>
       <DisableSpecificWarnings>4100;%(DisableSpecificWarnings)</DisableSpecificWarnings>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;FULL_NAME="Gran Turismo";WND_TITLE="Gran Turismo (xport)";WND_WIDTH=960;WND_HEIGHT=720;FIELD_RATE=50;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;FULL_NAME="Gran Turismo";WND_TITLE="Gran Turismo (xport)";WND_WIDTH=960;WND_HEIGHT=720;FIELD_RATE=60;XPORT_AUDIO_VBLANK_QUEUE=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalIncludeDirectories>$(ProjectDir)..\..;$(ProjectDir)..\..\..\..\xport\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <CompileAs>CompileAsC</CompileAs>
       <Optimization>Disabled</Optimization>
@@ -71,13 +81,13 @@
       <AdditionalDependencies>user32.lib;gdi32.lib;winmm.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <TreatWarningAsError>true</TreatWarningAsError>
       <DisableSpecificWarnings>4100;%(DisableSpecificWarnings)</DisableSpecificWarnings>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;FULL_NAME="Gran Turismo";WND_TITLE="Gran Turismo (xport)";WND_WIDTH=960;WND_HEIGHT=720;FIELD_RATE=50;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;FULL_NAME="Gran Turismo";WND_TITLE="Gran Turismo (xport)";WND_WIDTH=960;WND_HEIGHT=720;FIELD_RATE=60;XPORT_AUDIO_VBLANK_QUEUE=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalIncludeDirectories>$(ProjectDir)..\..;$(ProjectDir)..\..\..\..\xport\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <CompileAs>CompileAsC</CompileAs>
       <Optimization>MaxSpeed</Optimization>
@@ -98,7 +108,6 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\game_main.c" />
     <ClCompile Include="..\..\..\..\xport\src\psx.c" />
     <ClCompile Include="..\..\..\..\xport\src\psx_gpu.c" />
     <ClCompile Include="..\..\..\..\xport\src\psx_mdec.c" />
@@ -111,7 +120,6 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\..\game_startup.h" />
     <ClInclude Include="..\..\..\..\xport\src\xport.h" />
     <ClInclude Include="..\..\..\..\xport\src\psx.h" />
     <ClInclude Include="..\..\..\..\xport\src\xport_trace.h" />
@@ -121,18 +129,18 @@
   <PropertyGroup Label="XportTemplateSync">
     <UseXcrt Condition="'$(UseXcrt)'==''">false</UseXcrt>
     <XcrtEnabled>false</XcrtEnabled>
-    <XcrtEnabled Condition="'$(Configuration)|$(Platform)'=='Release|Win32' and '$(UseXcrt)'=='true' and '$(LockstepDebug)'!='true'">true</XcrtEnabled>
+    <XcrtEnabled Condition="'$(Configuration)'=='Release' and '$(UseXcrt)'=='true' and '$(LockstepDebug)'!='true'">true</XcrtEnabled>
     <OutDir>$(ProjectDir)..\..\..\bin\</OutDir>
-    <IntDir>$(ProjectDir)..\..\..\_build\x86\$(Configuration)\</IntDir>
+    <IntDir>$(ProjectDir)..\..\..\_build\$(NativeArch)\$(Configuration)\</IntDir>
     <LinkIncremental>false</LinkIncremental>
     <LocalDebuggerWorkingDirectory>$(OutDir)</LocalDebuggerWorkingDirectory>
     <LocalDebuggerCommand>$(TargetPath)</LocalDebuggerCommand>
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="XportTemplateSync">
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'" Label="XportTemplateSync">
     <TargetName>GT_debug</TargetName>
   </PropertyGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="XportTemplateSync">
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'" Label="XportTemplateSync">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <TreatWarningAsError>true</TreatWarningAsError>
@@ -153,12 +161,12 @@
       <AdditionalDependencies>opengl32.lib;user32.lib;gdi32.lib;winmm.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="XportTemplateSync">
+  <PropertyGroup Condition="'$(Configuration)'=='Release'" Label="XportTemplateSync">
     <TargetName>GT</TargetName>
     <GenerateManifest>false</GenerateManifest>
     <WholeProgramOptimization>true</WholeProgramOptimization>
   </PropertyGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="XportTemplateSync">
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'" Label="XportTemplateSync">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <TreatWarningAsError>true</TreatWarningAsError>
@@ -171,7 +179,7 @@
       <AdditionalOptions>/Gw /Gs4096 %(AdditionalOptions)</AdditionalOptions>
       <ExceptionHandling>false</ExceptionHandling>
       <BufferSecurityCheck>false</BufferSecurityCheck>
-      <OmitFramePointers>true</OmitFramePointers>
+      <OmitFramePointers Condition="'$(Platform)'=='Win32'">true</OmitFramePointers>
       <RuntimeTypeInfo>false</RuntimeTypeInfo>
       <ControlFlowGuard>false</ControlFlowGuard>
       <DisableSpecificWarnings>4100;4244;4554;%(DisableSpecificWarnings)</DisableSpecificWarnings>
@@ -187,13 +195,13 @@
       <OptimizeReferences>true</OptimizeReferences>
       <RandomizedBaseAddress>false</RandomizedBaseAddress>
       <FixedBaseAddress>true</FixedBaseAddress>
-      <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
+      <ImageHasSafeExceptionHandlers Condition="'$(Platform)'=='Win32'">false</ImageHasSafeExceptionHandlers>
       <GenerateManifest>false</GenerateManifest>
       <DataExecutionPrevention>true</DataExecutionPrevention>
       <AdditionalDependencies>opengl32.lib;user32.lib;gdi32.lib;winmm.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32' and '$(LockstepDebug)'!='true'" Label="XportTemplateSync">
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release' and '$(LockstepDebug)'!='true'" Label="XportTemplateSync">
     <ClCompile>
       <PreprocessorDefinitions>XPORT_DISABLE_FUNCTION_MARKERS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
@@ -235,2293 +243,533 @@
   </ItemGroup>
   <ItemDefinitionGroup>
     <ClCompile>
-      <PreprocessorDefinitions>XPORT_NATIVE_CD=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>XPORT_NATIVE_CD=1;XPORT_GPU_RESET_PSYQ43=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ItemGroup>
-    <ClCompile Include="..\..\game_link_stubs.c" />
-    <ClCompile Include="..\..\game_native_link_adapters.c" />
-  </ItemGroup>
-  <ItemGroup>
-    <ClCompile Include="..\..\batch_1.c">
+    <ClCompile Include="..\..\arcade_video.c">
+      <ObjectFileName>$(IntDir)arcade_video.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\batch_10.c">
+    <ClCompile Include="..\..\arcade_audio.c">
+      <ObjectFileName>$(IntDir)arcade_audio.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\batch_100.c">
+    <ClCompile Include="..\..\arcade_selection.c">
+      <ObjectFileName>$(IntDir)arcade_selection.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\batch_101.c">
+    <ClCompile Include="..\..\arcade_calibration.c">
+      <ObjectFileName>$(IntDir)arcade_calibration.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\batch_102.c">
+    <ClCompile Include="..\..\arcade_models.c">
+      <ObjectFileName>$(IntDir)arcade_models.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\batch_103.c">
+    <ClCompile Include="..\..\arcade_controls.c">
+      <ObjectFileName>$(IntDir)arcade_controls.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\batch_104.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_105.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_106.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_107.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_108.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_109.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_11.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_110.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_111.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_112.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_113.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_114.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_115.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_116.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_117.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_118.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_119.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_12.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_120.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_121.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_122.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_123.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_124.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_125.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_126.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_127.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_128.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_129.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_13.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_130.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_131.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_132.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_133.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_134.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_135.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_136.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_137.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_138.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_139.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_14.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_140.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_141.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_142.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_143.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_144.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_145.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_146.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_147.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_148.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_149.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_15.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_150.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_151.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_152.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_153.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_154.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_155.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_156.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_157.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_158.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_159.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_16.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_160.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_161.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_162.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_163.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_164.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_165.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_166.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_169.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_17.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_170.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_171.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_172.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_173.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_174.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_175.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_176.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_177.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_178.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_179.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_18.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_180.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_184.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_185.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_187.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_188.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_189.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_19.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_190.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_191.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_192.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_193.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_194.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_195.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_196.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_197.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_198.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_199.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_2.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_20.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_200.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_202.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_203.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_205.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_206.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_207.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_208.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_209.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_21.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_210.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_211.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_212.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_213.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_214.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_215.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_216.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_217.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_218.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_219.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_22.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_220.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_221.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_222.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_223.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_224.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_225.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_226.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_227.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_228.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_229.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_23.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_230.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_231.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_232.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_233.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_234.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_235.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_236.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_237.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_238.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_239.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_24.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_240.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_241.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_242.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_243.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_244.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_245.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_246.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_247.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_248.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_249.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_25.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_250.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_251.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_252.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_253.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_254.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_255.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_256.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_257.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_258.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_259.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_26.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_260.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_261.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_262.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_263.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_264.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_265.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_266.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_267.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_268.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_269.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_27.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_270.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_271.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_272.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_273.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_274.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_275.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_276.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_277.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_278.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_279.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_28.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_280.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_281.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_282.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_283.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_284.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_285.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_286.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_287.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_288.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_289.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_29.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_290.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_291.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_292.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_293.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_294.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_295.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_296.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_297.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_298.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_299.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_3.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_30.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_300.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_301.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_302.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_303.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_304.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_305.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_306.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_307.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_308.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_309.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_31.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_310.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_311.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_312.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_313.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_314.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_315.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_316.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_317.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_318.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_319.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_32.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_33.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_34.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_35.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_36.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_37.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_38.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_39.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_4.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_40.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_41.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_42.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_43.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_44.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_45.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_46.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_47.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_48.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_49.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_5.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_50.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_51.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_52.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_53.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_54.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_55.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_56.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_57.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_58.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_59.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_6.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_60.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_61.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_62.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_63.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_64.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_65.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_66.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_67.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_68.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_69.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_7.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_70.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_71.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_72.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_73.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_74.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_75.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_76.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_77.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_78.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_79.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_8.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_80.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_81.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_82.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_83.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_84.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_85.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_86.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_87.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_88.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_89.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_9.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_90.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_91.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_92.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_93.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_94.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_95.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_96.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_97.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_98.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\batch_99.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_01.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_80011DA0.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_8001CCD4.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_8001D308.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_8001DB0C.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_8002332C.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_800245A0.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_80025C18.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_80025FCC.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_80026138.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_80027AE8.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_80029AA8.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_8002A0D4.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_8002A124.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_8002A270.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_8002A300.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_8002A3AC.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_8002A474.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_8002AD3C.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_8002CD1C.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_8002FAA0.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_80030BF0.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_80030E3C.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_80030E60.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_80038C48.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_8003CD50.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_8003DC04.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_800406F4.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_800409A4.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_80040F18.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_80041D50.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_80042478.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_8004283C.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_80043CB0.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_80043FE4.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_80044A48.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_80045128.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_800452D0.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_80045320.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_80045338.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_80045910.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_80046AD4.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_80046AF4.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_80046BBC.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_80047054.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_800479F0.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_80047F04.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_8004A964.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_8004A9B8.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_8004A9C0.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent1_8004ACB8.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent2_80010154.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent2_8001CD38.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent2_8001D8A0.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent2_80025C5C.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent2_8002A15C.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent2_8002CD40.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent2_8002F28C.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent2_80030B20.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent2_8003C990.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent2_8003DAA8.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent2_8003DC70.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent2_80042910.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent2_80043410.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent2_800446DC.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent2_8004ABA0.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent2_boundary.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent2_cameras.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent2_medium.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent2_more.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent2_phase.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent2_small.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_80019F10.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8001A758.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8001C108.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8001C7F4.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8001C870.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8001D360.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8001DCA0.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8001DCC8.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8001ECDC.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8001EE20.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8001F080.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_80022C4C.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_80025E54.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_80025EAC.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_800260B8.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_80029A74.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_80029C70.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8002A084.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8002A4DC.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8002A570.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8002B5D8.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8002BA60.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8002C028.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8002C318.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8002C568.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8002F8CC.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8002F960.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8002FDCC.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8002FE20.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8002FF48.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_800380AC.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8003A720.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8003CC24.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8004015C.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_80040998.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_80040EC4.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_80041150.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_800412F0.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_80042158.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_800426B8.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_80043020.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_800433E0.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_800440F4.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_80044394.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_80044C90.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_80044D50.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_80045718.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_80045CF0.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_80046F6C.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8004AB30.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_agent3_8004AB98.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_boot_snapshot.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_bootstrap.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_cd_startup.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_archive.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_audio_bootstrap.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_audio_leaf.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_audio_stop_wait.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_bios_critical.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_bios_irq_boundaries.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_caption_leaves.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_car_archive_leaf.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_car_config.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_car_roster_camera.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_car_scene.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_card_bios_boundaries.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_card_state.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_cd_init.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_cd_stream.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_collision.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_colored_clip.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_contact_response.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_course_resource_bind.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_course_scene.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_course_selection.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_depth_cued.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_depth_cued_clipped.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_divide.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_driver_palette.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_engine_boost.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_environment.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_events.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_file_load.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_font.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_font_text.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_format.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_frame.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_frame_loop.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_geometry.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_gpu_front.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_gpu_packets.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_input.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_input_stop.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_irq_leaves.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_label_panels.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_lateral_drag.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_loader_boundaries.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_machine_context.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_math.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_matrix.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_memory.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_bootstrap.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_context.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_descriptors.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_effect_context.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_effect_leaves.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_fit_input.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_helpers.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_list_leaves.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_models.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_name_commit.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_panel.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_player_indicator.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_pose_model.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_progress.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_race_caption.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_race_list.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_race_roster.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_race_selection.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_ram_leaves.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_record_wrappers.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_resource_leaves.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_result_list.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_result_panel.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_result_reveal.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_results.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_reveal.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_reward.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_reward_draw.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_roster_panel.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_roster_slot.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_rows.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_selection_state.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_text_services.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_two_line_caption.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_menu_workspace.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_meter_panel.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_meter_rectangle.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_model_geometry.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_model_layout.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_model_primitives.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_model_primitives_clipped.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_name_editor.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_native_view.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_orientation.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_packets.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_pad_descriptors.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_pad_packets.c">
+    <ClCompile Include="..\..\arcade_display.c">
+      <ObjectFileName>$(IntDir)arcade_display.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_pad_protocol.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\arcade_frame.c">
+      <ObjectFileName>$(IntDir)arcade_frame.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_pair_proximity.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\arcade_interface.c">
+      <ObjectFileName>$(IntDir)arcade_interface.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_pair_response.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\arcade_options.c">
+      <ObjectFileName>$(IntDir)arcade_options.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_aero.c">
+    <ClCompile Include="..\..\arcade_program.c">
+      <ObjectFileName>$(IntDir)arcade_program.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_ai_direction.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\arcade_replays.c">
+      <ObjectFileName>$(IntDir)arcade_replays.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_ai_events.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\arcade_scenes.c">
+      <ObjectFileName>$(IntDir)arcade_scenes.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_ai_routes.c">
+    <ClCompile Include="..\..\disc_archive.c">
+      <ObjectFileName>$(IntDir)disc_archive.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_balance.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\boot.c">
+      <ObjectFileName>$(IntDir)boot.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_contact_wheels.c">
+    <ClCompile Include="..\..\camera.c">
+      <ObjectFileName>$(IntDir)camera.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_controls.c">
+    <ClCompile Include="..\..\car_catalog.c">
+      <ObjectFileName>$(IntDir)car_catalog.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_controls_query.c">
+    <ClCompile Include="..\..\car_faces.c">
+      <ObjectFileName>$(IntDir)car_faces.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_dependencies.c">
+    <ClCompile Include="..\..\car_geometry.c">
+      <ObjectFileName>$(IntDir)car_geometry.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_drivetrain.c">
+    <ClCompile Include="..\..\car_scene.c">
+      <ObjectFileName>$(IntDir)car_scene.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_gameflow.c">
+    <ClCompile Include="..\..\car_specification.c">
+      <ObjectFileName>$(IntDir)car_specification.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_init.c">
+    <ClCompile Include="..\..\course_clipping.c">
+      <ObjectFileName>$(IntDir)course_clipping.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_loading.c">
+    <ClCompile Include="..\..\course_data.c">
+      <ObjectFileName>$(IntDir)course_data.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_pair_collision.c">
+    <ClCompile Include="..\..\course_render.c">
+      <ObjectFileName>$(IntDir)course_render.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_physics.c">
+    <ClCompile Include="..\..\render_depth_cue.c">
+      <ObjectFileName>$(IntDir)render_depth_cue.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_result_snapshot.c">
+    <ClCompile Include="..\..\disc_commands.c">
+      <ObjectFileName>$(IntDir)disc_commands.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_scene.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\disc_streams.c">
+      <ObjectFileName>$(IntDir)disc_streams.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_simulation.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\ending.c">
+      <ObjectFileName>$(IntDir)ending.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_simulation_forces.c">
+    <ClCompile Include="..\..\vehicle_engine.c">
+      <ObjectFileName>$(IntDir)vehicle_engine.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_sound.c">
+    <ClCompile Include="..\..\math_fixed.c">
+      <ObjectFileName>$(IntDir)math_fixed.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_sound_effects.c">
+    <ClCompile Include="..\..\font_draw.c">
+      <ObjectFileName>$(IntDir)font_draw.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_specification.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\game_format.c">
+      <ObjectFileName>$(IntDir)game_format.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_spline.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\menu_frames.c">
+      <ObjectFileName>$(IntDir)menu_frames.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_state_leaves.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\render_packets.c">
+      <ObjectFileName>$(IntDir)render_packets.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_suspension.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\game_main.c">
+      <ObjectFileName>$(IntDir)game_main.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_suspension_step.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\disc_files.c">
+      <ObjectFileName>$(IntDir)disc_files.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_tick.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\replay_storage.c">
+      <ObjectFileName>$(IntDir)replay_storage.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_race_tuning_pose.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\save.c">
+      <ObjectFileName>$(IntDir)save.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_range_index.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\game_runtime.c">
+      <ObjectFileName>$(IntDir)game_runtime.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_record_menu_leaves.c">
+    <ClCompile Include="..\..\race_hud.c">
+      <ObjectFileName>$(IntDir)race_hud.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_remaining_math_view.c">
+    <ClCompile Include="..\..\race_events.c">
+      <ObjectFileName>$(IntDir)race_events.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_render_state.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\menu_catalog.c">
+      <ObjectFileName>$(IntDir)menu_catalog.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_replay_header.c">
+    <ClCompile Include="..\..\menu_effects.c">
+      <ObjectFileName>$(IntDir)menu_effects.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_resource_load.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\menu_events.c">
+      <ObjectFileName>$(IntDir)menu_events.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_resource_render_load.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\menu_font.c">
+      <ObjectFileName>$(IntDir)menu_font.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_resource_sections.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\menu_garage.c">
+      <ObjectFileName>$(IntDir)menu_garage.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_resources.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\menu_layout.c">
+      <ObjectFileName>$(IntDir)menu_layout.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_result_mode0.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\menu_resources.c">
+      <ObjectFileName>$(IntDir)menu_resources.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_results_keyboard_panels.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\menu_input.c">
+      <ObjectFileName>$(IntDir)menu_input.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_roster.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\menu_installation.c">
+      <ObjectFileName>$(IntDir)menu_installation.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_roster_selection.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\menu_models.c">
+      <ObjectFileName>$(IntDir)menu_models.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_runtime_finalize.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\menu_navigation.c">
+      <ObjectFileName>$(IntDir)menu_navigation.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_runtime_ram_leaves.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\menu_offers.c">
+      <ObjectFileName>$(IntDir)menu_offers.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_saved_pose_records.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\menu_pages.c">
+      <ObjectFileName>$(IntDir)menu_pages.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_sound.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\menu_performance.c">
+      <ObjectFileName>$(IntDir)menu_performance.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_sound_path.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\menu_pointer.c">
+      <ObjectFileName>$(IntDir)menu_pointer.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_sound_voice_gate.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\menu_preview.c">
+      <ObjectFileName>$(IntDir)menu_preview.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_spaced_font.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\menu_preview_geometry.c">
+      <ObjectFileName>$(IntDir)menu_preview_geometry.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_specification_dependencies.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\menu_session.c">
+      <ObjectFileName>$(IntDir)menu_session.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_spu_dma_control.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\menu_shop.c">
+      <ObjectFileName>$(IntDir)menu_shop.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_spu_state.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\menu_sound.c">
+      <ObjectFileName>$(IntDir)menu_sound.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_stream_state.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\menu_text.c">
+      <ObjectFileName>$(IntDir)menu_text.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_stream_tim.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\menu_versus.c">
+      <ObjectFileName>$(IntDir)menu_versus.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_text.c">
+    <ClCompile Include="..\..\race_menu_text.c">
+      <ObjectFileName>$(IntDir)race_menu_text.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_text_blocks.c">
+    <ClCompile Include="..\..\race_opponents.c">
+      <ObjectFileName>$(IntDir)race_opponents.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_textured_clip.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\parts_inventory.c">
+      <ObjectFileName>$(IntDir)parts_inventory.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_time_roster.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\parts_tuning.c">
+      <ObjectFileName>$(IntDir)parts_tuning.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_vehicle_initialize.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\parts_menu.c">
+      <ObjectFileName>$(IntDir)parts_menu.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_vehicle_render.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\parts_settings.c">
+      <ObjectFileName>$(IntDir)parts_settings.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_first2_view_texture.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\pit_menu.c">
+      <ObjectFileName>$(IntDir)pit_menu.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_font_startup.c">
+    <ClCompile Include="..\..\polygon_clipping.c">
+      <ObjectFileName>$(IntDir)polygon_clipping.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_graph_startup.c">
+    <ClCompile Include="..\..\polygon_colors.c">
+      <ObjectFileName>$(IntDir)polygon_colors.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_gtos_arcade.c">
+    <ClCompile Include="..\..\render_projection.c">
+      <ObjectFileName>$(IntDir)render_projection.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_gtos_bank.c">
+    <ClCompile Include="..\..\race_audio.c">
+      <ObjectFileName>$(IntDir)race_audio.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_gtos_cd.c">
+    <ClCompile Include="..\..\race_balance.c">
+      <ObjectFileName>$(IntDir)race_balance.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_gtos_clip_texture.c">
+    <ClCompile Include="..\..\race_flow.c">
+      <ObjectFileName>$(IntDir)race_flow.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_gtos_frame.c">
+    <ClCompile Include="..\..\race_frame.c">
+      <ObjectFileName>$(IntDir)race_frame.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_gtos_graph.c">
+    <ClCompile Include="..\..\race_input.c">
+      <ObjectFileName>$(IntDir)race_input.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_gtos_intro.c">
+    <ClCompile Include="..\..\race_menu_main.c">
+      <ObjectFileName>$(IntDir)race_menu_main.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_gtos_mdec.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\race_menu_lists.c">
+      <ObjectFileName>$(IntDir)race_menu_lists.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_gtos_model_secondary.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\race_menu_options.c">
+      <ObjectFileName>$(IntDir)race_menu_options.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_gtos_movie.c">
+    <ClCompile Include="..\..\race_music.c">
+      <ObjectFileName>$(IntDir)race_music.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_gtos_polygons.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\race_prizes.c">
+      <ObjectFileName>$(IntDir)race_prizes.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_gtos_polygons_clipped.c">
+    <ClCompile Include="..\..\race_program.c">
+      <ObjectFileName>$(IntDir)race_program.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_gtos_race_setup.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\race_results.c">
+      <ObjectFileName>$(IntDir)race_results.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_gtos_resources.c">
+    <ClCompile Include="..\..\race_rankings.c">
+      <ObjectFileName>$(IntDir)race_rankings.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_gtos_sound.c">
+    <ClCompile Include="..\..\race_scene.c">
+      <ObjectFileName>$(IntDir)race_scene.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_gtos_sound_tick.c">
+    <ClCompile Include="..\..\race_selectors.c">
+      <ObjectFileName>$(IntDir)race_selectors.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_gtos_startup.c">
+    <ClCompile Include="..\..\race_timing.c">
+      <ObjectFileName>$(IntDir)race_timing.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_gtos_track_preview.c">
+    <ClCompile Include="..\..\race_transitions.c">
+      <ObjectFileName>$(IntDir)race_transitions.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_initial_frame.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\race_trials.c">
+      <ObjectFileName>$(IntDir)race_trials.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_mode_startup.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\replay.c">
+      <ObjectFileName>$(IntDir)replay.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_pad_startup.c">
+    <ClCompile Include="..\..\game_saved_settings.c">
+      <ObjectFileName>$(IntDir)game_saved_settings.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_resource_startup.c">
-      <TreatWarningAsError>false</TreatWarningAsError>
+    <ClCompile Include="..\..\vehicle_setup.c">
+      <ObjectFileName>$(IntDir)vehicle_setup.obj</ObjectFileName>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_runtime.c">
+    <ClCompile Include="..\..\render_sky.c">
+      <ObjectFileName>$(IntDir)render_sky.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_shutdown.c">
+    <ClCompile Include="..\..\vehicle_suspension.c">
+      <ObjectFileName>$(IntDir)vehicle_suspension.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_sound_startup.c">
+    <ClCompile Include="..\..\vehicle_collision.c">
+      <ObjectFileName>$(IntDir)vehicle_collision.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_sound_tick.c">
+    <ClCompile Include="..\..\vehicle_contact.c">
+      <ObjectFileName>$(IntDir)vehicle_contact.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_spu_access.c">
+    <ClCompile Include="..\..\vehicle_physics.c">
+      <ObjectFileName>$(IntDir)vehicle_physics.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
-    <ClCompile Include="..\..\game_draft_spu_chip.c">
+    <ClCompile Include="..\..\vehicle_preview.c">
+      <ObjectFileName>$(IntDir)vehicle_preview.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_gpu_alarm.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_gpu_dma.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_gpu_irq.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_gpu_queue_access.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_gtend_gpu_commands.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_gtend_gpu_images.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_gtend_movie.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_gtend_stack.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_gtmenu_diagnostics.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_gtmenu_event_dispatch.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_gtmenu_gpu_wait.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_gtmenu_native_archive.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_gtmenu_native_file.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_gtmenu_native_trade.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_gtmenu_string_boundaries.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_gtos_native_save.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_gtos_stack.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_menu_stack.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_native_assets.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_native_gtmain_file.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_native_gtos_xa.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_native_replay.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_native_save.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_native_save_storage.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_native_settings.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClCompile Include="..\..\game_scus_stack.c">
-      <LanguageStandard_C>stdc17</LanguageStandard_C>
-    </ClCompile>
-    <ClInclude Include="..\..\game_draft_*.h" />
-  </ItemGroup>
-  <ItemGroup>
-    <ClCompile Include="..\..\game_temp.c"><CompileAs>CompileAsC</CompileAs></ClCompile>
-    <ClCompile Include="..\..\game_native_gtmenu_startup.c">
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
   </ItemGroup>
   <ItemGroup Label="XportArchitectureRuntime">
     <MASM Include="..\..\..\..\xport\src\platform\win\xcrt_x86.asm">
-      <ExcludedFromBuild Condition="'$(XcrtEnabled)'!='true'">true</ExcludedFromBuild>
-      <ObjectFileName>$(IntDir)xcrt_x86.obj</ObjectFileName>
+      <ExcludedFromBuild Condition="'$(XcrtEnabled)'!='true' or '$(Platform)'!='Win32'">true</ExcludedFromBuild>
+    </MASM>
+    <MASM Include="..\..\..\..\xport\src\platform\win\xcrt_x64.asm">
+      <ExcludedFromBuild Condition="'$(XcrtEnabled)'!='true' or '$(Platform)'!='x64'">true</ExcludedFromBuild>
     </MASM>
   </ItemGroup>
   <ImportGroup Label="ExtensionTargets">
     <Import Project="$(VCTargetsPath)\BuildCustomizations\masm.targets" />
   </ImportGroup>
+  <Target Name="XportSelectNativeArch" BeforeTargets="PrepareForBuild">
+    <ReadLinesFromFile File="$(ProjectDir)..\..\..\_build\native-$(Configuration).arch" Condition="Exists('$(ProjectDir)..\..\..\_build\native-$(Configuration).arch')">
+      <Output TaskParameter="Lines" PropertyName="PreviousNativeArch" />
+    </ReadLinesFromFile>
+    <Delete Files="$(TargetPath)" Condition="'$(PreviousNativeArch)'!='$(NativeArch)' And Exists('$(TargetPath)')" />
+  </Target>
+  <Target Name="XportRecordNativeArch" AfterTargets="Link">
+    <WriteLinesToFile File="$(ProjectDir)..\..\..\_build\native-$(Configuration).arch" Lines="$(NativeArch)" Overwrite="true" />
+  </Target>
+  <ItemGroup>
+    <ClInclude Include="..\..\cd.h" />
+    <ClInclude Include="..\..\ending.h" />
+    <ClInclude Include="..\..\font.h" />
+    <ClInclude Include="..\..\frame.h" />
+    <ClInclude Include="..\..\frame_run.h" />
+    <ClInclude Include="..\..\game_format.h" />
+    <ClInclude Include="..\..\arcade_audio.h" />
+    <ClInclude Include="..\..\arcade_calibration.h" />
+    <ClInclude Include="..\..\arcade_controls.h" />
+    <ClInclude Include="..\..\arcade_display.h" />
+    <ClInclude Include="..\..\arcade_frame.h" />
+    <ClInclude Include="..\..\arcade_interface.h" />
+    <ClInclude Include="..\..\arcade_models.h" />
+    <ClInclude Include="..\..\arcade_options.h" />
+    <ClInclude Include="..\..\arcade_program.h" />
+    <ClInclude Include="..\..\arcade_replays.h" />
+    <ClInclude Include="..\..\arcade_scenes.h" />
+    <ClInclude Include="..\..\arcade_selection.h" />
+    <ClInclude Include="..\..\arcade_video.h" />
+    <ClInclude Include="..\..\boot.h" />
+    <ClInclude Include="..\..\car_catalog.h" />
+    <ClInclude Include="..\..\game_main.h" />
+    <ClInclude Include="..\..\menu_catalog.h" />
+    <ClInclude Include="..\..\menu_frames.h" />
+    <ClInclude Include="..\..\menu_models.h" />
+    <ClInclude Include="..\..\menu_resources.h" />
+    <ClInclude Include="..\..\menu_session.h" />
+    <ClInclude Include="..\..\menu_sound.h" />
+    <ClInclude Include="..\..\menu_versus.h" />
+    <ClInclude Include="..\..\pit_menu.h" />
+    <ClInclude Include="..\..\polygon_clipping.h" />
+    <ClInclude Include="..\..\race_program.h" />
+    <ClInclude Include="..\..\race_transitions.h" />
+    <ClInclude Include="..\..\replay.h" />
+    <ClInclude Include="..\..\save.h" />
+    <ClInclude Include="..\..\vehicle_setup.h" />
+    <ClInclude Include="..\..\game_services.h" />
+    <ClInclude Include="..\..\game_state.h" />
+    <ClInclude Include="..\..\game_runtime.h" />
+    <ClInclude Include="..\..\archive.h" />
+    <ClInclude Include="..\..\disc_files.h" />
+    <ClInclude Include="..\..\render.h" />
+    <ClInclude Include="..\..\sound_bank.h" />
+    <ClInclude Include="..\..\stream.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\angle_samples.inc" />
+    <None Include="..\..\asin_angles.inc" />
+    <None Include="..\..\atan_angles.inc" />
+    <None Include="..\..\boot_first_logo_data.inc" />
+    <None Include="..\..\boot_second_logo_data.inc" />
+    <None Include="..\..\circle_height.inc" />
+    <None Include="..\..\kerning_rows.inc" />
+    <None Include="..\..\menu_font_pixels.inc" />
+    <None Include="..\..\menu_routes.inc" />
+    <None Include="..\..\menu_symbol_pixels.inc" />
+  </ItemGroup>
 </Project>
