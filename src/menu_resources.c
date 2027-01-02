@@ -156,127 +156,20 @@ void event_callback_invoke(const MENU_EVENT *event)
     menu_handlers.active(event);
 }
 
-typedef DISC_FILE GT_MENU_ARCHIVE_FILE;
-
-static const GT_MENU_ARCHIVE_FILE *menu_archive_find(const char *name, uint32 sector)
+static const DISC_FILE *menu_archive_find(const char *name)
 {
-    const GT_MENU_ARCHIVE_FILE *file;
-    if (name)
-    {
-        char path[128];
-        if (!menu_path_resolve(path, name))
-            return NULL;
-        file = disc_find_path(path);
-    }
-    else
-    {
-        file = disc_find_sector(sector);
-    }
-    if (!file)
-    {
-        menu_file_error = 2;
-    }
-    return file;
+    char path[128];
+    return menu_path_resolve(path, name) ? disc_find_path(path) : NULL;
 }
-
-ARCHIVE_TABLE archive_table_read(const char *name, uint8 *buffer, uint32 capacity, const ARCHIVE_PROFILE *profile, uint32 owner)
-{
-    if (!name || !buffer || capacity < 16)
-        game_failure("archive directory storage", owner);
-    for (;;)
-    {
-        *profile->error = 5;
-        const DISC_FILE *file = profile->find(name, 0);
-        FILE *stream = file ? disc_open(file, 0, profile->error) : NULL;
-        if (stream)
-        {
-            uint32 ok = capacity <= file->bytes && xport_fread(buffer, 1, capacity, stream) == capacity;
-            fclose(stream);
-            if (ok)
-            {
-                uint16 count, flags;
-                memcpy(&count, buffer + 14, 2);
-                memcpy(&flags, buffer + 12, 2);
-                if (count > (capacity - 16) / 12 || !(flags & 0x8000))
-                    game_failure("compressed archive directory", owner);
-                *profile->error = 0;
-                return (ARCHIVE_TABLE){buffer + 16, file->sector, file->bytes, count, flags};
-            }
-            *profile->error = 5;
-        }
-        profile->retry(owner);
-    }
-}
-
-sint32 archive_decode(FILE *stream, uint8 *output, uint32 packed_bytes, uint32 decoded_bytes, uint32 *error, uint8 *complete)
-{
-    uint32 input_capacity;
-    uint8 *input = disc_read_packed(stream, packed_bytes, decoded_bytes, &input_capacity, error);
-    if (!input)
-    {
-        if (*error != 12)
-        {
-            *complete = 1;
-        }
-        return 0;
-    }
-    if (decoded_bytes)
-    {
-        lz_decode(output, decoded_bytes, input, input_capacity, decoded_bytes);
-    }
-    free(input);
-    *complete = 1;
-    return 1;
-}
-
-void archive_section_read(const char *name, const ARCHIVE_TABLE *table, uint32 index, uint8 *output, uint32 capacity, const ARCHIVE_PROFILE *profile, uint32 owner)
-{
-    ARCHIVE_SECTION section = archive_section(table, index);
-    if (!output || !section.size || section.size > capacity || !section.compressed_size)
-        game_failure("compressed archive section", index);
-    for (;;)
-    {
-        *profile->error = 5;
-        const DISC_FILE *file = profile->find(name, table->sector);
-        if (file && (file->sector != table->sector || file->bytes != table->file_size))
-            game_failure("archive file changed", owner);
-        FILE *stream = file ? disc_open(file, section.offset, profile->error) : NULL;
-        if (stream)
-        {
-            sint32 ok = profile->decode(stream, output, section.compressed_size, section.size);
-            fclose(stream);
-            if (ok)
-            {
-                *profile->error = 0;
-                return;
-            }
-            if (*profile->error == 12)
-                game_failure("archive decode allocation", owner);
-        }
-        profile->retry(owner);
-    }
-}
-
-static sint32 menu_archive_decode(FILE *stream, uint8 *output, uint32 packed_bytes, uint32 decoded_bytes)
-{
-    return archive_decode(stream, output, packed_bytes, decoded_bytes, &menu_file_error, &menu_stream.complete);
-}
-
-static void menu_archive_retry(uint32 owner)
-{
-    runtime_noop();
-}
-
-static const ARCHIVE_PROFILE menu_archive_profile = {&menu_file_error, menu_archive_find, menu_archive_decode, menu_archive_retry};
 
 ARCHIVE_TABLE menu_archive_open(const char *name, uint8 *buffer, uint32 capacity)
 {
-    return archive_table_read(name, buffer, capacity, &menu_archive_profile, 0x80030FF8);
+    return archive_table_read(menu_archive_find(name), buffer, capacity, &menu_file_error, 1);
 }
 
 void menu_archive_read(const char *name, const ARCHIVE_TABLE *table, uint32 index, uint8 *output, uint32 capacity)
 {
-    archive_section_read(name, table, index, output, capacity, &menu_archive_profile, 0x80031134);
+    archive_section_read(name ? menu_archive_find(name) : table->file, table, index, output, capacity, &menu_file_error);
 }
 
 void menu_database_read(const char *name, uint8 *output, uint32 bytes)
@@ -299,7 +192,6 @@ void menu_database_read(const char *name, uint8 *output, uint32 bytes)
     fclose(stream);
     lz_decode(output, bytes, compressed, capacity, bytes);
     free(compressed);
-    menu_stream.complete = 1;
     menu_file_error = 0;
 }
 
@@ -362,11 +254,6 @@ sint32 ascii_lower(sint32 character)
 
 void simulation_run(void)
 {
-    disc_mount();
-    /* reuse the shared GPU/DMA register service for the menu queue */
-    psx_native_bus_bind();
-    /* resume host callbacks stopped by the outgoing overlay */
-    ResetCallbackPSX();
     runtime_environment_reset();
     menu_program_run();
 }

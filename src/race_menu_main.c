@@ -90,7 +90,13 @@ uint32 menu_status_reset(void)
     race_session.reference = identity_rotation;
     if (!status)
         race_status.profile.options.camera_scale = 214;
+#if 0
+    // legacy 30 Hz race simulation and input, two fields per tick
     race_session.frame_interval = 2;
+#else
+    // use one field in both renderers, saved replays restore their recorded interval
+    race_session.frame_interval = 1;
+#endif
     race_session.solo_trial = 0;
     race_session.music_track = 0;
     return 6;
@@ -101,10 +107,10 @@ void menu_bootstrap(void)
 {
     race_display_mode_init(1);
     race_display_mask_set(0);
-    VSync(0);
+    frame_wait(1);
     race_frame_reset(5);
     race_loading_screen();
-    music_sector_init();
+    race_music_init();
     race_sound_volume_apply();
     roster_reset();
     menu_bootstrap_finish();
@@ -550,7 +556,7 @@ sint32 menu_stream_check(void)
     sint32 result = 1;
     if ((sint8)menu_effects.asset_active == 1)
     {
-        result = stream_stop_async();
+        result = gt_xa_active(&race_stream);
         if (!result)
             return stream_pause_if_loaded();
     }

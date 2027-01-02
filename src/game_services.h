@@ -5,7 +5,6 @@
 #include "ending.h"
 #include "game_runtime.h"
 void spu_init(void);
-uint32 cd_init(void);
 uint32 messages_init(void);
 uint32 data_checksum(const uint8 *data, uint32 size);
 uint32 race_shutdown(void);
@@ -19,13 +18,9 @@ uint32 mode_init(void);
 uint32 font_init(uint32 page);
 uint32 initial_frame(void);
 uint32 frame_engine(void);
-void frame_vblank(void);
 void race_sound_init(void);
-void pad_init(void);
 uint32 display_init(uint32 flags);
 sint32 frame_init(uint32 mode);
-uint32 frame_events_init(void);
-void frame_callback_insert(VBLANK_NODE *node);
 __declspec(noreturn) void arithmetic_failure(uint32 code);
 uint32 license_flash_tick(void);
 void background_plane_draw(void);

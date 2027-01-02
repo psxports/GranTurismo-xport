@@ -313,12 +313,12 @@ uint32 menu_result_panel_run(uint8 flags, sint16 index, RESULT_RECORDS records, 
     result_panel.mode = mode;
     race_pages.entry.palette = style;
     race_pages.laps.palette = style;
-    music_sector_init();
-    stream_stop_wait(1);
+    race_music_init();
+    gt_xa_stop(&race_stream);
     menu_frame_run();
     result_panel.lap_times = NULL;
     result_panel.records = (RESULT_RECORDS){0};
-    stream_stop_wait(1);
+    gt_xa_stop(&race_stream);
     return 0;
 }
 

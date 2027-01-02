@@ -3,6 +3,7 @@
 
 #include "game_state.h"
 #include "game_services.h"
+#include "hd.h"
 
 /* GTMAIN.EXE 8002332C */
 uint32 race_phase_hud_draw(void)
@@ -446,6 +447,7 @@ uint32 race_instruments_draw(uint8 *ordering, sint32 x, sint32 y, RACE_VEHICLE *
     ((uint16 *)packet)[9] = (uint16)-9;
     ((uint16 *)packet)[13] = (uint16)24;
     ((uint16 *)packet)[17] = (uint16)-24;
+    hd_needle(packet, slot, x, y, (sint16)car->dynamics.rpm, denominator);
     race_point_rotate((uint32 *)packet + 2, angle, x, y);
     race_point_rotate((uint32 *)packet + 4, angle, x, y);
     race_point_rotate((uint32 *)packet + 6, angle, x, y);

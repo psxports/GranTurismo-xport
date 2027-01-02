@@ -204,7 +204,7 @@ uint32 menu_resources_load(void)
     sound_tick_register();
     resource_archives_clear();
     resource_archive_load();
-    VSync(0);
+    frame_wait(1);
     menu_display_mask_set(0);
     system_textures_load();
     return model_logo_reset();
@@ -281,15 +281,12 @@ uint32 menu_program_run(void)
 uint32 menu_program_initialize(void)
 {
     FUNCTION_MARKER(0x80010204, "GTMENU.EXE");
-    ResetCallback();
-    CdInit();
     voices_initialize();
-    menu_pad_start();
+    pad_system_init();
     ResetGraph(3);
     DecDCTReset(0);
     InitGeom();
     menu_vblank_init(1);
-    menu_cd_mode_set(2);
     menu_catalog_load();
     program_status_read(&menu_status);
     shop_messages_load();
@@ -300,9 +297,8 @@ sint32 menu_program_shutdown(void)
 {
     FUNCTION_MARKER(0x800102CC, "GTMENU.EXE");
     menu_sound_shutdown();
-    menu_controllers_stop();
     menu_vblank_stop();
-    return StopCallback();
+    return 0;
 }
 
 const uint8 *menu_tim_block(MENU_READER *reader, PSX_RECT *rect)

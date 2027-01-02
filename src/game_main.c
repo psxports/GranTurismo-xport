@@ -11,6 +11,7 @@
 #include "car_catalog.h"
 #include "game_services.h"
 #include "game_state.h"
+#include "hd.h"
 #include "menu_resources.h"
 #include "race_program.h"
 
@@ -19,8 +20,8 @@ static GAME_PROGRAM current_program;
 
 uint32 program_switch(GAME_PROGRAM program)
 {
-    EnterCriticalSectionPSX();
-    FlushCache();
+    gt_xa_close();
+    PadStopCom();
     temp_require_empty();
     if (SpuIsTransferCompleted(1) != 1 || !spu_bind_transfer(NULL))
     {
@@ -35,6 +36,9 @@ const uint32 xport_gpu_graph_type_address = 0;
 
 void xport_main(void)
 {
+    if (!xport_window_init())
+        return;
+    xport_set_cleanup(hd_free);
     xport_memory_bind_mmio(0x1F801C00, 0x200, spu_mmio_read, spu_mmio_write, NULL);
     if (setjmp(program_return) == 0)
     {
@@ -43,7 +47,7 @@ void xport_main(void)
     else if (current_program == PROGRAM_ARCADE)
     {
         arcade_file_error = 0;
-        arcade_stream = (CD_STREAM){.pending = 4, .phase = 1, .filter = 1, .volume = 32767};
+        arcade_stream = (MUSIC_STREAM){.volume = 32767};
         arcade_frame = (FRAME_BUFFERS){0};
         menu_audio = (MENU_AUDIO){0};
         menu_mixer = (MENU_MIXER){0};
@@ -62,7 +66,6 @@ void xport_main(void)
     else if (current_program == PROGRAM_MENU)
     {
         menu_file_error = 0;
-        menu_stream = (CD_STREAM){.pending = 4, .phase = 1};
         menu_input_reset();
         menu_page = (MENU_PAGE){0};
         trade_menu.pulse = (MENU_PULSE){5, 100, -1};
@@ -91,7 +94,7 @@ void xport_main(void)
         race_effects = (SOUND_BANK){0};
         menu_mixer = (MENU_MIXER){0};
         menu_sequencer = (MENU_SEQUENCER){0};
-        race_stream = (CD_STREAM){.pending = 4, .phase = 1, .filter = 1, .volume = 32767};
+        race_stream = (MUSIC_STREAM){.volume = 32767};
         race_settings_menu = (SETTINGS_MENU){0};
         race_list = (MENU_LIST){8, 210, 16};
         race_frame = (FRAME_BUFFERS){0};

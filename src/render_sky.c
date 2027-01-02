@@ -1,6 +1,7 @@
 #include "game_state.h"
 #include "game_services.h"
 #include "frame.h"
+#include "hd.h"
 
 /* Unverified draft adapted from existing phase polygon translation */
 /* GTMAIN.EXE 8001A0E0 */
@@ -295,6 +296,8 @@ void background_mesh_draw(uint32 side)
     model_translation(0);
     geometry_workspace.transform = geometry_workspace.view.inverse;
     model_matrix_bind(&geometry_workspace.transform);
+    if (hd_course_active())
+        return;
     uint32 *record = sky_mesh.packets[side];
     for (uint32 group = 0; group < 8; ++group)
     {

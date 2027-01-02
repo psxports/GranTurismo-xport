@@ -53,10 +53,10 @@ void race_ordering_partition(void)
 sint32 audio_output_scale(uint32 shift)
 {
     FUNCTION_MARKER(0x80078C74, "GTMAIN.EXE");
-    return cd_audio_output_scale(race_stream.volume, shift, 0x80078C74);
+    return music_output_scale(race_stream.volume, shift, 0x80078C74);
 }
 
-sint32 cd_audio_output_scale(uint32 volume, uint32 shift, uint32 owner)
+sint32 music_output_scale(uint32 volume, uint32 shift, uint32 owner)
 {
     sint32 value = (sint16)volume;
     value >>= shift & 31;
@@ -688,7 +688,6 @@ void sound_engine_channel_update(ENGINE_CHANNEL *channel)
 
 void race_mixer_reset(void)
 {
-    ResetCallback();
     spu_init();
     reverb_depth_set(0, 0);
     SpuSetReverbVoice(SPU_OFF, 0xFFFFFF);

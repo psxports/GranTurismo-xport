@@ -89,7 +89,7 @@ uint32 downforce_ranges_initialize(void)
 /* GTMAIN.EXE 8002A7EC */
 uint32 race_display_clear(void)
 {
-    VSync(0);
+    frame_wait(1);
     race_display_mask_set(0);
     race_frame_draw_apply(0);
     ClearImage(&(PSX_RECT){0, 0, 320, 240}, 0, 0, 0);
@@ -347,12 +347,9 @@ uint32 race_status_save_and_stop(void)
 {
     race_sound_callbacks_stopped();
     program_status_upload(&race_status, race_frame.clock);
-    frame_events_disable();
-    bios_card_stop();
-    input_stop_when_ready();
     sound_shutdown();
     frame_shutdown();
-    return StopCallback();
+    return 0;
 }
 
 sint32 race_replay_free_block(const REPLAY_DIRECTORY *directory, sint32 index)

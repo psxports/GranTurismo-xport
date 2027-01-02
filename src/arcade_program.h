@@ -10,8 +10,6 @@ uint32 title_run(void);
 sint32 arcade_mode_run(void);
 void arcade_race_choices(void);
 sint32 arcade_menu_push(ARCADE_PAGE *descriptor);
-uint32 arcade_events_start(void);
-void arcade_vblank_insert(VBLANK_NODE *node);
 sint32 arcade_choice_input(MENU_CHOICE *list, const PAD_STATE *input);
 sint32 arcade_list_input(MENU_LIST *list, const PAD_STATE *input);
 sint32 arcade_shutdown(void);
@@ -38,7 +36,6 @@ sint32 arcade_makers_open(void);
 uint32 arcade_single_car_initialize(uint32 unlocked);
 uint32 arcade_car_unpack(sint32 category, sint32 choice, uint32 player);
 sint32 arcade_single_car_input(void);
-sint32 arcade_video_location(void);
 uint32 arcade_run(void);
 
 #endif

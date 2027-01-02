@@ -5,6 +5,7 @@
 #include "arcade_frame.h"
 #include "arcade_scenes.h"
 #include "game_state.h"
+#include "hd.h"
 #include "render.h"
 #include "stream.h"
 #include "game_runtime.h"
@@ -143,11 +144,13 @@ uint32 arcade_background_draw(uint8 *ordering, uint32 x, uint32 y, uint32 red, u
 {
     uint32 color, high_y;
     FUNCTION_MARKER(0x80018080, "GTOS.EXE");
+    uint8 *start = arcade_frame.cursor;
     high_y = y << 16;
     color = red & 255 | (green & 255) << 8 | (blue & 255) << 16 | 0x01000000;
     arcade_sprite_emit(ordering, x & 0xFFFF | high_y, 0x3FF00000, 0x00F00100, color);
     arcade_texture_page(ordering, 0x2AC);
     arcade_sprite_emit(ordering, x + 256 & 0xFFFF | high_y, 0x3FF00000, 0x00F00040, color);
+    hd_background_tiles(start, arcade_frame.cursor);
     return gpu_packet_link((uintptr)arcade_texture_page(ordering, 0x2AE));
 }
 
@@ -223,7 +226,7 @@ uint32 arcade_spaced_string_draw(uint8 *ordering, sint32 x, sint32 y, const char
 sint32 arcade_stream_volume_apply(uint32 shift)
 {
     FUNCTION_MARKER(0x800299F0, "GTOS.EXE");
-    return cd_audio_output_scale(arcade_stream.volume, shift, 0x800299F0);
+    return music_output_scale(arcade_stream.volume, shift, 0x800299F0);
 }
 
 uint32 arcade_text_character(uint8 character)

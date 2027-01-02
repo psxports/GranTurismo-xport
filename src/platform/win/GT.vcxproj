@@ -243,7 +243,7 @@
   </ItemGroup>
   <ItemDefinitionGroup>
     <ClCompile>
-      <PreprocessorDefinitions>XPORT_NATIVE_CD=1;XPORT_GPU_RESET_PSYQ43=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>XPORT_NATIVE_CD=1;XPORT_PAD_DEFAULT_ANALOG=1;XPORT_PAD_HACK=1;XPORT_GPU_RESET_PSYQ43=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
@@ -580,6 +580,9 @@
       <TreatWarningAsError>false</TreatWarningAsError>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
     </ClCompile>
+    <ClCompile Include="..\..\hd.c">
+      <LanguageStandard_C>stdc17</LanguageStandard_C>
+    </ClCompile>
     <ClCompile Include="..\..\race_frame.c">
       <ObjectFileName>$(IntDir)race_frame.obj</ObjectFileName>
       <TreatWarningAsError>false</TreatWarningAsError>
@@ -719,6 +722,7 @@
     <ClInclude Include="..\..\ending.h" />
     <ClInclude Include="..\..\font.h" />
     <ClInclude Include="..\..\frame.h" />
+    <ClInclude Include="..\..\hd.h" />
     <ClInclude Include="..\..\frame_run.h" />
     <ClInclude Include="..\..\game_format.h" />
     <ClInclude Include="..\..\arcade_audio.h" />

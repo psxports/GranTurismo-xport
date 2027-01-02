@@ -4,6 +4,7 @@
 #include "psx_gpu.h"
 #include "render.h"
 #include "game_state.h"
+#include "hd.h"
 #include "xport_trace.h"
 #include "game_services.h"
 #include "psx_gte.h"
@@ -268,7 +269,8 @@ uint32 car_wheels_draw(const CAR_GEOMETRY *model, sint32 roll, sint16 steering, 
         half = (index & 1) ? 0 - width : width;
         half = (sint32)half >> 1;
         model_position(model->wheel[index][0] + half, model->wheel[index][1], model->wheel[index][2]);
-        model_wheel_draw((uint32)radius << 4, 0);
+        if (!hd_preview_wheel(index, radius, scale))
+            model_wheel_draw((uint32)radius << 4, 0);
     }
     return 0;
 }
@@ -402,18 +404,14 @@ uint16 color555_blend(uint16 first, uint16 second, sint16 weight)
     return (uint16)(a >> 12 | (b >> 12) << 5 | (xport_gte_read_data(27) >> 12) << 10 | transparency << 15);
 }
 
-static uint32 resource_render_timer_read(void)
+// mix a frame number with a serial so requests within one frame differ
+uint32 frame_random_next(void)
 {
-    return GetRCnt(1) & 65535;
-}
-
-/* GTMAIN.EXE 8006C2B4 */
-/* SCUS_941.94 80011E10 */
-uint32 timer_random_next(void)
-{
-    uint32 a = resource_render_timer_read(), b = resource_render_timer_read(), c = resource_render_timer_read();
-    uint32 result = a & 65535 ^ b << 6, d = resource_render_timer_read();
-    return result ^ c << 12 ^ d << 18;
+    static uint32 serial;
+    uint32 value = (uint32)xport_frame() + (serial += 0x9E3779B9u);
+    value = (value ^ (value >> 16)) * 0x7FEB352Du;
+    value = (value ^ (value >> 15)) * 0x846CA68Bu;
+    return value ^ (value >> 16);
 }
 
 static sint32 resource_render_text_emit(sint8 character)
@@ -454,13 +452,4 @@ uint32 gpu_display_status_get(void)
         game_failure("GPU queue register route", address);
     }
     return value;
-}
-
-void ending_idle(void)
-{
-    VSync(-1);
-    if (psx_vblank_failed() || xport_memory_error() != XPORT_MEMORY_ERROR_NONE)
-    {
-        game_failure("GTEND cooperative scene clock", 0x80010D0C);
-    }
 }

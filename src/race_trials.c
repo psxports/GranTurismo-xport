@@ -268,6 +268,11 @@ sint32 arcade_course_index(uint32 course)
     return race_track_find(hifi_courses, race_course_name_get(course));
 }
 
+sint32 race_is_hifi(void)
+{
+    return race_status.launch.run_mode == 1 && arcade_course_index(race_session.course) >= 0;
+}
+
 sint32 championship_continue(uint8 disabled, uint8 has_next)
 {
     FUNCTION_MARKER(0x80037F80, "GTMAIN.EXE");
@@ -729,7 +734,6 @@ sint32 license_result_menu(sint32 index, sint32 position, uint32 flags)
         const char *path;
         uint32 size;
         license_panel.texture_loaded = 1;
-        stream_mode_set(128);
         path = environment_value_get("arcade2.file");
         uint8 directory[4096];
         ARCHIVE_TABLE table = panel_archive_open(path, directory, sizeof(directory));
@@ -751,9 +755,9 @@ sint32 license_result_menu(sint32 index, sint32 position, uint32 flags)
     license_panel.selected = (uint8)0;
     race_effect_target(index > 0 ? &race_pages.license_result : &race_pages.event);
     menu_panel_special_bind(&race_pages.begin);
-    music_sector_init();
-    stream_stop_wait(1);
+    race_music_init();
+    gt_xa_stop(&race_stream);
     menu_frame_run();
-    stream_stop_wait(1);
+    gt_xa_stop(&race_stream);
     return (sint8)license_panel.result;
 }

@@ -314,7 +314,12 @@ uint32 race_wheel_effects_update(VEHICLE_DYNAMICS *c)
         WHEEL_STATE *w = &c->wheels[i];
         if (!c->countdown)
         {
+#if 0
+            // continuous suspension rumble on ordinary asphalt
             sint32 load = w->damping;
+#else
+            sint32 load = w->material == 0 ? 0 : w->damping;
+#endif
             if (load > 0)
             {
                 load /= 12;

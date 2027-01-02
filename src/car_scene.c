@@ -3,6 +3,7 @@
 
 #include "psx_gpu.h"
 #include "game_state.h"
+#include "hd.h"
 #include "game_services.h"
 #include "game_runtime.h"
 #include "psx_gte.h"
@@ -628,7 +629,7 @@ uint32 race_cars_initialize(void)
                 type = 6;
                 subtype = 3;
                 physics_mode = 1;
-                if (race_session.replay == 1 || race_session.frame_interval == 1)
+                if (race_session.replay == 1 || race_is_hifi())
                     control = 0;
             }
             else
@@ -885,6 +886,8 @@ sint32 car_model_draw(RACE_VEHICLE *car, uint32 mode)
         tile += 256;
     geometry_workspace.palette_bias = tile << 16;
     classification = model_transform_draw(model, mode);
+    if (hd_course_active())
+        hd_car_visible(slot, (sint32)classification >= 0 ? geometry_workspace.reflection_color[0] : 0);
     if ((sint32)classification < 0)
         return classification;
     if (car->dynamics.brake)
@@ -933,10 +936,11 @@ sint32 car_model_draw(RACE_VEHICLE *car, uint32 mode)
             record->position[2] = geometry_workspace.wheel_position[2];
             record->position[0] = geometry_workspace.wheel_position[0];
             record->position[1] = b;
-            model_wheel_draw((uint32)(sint16)record->radius << 4, detail);
+            if (!hd_course_active())
+                model_wheel_draw((uint32)(sint16)record->radius << 4, detail);
         }
     }
-    if (classification < 2)
+    if (classification < 2 && !hd_course_active())
     {
         geometry_workspace.object = race_session.visibility[slot].shadow;
         model_shadow_draw(&model->shadow);
@@ -1002,9 +1006,14 @@ sint32 race_cars_secondary_draw(uint8 *links)
     {
         if (index)
         {
-            if (view->distance > 0x95FFFF)
-                return 1;
             uint32 slot = (uint32)(view - race_session.visibility);
+            if (view->distance > 0x95FFFF)
+            {
+                if (!hd_course_active() || view->distance >= 2u * 0x960000u)
+                    return 1;
+                hd_car_visible(slot, 0);
+                continue;
+            }
             result = car_model_draw(&race_session.vehicles[slot], 2);
         }
         ++index;
@@ -1295,6 +1304,7 @@ void packet_three_tiles(uint8 *link, uint32 tile, uint32 xy)
     uint32 left = (uint16)low | high;
     uint32 right = low + 16 | high;
     uint8 *packet = race_frame.cursor;
+    race_palette_swap(packet, tile, link == render_layers.race_tiles.current);
     ((uint32 *)packet)[6] = right;
     ((uint32 *)packet)[11] = right;
     ((uint32 *)packet)[1] = 0x80000000;
@@ -1511,7 +1521,7 @@ void roster_generate(const char *const *list, uint32 count, uint32 excluded, uin
         game_failure("roster capacity", count);
     initial = race_roster.initial_seed;
     if (!race_session.replay)
-        initial = timer_random_next();
+        initial = frame_random_next();
     seed = initial;
     roster_select(selected, list, count, &seed, excluded);
     roster_variants(variants, selected, count, &seed, excluded_class);

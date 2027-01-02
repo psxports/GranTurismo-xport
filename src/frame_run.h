@@ -7,9 +7,6 @@
 typedef struct
 {
     FRAME_BUFFERS *buffers;
-    void (*vblank)(void);
-    void (*insert)(VBLANK_NODE *node);
-    void (*remove)(VBLANK_NODE *node);
     void (*begin)(void);
     void (*prepare)(void);
     void (*swap)(void);

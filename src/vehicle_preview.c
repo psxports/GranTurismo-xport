@@ -4,6 +4,7 @@
 #include "arcade_interface.h"
 #include "replay.h"
 #include "game_state.h"
+#include "hd.h"
 #include "xport_trace.h"
 #include "game_runtime.h"
 #include "game_services.h"
@@ -172,6 +173,7 @@ uint32 menu_model_draw(uint8 *ordering, sint16 x, sint16 y, sint16 phase, const 
         menu_model_gte_write(1, vz);
         menu_model_gte_command(0x180001);
         packet = race_frame.cursor;
+        const uint8 *platform = packet;
         vx = angle_sin(64) >> (table_shift & 31);
         vz = angle_cos(64) >> (table_shift & 31);
         previous = menu_model_gte_read(14);
@@ -204,6 +206,7 @@ uint32 menu_model_draw(uint8 *ordering, sint16 x, sint16 y, sint16 phase, const 
             packet += 28u;
         } while ((sint32)angle < 4097);
         race_frame.cursor = packet;
+        hd_preview_platform(platform);
         packet_page_set(ordering + 4096, 544);
         if (!(flags & 4))
         {
@@ -330,7 +333,6 @@ uint32 race_resources_load(void)
 {
     uint32 course = race_session.course;
     uint32 camera = course_entry(course)->camera_flags & 127;
-    stream_mode_set(128);
     camera_resource_load(camera);
     race_track_load(course);
     race_cars_load();
@@ -519,7 +521,7 @@ Setup:
     race_choice_initialize();
 Reload:;
 Flags:
-    if ((uint32)race_status.launch.run_mode == 2 || (uint32)race_status.launch.run_mode == 4 || (uint32)race_status.launch.run_mode == 5 || (uint32)race_status.launch.run_mode == 1 && (sint32)race_session.frame_interval < 2)
+    if ((uint32)race_status.launch.run_mode == 2 || (uint32)race_status.launch.run_mode == 4 || (uint32)race_status.launch.run_mode == 5 || race_is_hifi())
         race_session.demo_overlay = 0;
     race_view_initialize(&race_session.cameras[0], race_session.vehicles);
     race_view_initialize(&race_session.cameras[1], &race_session.vehicles[1]);

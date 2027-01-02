@@ -50,12 +50,7 @@ void race_instrument_bank_load(SOUND_BANK *bank)
 
 static void race_database_read(const char *path, uint8 *output, uint32 size)
 {
-    while (!cd_file_load(path, output, size, size, size))
-    {
-        if (race_file_error == 12)
-            game_failure("car database memory", size);
-        cd_file_retry_hook();
-    }
+    data_file_load(path, output, size, size, size);
 }
 
 /* GTMAIN.EXE 8006C144 */
@@ -96,16 +91,6 @@ static void projection_normalize(uint32 *scratch)
     memcpy(pair, scratch, sizeof(pair));
     vector_normalize_xy(pair);
     memcpy(scratch, pair, sizeof(pair));
-}
-
-static void stream_alternate_sync(uint8 status, uint8 *response)
-{
-    race_stream_alternate_sync(status, response);
-}
-
-static void stream_default_sync(uint8 status, uint8 *response)
-{
-    race_cd_default_sync(status, response);
 }
 
 /* GTMAIN.EXE 8007A368 */
@@ -193,7 +178,7 @@ sint32 projection_vertical(SCENE_VIEW *context)
 }
 
 /* GTMAIN.EXE 8007A314 */
-const char *cd_directory_name_get(uint32 entry)
+const char *music_code_get(uint32 entry)
 {
     return catalog_music(entry)->code;
 }
@@ -205,44 +190,6 @@ void pad_system_init(void)
     PadInitDirect(pad_bus.live[0], pad_bus.live[1]);
     xport_input_init();
     PadStartCom();
-}
-
-/* GTMAIN.EXE 8006F92C */
-void race_stream_callbacks_install(void)
-{
-    FUNCTION_MARKER(0x8006F92C, "GTMAIN.EXE");
-    stream_callbacks_install(&race_stream.complete, stream_alternate_sync, race_stream_ready);
-}
-
-/* GTMAIN.EXE 8006F96C */
-sint32 race_stream_callbacks_restore(void)
-{
-    FUNCTION_MARKER(0x8006F96C, "GTMAIN.EXE");
-    return stream_callbacks_restore(&race_stream.state, stream_default_sync);
-}
-
-static void race_pause_scale(uint32 shift)
-{
-    audio_output_scale(shift);
-}
-
-static sint32 pause_command(void)
-{
-    return cd_command_send(9, NULL);
-}
-
-/* GTMAIN.EXE 8006F9A4 */
-sint32 race_stream_pause(void)
-{
-    FUNCTION_MARKER(0x8006F9A4, "GTMAIN.EXE");
-    return stream_pause(race_pause_scale, pause_command);
-}
-
-/* GTMAIN.EXE 8006F9D0 */
-sint32 race_stream_filter_apply(void)
-{
-    FUNCTION_MARKER(0x8006F9D0, "GTMAIN.EXE");
-    return stream_filter_apply(&race_stream, audio_output_scale, cd_command_send);
 }
 
 RENDER_LAYERS render_layers;
@@ -306,39 +253,6 @@ uint32 ordering_node_insert(ORDERING_LAYER *layer, ORDERING_TABLE *table)
     layer->previous = previous;
     layer->next = next;
     return 1;
-}
-
-uint32 stream_callbacks_restore(uint8 *state, void (*sync)(uint8 status, uint8 *result))
-{
-    CdSyncCallback(sync);
-    CdReadyCallback(NULL);
-    *state = 0;
-    return 0;
-}
-
-sint32 stream_pause(void (*scale)(uint32 shift), sint32 (*command)(void))
-{
-    scale(7);
-    return command();
-}
-
-void stream_callbacks_install(uint8 *complete, void (*sync)(uint8 status, uint8 *result), void (*ready)(uint8 status, uint8 *result))
-{
-    *complete = 0;
-    CdSyncCallback(sync);
-    CdReadyCallback(ready);
-}
-
-uint32 stream_filter_apply(CD_STREAM *stream, sint32 (*scale)(uint32 shift), sint32 (*command)(uint8 command, uint8 *parameter))
-{
-    uint8 parameter[8];
-    parameter[0] = stream->filter;
-    parameter[1] = stream->channel;
-    scale(0u);
-    command(13u, parameter);
-    stream->complete = 0;
-    stream->state = 11;
-    return 11;
 }
 
 /* GTMAIN.EXE 8007C09C */

@@ -47,6 +47,5 @@ uint32 ordering_node_insert(ORDERING_LAYER *layer, ORDERING_TABLE *table);
 void display_mask_set(uint32 enabled, uint32 *visible);
 
 uint32 gpu_display_status_get(void);
-void ending_idle(void);
 
 #endif

@@ -348,6 +348,9 @@
     <ClCompile Include="..\..\race_flow.c">
       <Filter>race</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\hd.c">
+      <Filter>race</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\race_frame.c">
       <Filter>race</Filter>
     </ClCompile>
@@ -449,6 +452,7 @@
     <ClInclude Include="..\..\frame.h">
       <Filter>frame</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\hd.h" />
     <ClInclude Include="..\..\frame_run.h">
       <Filter>frame</Filter>
     </ClInclude>

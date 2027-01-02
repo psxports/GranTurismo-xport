@@ -95,6 +95,7 @@ uint32 pad_scan_ports(void)
 /* GTEND.EXE 80016200 */
 uint32 pad_poll_ports(void)
 {
+    psx_native_pad_poll();
     memcpy(pad_bus.snapshot, pad_bus.live, sizeof(pad_bus.snapshot));
     memset(pad_bus.counts, 0, sizeof(pad_bus.counts));
     uint32 present = pad_scan_ports();
@@ -153,95 +154,17 @@ uint32 pad_port_update(uint32 port, uint32 slot)
     return present;
 }
 
-uint32 menu_vblank_insert(VBLANK_NODE *node)
-{
-    FUNCTION_MARKER(0x80040A24, "GTMENU.EXE");
-    critical_enter();
-    vblank_insert(&menu_frame, node);
-    return bios_critical_exit_result();
-}
-
-uint32 menu_vblank_remove(VBLANK_NODE *node)
-{
-    FUNCTION_MARKER(0x80041558, "GTMENU.EXE");
-    critical_enter();
-    vblank_remove(&menu_frame, node);
-    return bios_critical_exit_result();
-}
-
-void menu_pad_start(void)
-{
-    FUNCTION_MARKER(0x80040674, "GTMENU.EXE");
-    pad_bus = (PAD_BUS){0};
-    PadInitDirect(pad_bus.live[0], pad_bus.live[1]);
-    xport_input_init();
-    PadStartCom();
-}
-
-static void menu_vblank_callback(void)
-{
-    menu_vblank_run();
-}
-
 sint32 menu_vblank_init(sint32 mode)
 {
     FUNCTION_MARKER(0x800406B8, "GTMENU.EXE");
-    if (menu_frame.registered)
-    {
-        return -1;
-    }
-    menu_frame.registered = 1;
-    menu_frame.clock = 0;
-    menu_frame.elapsed = 0;
-    ResetGraph(mode);
-    menu_frame.head = NULL;
-    VSyncCallback(menu_vblank_callback);
+    frame_clock_start(&menu_frame, mode);
     return 0;
-}
-
-uint32 menu_vblank_run(void)
-{
-    FUNCTION_MARKER(0x800414E4, "GTMENU.EXE");
-    return frame_callbacks_run(&menu_frame);
-}
-
-sint32 menu_controller_ready(uint32 port)
-{
-    sint32 state;
-
-    FUNCTION_MARKER(0x8004091C, "GTMENU.EXE");
-    state = PadGetState(port ^ port & 4 | (port & 4) << 2);
-    return state == 0 || state == 2 || state == 6;
-}
-
-void menu_controllers_stop(void)
-{
-    uint32 port;
-
-    FUNCTION_MARKER(0x80040980, "GTMENU.EXE");
-    do
-    {
-        VSync(0);
-        for (port = 0; port < 8; ++port)
-        {
-            if (!menu_controller_ready(port))
-            {
-                break;
-            }
-        }
-    } while (port != 8);
-    PadStopCom();
 }
 
 sint32 menu_vblank_stop(void)
 {
     FUNCTION_MARKER(0x800409E4, "GTMENU.EXE");
-    if (!menu_frame.registered)
-    {
-        return -1;
-    }
-    menu_frame.registered = 0;
-    VSyncCallback(NULL);
+    frame_clock_stop(&menu_frame);
     return 0;
 }
 
@@ -255,61 +178,6 @@ uint8 *arcade_ordering_end(uint32 index)
 {
     FUNCTION_MARKER(0x8003A474, "GTOS.EXE");
     return ordering_end(&arcade_frame.ordering, index);
-}
-
-uint32 race_card_event(uint32 flags)
-{
-    FUNCTION_MARKER(0x8007A468, "GTMAIN.EXE");
-    race_frame.card_events |= (uint16)flags;
-    return race_frame.card_events;
-}
-
-sint32 race_card_hardware_complete(void)
-{
-    FUNCTION_MARKER(0x8007A484, "GTMAIN.EXE");
-    return race_card_event(1);
-}
-
-sint32 race_card_hardware_error(void)
-{
-    FUNCTION_MARKER(0x8007A4A4, "GTMAIN.EXE");
-    return race_card_event(2);
-}
-
-sint32 race_card_hardware_timeout(void)
-{
-    FUNCTION_MARKER(0x8007A4C4, "GTMAIN.EXE");
-    return race_card_event(4);
-}
-
-sint32 race_card_hardware_new(void)
-{
-    FUNCTION_MARKER(0x8007A4E4, "GTMAIN.EXE");
-    return race_card_event(8);
-}
-
-sint32 race_card_software_complete(void)
-{
-    FUNCTION_MARKER(0x8007A504, "GTMAIN.EXE");
-    return race_card_event(16);
-}
-
-sint32 race_card_software_error(void)
-{
-    FUNCTION_MARKER(0x8007A524, "GTMAIN.EXE");
-    return race_card_event(32);
-}
-
-sint32 race_card_software_timeout(void)
-{
-    FUNCTION_MARKER(0x8007A544, "GTMAIN.EXE");
-    return race_card_event(64);
-}
-
-sint32 race_card_software_new(void)
-{
-    FUNCTION_MARKER(0x8007A564, "GTMAIN.EXE");
-    return race_card_event(128);
 }
 
 uint32 *ordering_arrays_allocate(uint32 count)
@@ -430,29 +298,65 @@ void menu_frame_swap(uint32 mode)
         menu_display_mask_set(1);
 }
 
-void frame_wait(uint32 fields)
+static FRAME_BUFFERS *active_frame;
+static uint64 last_field, last_wait;
+
+void frame_clock_start(FRAME_BUFFERS *frame, uint32 mode)
 {
-    if (fields == 1)
-        VSync(0);
-    else if (fields)
-        VSync(fields);
+    ResetGraph(mode);
+    active_frame = frame;
+    frame->audio_tick = NULL;
+    frame->clock = 0;
+    last_field = last_wait = xport_frame();
 }
 
-uint32 menu_frame_tick(uint32 previous_count)
+void frame_clock_stop(FRAME_BUFFERS *frame)
 {
-    uint32 next_count = previous_count + 1;
-
-    FUNCTION_MARKER(0x80035FE4, "GTMENU.EXE");
-    menu_frame.frames = next_count;
-    runtime_noop();
-    return next_count;
+    if (active_frame == frame)
+        active_frame = NULL;
+    frame->audio_tick = NULL;
 }
 
-void menu_frame_vblank(void)
+void frame_after_movie(void)
 {
-    FUNCTION_MARKER(0x80035FC0, "GTMENU.EXE");
-    menu_frame.ticks += 1;
-    menu_frame_tick(menu_frame.frames);
+    // fullscreen playback has already serviced its own audio
+    uint64 now = xport_frame();
+    if (active_frame && now >= last_field)
+        active_frame->clock += (uint32)(now - last_field);
+    last_wait = last_field = now;
+}
+
+uint64 frame_poll(void)
+{
+    xport_poll();
+    uint64 now = xport_frame();
+    if (now < last_field)
+        last_wait = last_field = now;
+    if (!active_frame)
+        last_field = now;
+    while (last_field < now)
+    {
+        // submit the exact sample budget before advancing the next sequencer tick
+        xport_audio_vblank((uint32)last_field, FIELD_RATE);
+        ++last_field;
+        ++active_frame->clock;
+        gt_xa_poll();
+        if (active_frame->audio_tick)
+            active_frame->audio_tick();
+    }
+    return now;
+}
+
+uint32 frame_wait(uint32 fields)
+{
+    uint64 now = frame_poll();
+    while (now - last_wait < fields)
+    {
+        xport_timer_wait_frame(now + 1);
+        now = frame_poll();
+    }
+    last_wait = now;
+    return fields;
 }
 
 /* GTEND.EXE 80012B38 */
@@ -505,78 +409,6 @@ void race_frame_wait(void)
     frame_wait(race_frame.interval);
 }
 
-void vblank_insert(FRAME_BUFFERS *frame, VBLANK_NODE *node)
-{
-    VBLANK_NODE *previous = NULL, *next = frame->head;
-    while (next && next->priority <= node->priority)
-    {
-        previous = next;
-        next = next->next;
-    }
-    node->previous = previous;
-    node->next = next;
-    if (previous)
-        previous->next = node;
-    else
-        frame->head = node;
-    if (next)
-        next->previous = node;
-}
-
-void vblank_remove(FRAME_BUFFERS *frame, VBLANK_NODE *node)
-{
-    if (node->previous)
-        node->previous->next = node->next;
-    else
-        frame->head = node->next;
-    if (node->next)
-        node->next->previous = node->previous;
-}
-
-uint32 frame_callbacks_run(FRAME_BUFFERS *frame)
-{
-    VBLANK_NODE *node = frame->head;
-    while (node)
-    {
-        VBLANK_NODE *next = node->next;
-        if (node->invoke)
-            node->invoke();
-        node = next;
-    }
-    ++frame->clock;
-    ++frame->elapsed;
-    return frame->clock;
-}
-
-uint32 arcade_vblank_run(void)
-{
-    FUNCTION_MARKER(0x8003AB08, "GTOS.EXE");
-    return frame_callbacks_run(&arcade_frame);
-}
-
-uint32 boot_vblank_run(void)
-{
-    FUNCTION_MARKER(0x80013204, "SCUS_941.94");
-    return frame_callbacks_run(&boot_frame);
-}
-
-void arcade_frame_vblank(void)
-{
-    FUNCTION_MARKER(0x8002A47C, "GTOS.EXE");
-    frame_counter_tick(&arcade_frame);
-}
-
-void boot_frame_vblank(void)
-{
-    FUNCTION_MARKER(0x80011550, "SCUS_941.94");
-    frame_counter_tick(&boot_frame);
-}
-
-static void frame_remove(VBLANK_NODE *node)
-{
-    arcade_vblank_remove(node);
-}
-
 static void arcade_scene_prepare(void)
 {
     arcade_frame_prepare(0);
@@ -607,9 +439,9 @@ static void boot_frame_submit(void)
     boot_frame_send(1);
 }
 
-static const GT_FRAME_RUN_PROFILE arcade_frame_profile = {&arcade_frame, arcade_frame_vblank, arcade_vblank_insert, frame_remove, arcade_graph_reset, arcade_scene_prepare, arcade_scene_swap, arcade_frame_submit};
+static const GT_FRAME_RUN_PROFILE arcade_frame_profile = {&arcade_frame, arcade_graph_reset, arcade_scene_prepare, arcade_scene_swap, arcade_frame_submit};
 
-static const GT_FRAME_RUN_PROFILE boot_frame_profile = {&boot_frame, boot_frame_vblank, boot_vblank_insert, boot_vblank_remove, boot_graph_reset, boot_frame_prepare, boot_scene_swap, boot_frame_submit};
+static const GT_FRAME_RUN_PROFILE boot_frame_profile = {&boot_frame, boot_graph_reset, boot_frame_prepare, boot_scene_swap, boot_frame_submit};
 
 sint32 arcade_scene_run(FRAME_SCENE *scene)
 {

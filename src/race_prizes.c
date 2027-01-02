@@ -21,7 +21,7 @@ uint32 menu_model_reveal_initialize(void)
 /* GTMAIN.EXE 8001EE20 */
 uint32 garage_award_car(const char *name)
 {
-    uint32 seed = timer_random_next();
+    uint32 seed = frame_random_next();
     sint32 index = car_find(name);
     uint32 variants = resource_pairs_count_get(index);
     uint32 random = random_step(&seed);
@@ -257,10 +257,10 @@ sint32 menu_quick_end_run(RACE_PAGE *selector, uint8 enabled, VERTICAL_MENU *sel
     race_menu.course = course;
     race_effect_target(selector);
     menu_panel_special_bind(&race_pages.begin);
-    music_sector_init();
-    stream_stop_wait(1);
+    race_music_init();
+    gt_xa_stop(&race_stream);
     menu_frame_run();
-    stream_stop_wait(1);
+    gt_xa_stop(&race_stream);
     status = (sint8)race_menu.result;
     printf("---- quick end ( ret = %d ) -----\n", status);
     return (sint8)race_menu.result;
@@ -844,7 +844,6 @@ uint32 reward_panel_run(uint32 mode, sint32 rank, uint32 amount, uint32 balance,
         return 1;
     if (flags & 1)
     {
-        stream_mode_set(128);
         path = environment_value_get("arcade2.file");
         uint8 directory[4096];
         ARCHIVE_TABLE table = panel_archive_open(path, directory, sizeof(directory));
@@ -869,10 +868,10 @@ uint32 reward_panel_run(uint32 mode, sint32 rank, uint32 amount, uint32 balance,
     reward_panel.flags = (uint8)flags;
     race_effect_target(&race_pages.reward);
     menu_panel_special_bind(&race_pages.begin);
-    music_sector_init();
-    stream_stop_wait(1);
+    race_music_init();
+    gt_xa_stop(&race_stream);
     menu_frame_run();
-    return stream_stop_wait(1);
+    return gt_xa_stop(&race_stream);
 }
 
 uint32 event_competitor_complete(sint32 competitor)

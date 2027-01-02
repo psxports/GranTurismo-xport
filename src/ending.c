@@ -4,10 +4,13 @@
 
 #include "arcade_video.h"
 #include "archive.h"
+#include "disc_files.h"
 #include "game_main.h"
 #include "menu_frames.h"
 #include "stream.h"
 #include "frame.h"
+#include "hd.h"
+#include "psx_gpu.h"
 #include "render.h"
 #include "font.h"
 #include "ending.h"
@@ -71,101 +74,19 @@ uint32 ending_font_upload(uint32 page)
     return font_upload_file(&ending_text, page);
 }
 
-uint32 ending_vblank_insert(VBLANK_NODE *node)
-{
-    FUNCTION_MARKER(0x80015E7C, "GTEND.EXE");
-    critical_enter();
-    vblank_insert(&ending_frame, node);
-    return bios_critical_exit_result();
-}
-
-uint32 callback_remove(VBLANK_NODE *node)
-{
-    FUNCTION_MARKER(0x80016368, "GTEND.EXE");
-    critical_enter();
-    vblank_remove(&ending_frame, node);
-    return bios_critical_exit_result();
-}
-
-uint32 ending_pending;
-static uint32 ending_timer_count;
-
-void ending_timer_stop(void)
-{
-    psx_irq_native_mask_exchange((uint16)(psx_irq_native_mask_exchange(0) & ~0x40));
-}
-
-uint32 scene_timer_start(void)
-{
-    FUNCTION_MARKER(0x80010C6C, "GTEND.EXE");
-    SetRCnt(0xF2000002, 0x1838, 0x1000);
-    ResetRCnt(0xF2000002);
-    return StartRCnt(0xF2000002);
-}
-
-uint32 scene_timer_event(void)
-{
-    FUNCTION_MARKER(0x80010C18, "GTEND.EXE");
-    ++ending_timer_count;
-    ordering_submit_buffer(1);
-    ending_timer_stop();
-    SetRCnt(0xF2000002, 0x1838, 0x2000);
-    return 0;
-}
-
-void scene_vblank(void)
-{
-    uint32 pending;
-    FUNCTION_MARKER(0x80010CB0, "GTEND.EXE");
-    pending = ending_pending;
-    ending_frame.ticks += 1;
-    scene_tick(ending_frame.frames, pending);
-}
-
-uint32 scene_tick(uint32 phase, uint32 pending)
-{
-    FUNCTION_MARKER(0x80010CD4, "GTEND.EXE");
-    ending_frame.frames = phase + 1;
-    if (pending)
-    {
-        ending_pending = pending - 1;
-        return scene_timer_start();
-    }
-    return pending - 1;
-}
-
-uint32 frame_callbacks(void)
-{
-    FUNCTION_MARKER(0x800164BC, "GTEND.EXE");
-    return frame_callbacks_run(&ending_frame);
-}
-
-static void ending_vblank(void)
-{
-    frame_callbacks();
-}
+static sint32 ending_hd;
 
 sint32 ending_vblank_init(uint32 mode)
 {
     FUNCTION_MARKER(0x80015E14, "GTEND.EXE");
-    if (ending_frame.registered)
-        return -1;
-    ending_frame.registered = 1;
-    ending_frame.clock = 0;
-    ending_frame.elapsed = 0;
-    ResetGraph(mode);
-    ending_frame.head = NULL;
-    VSyncCallback(ending_vblank);
+    frame_clock_start(&ending_frame, mode);
     return 0;
 }
 
 sint32 ending_vblank_stop(void)
 {
     FUNCTION_MARKER(0x80015FF0, "GTEND.EXE");
-    if (!ending_frame.registered)
-        return -1;
-    ending_frame.registered = 0;
-    VSyncCallback(NULL);
+    frame_clock_stop(&ending_frame);
     return 0;
 }
 
@@ -495,24 +416,18 @@ uint32 ending_main(void)
     FUNCTION_MARKER(0x80010154, "GTEND.EXE");
     ending_file_error = 0;
     menu_mixer = (MENU_MIXER){0};
-    ending_stream = (CD_STREAM){.pending = 4, .phase = 1, .filter = 1, .volume = 32767};
-    ResetCallbackPSX();
-    CdInit();
     voices_initialize();
-    ending_pad_start();
+    pad_system_init();
     ResetGraph(3);
     InitGeom();
     ending_vblank_init(1);
-    ending_frame.audio = (VBLANK_NODE){.invoke = voices_update, .priority = 0xFFFFFFFF};
-    ending_vblank_insert(&ending_frame.audio);
+    ending_frame.audio_tick = voices_update;
     program_status_read(&ending_status);
     if (!ending_status.launch.exec_mode)
         return return_to_menu();
     ending_catalog_load();
     sound_resources_initialize();
-    ending_music_location();
     ending_cd_mix_enable(1);
-    ending_stream.volume = (uint16)0x7FFF;
     ending_run();
     return return_to_menu();
 }
@@ -521,10 +436,8 @@ uint32 return_to_menu(void)
 {
     FUNCTION_MARKER(0x80010250, "GTEND.EXE");
     program_status_upload(&ending_status, ending_frame.clock);
-    ending_controllers_stop();
     voices_shutdown();
     ending_vblank_stop();
-    StopCallback();
     return program_switch(PROGRAM_ARCADE);
 }
 
@@ -532,11 +445,6 @@ void sound_resources_initialize(void)
 {
     FUNCTION_MARKER(0x80010324, "GTEND.EXE");
     ending_instrument_load();
-}
-
-void ending_noop(void)
-{
-    FUNCTION_MARKER(0x80010C10, "GTEND.EXE");
 }
 
 uint32 controller_initialize(void)
@@ -797,7 +705,7 @@ uint32 ending_frames_wait_sixty(void)
     FUNCTION_MARKER(0x80010968, "GTEND.EXE");
     for (frame = 0; frame < 60; ++frame)
     {
-        VSync(0);
+        frame_wait(1);
     }
     return 0;
 }
@@ -805,7 +713,7 @@ uint32 ending_frames_wait_sixty(void)
 uint32 ending_frame_wait_one(void)
 {
     FUNCTION_MARKER(0x800109A0, "GTEND.EXE");
-    return VSync(0);
+    return frame_wait(1);
 }
 
 uint32 ending_clear(void)
@@ -817,24 +725,9 @@ uint32 ending_clear(void)
     {
         PSX_RECT area = {0, 0, 640, 480};
         ClearImage(&area, 0, 0, 0);
-        VSync(0);
+        frame_wait(1);
     }
     return 0;
-}
-
-/* GTEND.EXE 80014140 */
-/* GTMENU.EXE 8004045C */
-/* GTOS.EXE 8002FBE0 */
-/* SCUS_941.94 80012C5C */
-uint32 ending_bcd_decode(uint32 packed)
-{
-    uint32 shift = 32, value = 0;
-    do
-    {
-        shift -= 4;
-        value = value * 10 + (packed >> shift & 15u);
-    } while (shift);
-    return value;
 }
 
 /* GTEND.EXE 8001B4F8 */
@@ -1118,49 +1011,10 @@ void text_command(uint8 flags)
     ending_text.color = ending_text.color & 0xFFFFFF | (flags | 0x64u) << 24;
 }
 
-sint32 music_enabled(void)
-{
-    FUNCTION_MARKER(0x800137EC, "GTEND.EXE");
-    return system_catalog.music_count;
-}
-
-const char *music_path_get(void)
-{
-    FUNCTION_MARKER(0x800137FC, "GTEND.EXE");
-    return ending_setting("music.file");
-}
-
 const char *ending_sound_path_get(void)
 {
     FUNCTION_MARKER(0x80013948, "GTEND.EXE");
     return ending_setting("sound");
-}
-
-void sprite_command(uint8 flags)
-{
-    FUNCTION_MARKER(0x80013CD8, "GTEND.EXE");
-    ending_stream.read_mode = (uint8)(flags ^ 0x68);
-}
-
-void sprite_uv(uint8 u, uint8 v)
-{
-    FUNCTION_MARKER(0x80013CEC, "GTEND.EXE");
-    ending_stream.filter = u;
-    ending_stream.channel = v;
-}
-
-void sprite_tpage(uint16 page)
-{
-    FUNCTION_MARKER(0x80013D04, "GTEND.EXE");
-    ending_stream.repeat = page;
-}
-
-SECTOR_HANDLER ending_sector_exchange(SECTOR_HANDLER handler)
-{
-    FUNCTION_MARKER(0x80013D70, "GTEND.EXE");
-    SECTOR_HANDLER previous = ending_stream.on_sector;
-    ending_stream.on_sector = handler;
-    return previous;
 }
 
 void ordering_initialize(void)
@@ -1184,12 +1038,6 @@ uint32 ending_ordering_reset(sint32 mode)
         return 0;
     }
     return mode < 2 ? 1 : 2;
-}
-
-uint32 ending_bcd_encode(uint32 value)
-{
-    FUNCTION_MARKER(0x80014170, "GTEND.EXE");
-    return race_bcd_encode(value);
 }
 
 uint8 *font_draw_mode(uint8 *ordering)
@@ -1374,40 +1222,6 @@ void ending_sound_sample_upload(uint32 spu_address, const uint8 *source, uint32 
         game_failure("ending samples", size);
 }
 
-void ending_pad_start(void)
-{
-    FUNCTION_MARKER(0x80015DD0, "GTEND.EXE");
-    pad_bus = (PAD_BUS){0};
-    PadInitDirect(pad_bus.live[0], pad_bus.live[1]);
-    xport_input_init();
-    PadStartCom();
-}
-
-uint32 controller_ready(uint32 port)
-{
-    sint32 state;
-
-    port = port ^ port & 4 | (port & 4) << 2;
-    state = PadGetState(port);
-    return state == 0 || state == 2 || state == 6;
-}
-
-void ending_controllers_stop(void)
-{
-    uint32 port;
-    FUNCTION_MARKER(0x80015F8C, "GTEND.EXE");
-    do
-    {
-        VSync(0);
-        for (port = 0; port < 8; ++port)
-        {
-            if (!ending_controller_ready(port))
-                break;
-        }
-    } while (port != 8);
-    PadStopCom();
-}
-
 const char *ending_setting_find(const char *name, uint32 length)
 {
     FUNCTION_MARKER(0x8001E874, "GTEND.EXE");
@@ -1432,16 +1246,12 @@ uint32 ending_run(void)
     ending_tables_bind();
     ending_packets_bind();
     ending_display_init(14);
-    while (ending_cd_init_pending())
-    {
-    }
-    ending_cd_mode_set(0x80);
     render_initialize();
     render_enable(9);
     ending_frame_interval(4);
     render_layers.ending_credits = (ORDERING_LAYER){.priority = 0, .count = 32};
     ending_layer_insert(&render_layers.ending_credits);
-    VSync(0);
+    frame_wait(1);
     ending_display_mask_set(0);
     ending_clear();
     ending_background_set(0, 0, 0, 0);
@@ -1453,68 +1263,51 @@ uint32 ending_run(void)
     return ending_frames_wait_sixty();
 }
 
-static sint32 timer_event(void)
-{
-    return scene_timer_event();
-}
-
 uint32 ending_scene_run(void)
 {
-    VBLANK_NODE node = {.invoke = scene_vblank};
     uint32 result;
-    sint32 event;
     FUNCTION_MARKER(0x80010D0C, "GTEND.EXE");
-
-    ending_frame.frames = 0;
-    ending_frame.ticks = 0;
-    ending_vblank_insert(&node);
-    VSync(0);
+    frame_wait(1);
     display_enable();
-    DrawSyncCallback(ending_noop);
-    SetRCnt(0xF2000002, 0x1838, 0x2000);
-    ResetRCnt(0xF2000002);
-    ending_timer_stop();
-    ending_pending = 0;
-    event = OpenEvent(0xF2000002, 2, 0x1000, timer_event);
-    if (event != -1)
-        EnableEvent(event);
-
-    if ((gpu_display_status_get() & 0x80000000) == 0)
+    HD_CLOCK clock = {0};
+    ending_hd = xport_hd;
+    hd_begin_step(ending_hd);
+    hd_end_step(&ending_frame);
+    result = 0;
+    while (!result)
     {
-        while (!(gpu_display_status_get() & 0x80000000))
+        gpu_frame_begin();
+        sint32 previous = ending_hd;
+        ending_hd = xport_hd;
+        gpu_set_raster(!ending_hd);
+        frame_poll();
+        uint32 steps = hd_clock_steps(&clock, xport_frame(), 2);
+        for (uint32 step = 0; step < steps; ++step)
         {
-            ending_idle();
+            frame_clear(0);
+            ending_input();
+            result = ending_complete();
+            if (result)
+                break;
+            ending_draw();
+            ending_frame_swap(0);
+            hd_begin_step(ending_hd);
+            ordering_submit_buffer(1);
+            hd_end_step(&ending_frame);
+            clock.cursor += clock.advance;
+            if (previous != ending_hd)
+            {
+                clock.cursor = xport_frame();
+                break;
+            }
         }
+        gpu_frame_end();
+        if (!result)
+            hd_present(hd_clock_phase(&clock));
     }
-    while (gpu_display_status_get() & 0x80000000)
-    {
-        ending_idle();
-    }
-
-    ending_frame.ticks = 0;
-    for (;;)
-    {
-        frame_clear(0);
-        ending_input();
-        result = ending_complete();
-        if (result)
-            break;
-        ending_draw();
-        ending_frame_swap(0);
-        ending_pending = 2;
-        while ((sint32)ending_frame.ticks < 2)
-        {
-            ending_idle();
-        }
-        ending_frame.ticks = 0;
-    }
+    gpu_set_raster(1);
 
     DrawSync(0);
-    callback_remove(&node);
-    ending_timer_stop();
-    DisableEvent(event);
-    CloseEvent(event);
-    DrawSyncCallback(NULL);
     return result;
 }
 
@@ -1525,24 +1318,12 @@ void ending_voices_stop_if_enabled(uint32 enabled)
         voices_stop_all();
 }
 
-uint32 ending_controller_ready(uint32 port)
-{
-    FUNCTION_MARKER(0x80015F28, "GTEND.EXE");
-    return controller_ready(port);
-}
-
 SOUND_BANK ending_effects;
 
 void ending_instrument_load(void)
 {
     FUNCTION_MARKER(0x80011F94, "GTEND.EXE");
     sound_bank_load(&ending_effects, ending_sound_path_get(), 0x40000, 0, ending_sound_sample_upload);
-}
-
-sint32 ending_event_open(uint32 event_class, uint32 specification, uint32 mode, PsxEventCallback callback)
-{
-    FUNCTION_MARKER(0x800162E8, "GTEND.EXE");
-    return frame_event_open(event_class, specification, mode, callback);
 }
 
 /* resolve the original music configuration key */
@@ -1579,8 +1360,8 @@ uint32 render_enable(uint8 clip)
     ending_movie.ready = 0;
     ending_movie.display = 0;
     ending_movie.upload = 1;
-    result = VSync(-1);
-    ending_movie.last_vblank = result;
+    result = (uint32)xport_frame();
+    ending_movie.last_frame = result;
     return result;
 }
 
@@ -1614,8 +1395,8 @@ uint32 render_tick(void)
     }
     else if (status != 0 && status != 2)
         game_failure("GTEND movie frame", 9);
-    result = VSync(-1);
-    ending_movie.last_vblank = result;
+    result = (uint32)xport_frame();
+    ending_movie.last_frame = result;
     return result;
 }
 
@@ -1630,9 +1411,4 @@ uint32 render_wait(void)
 {
     xport_fmv_close();
     return 0;
-}
-
-uint32 reject_movie_cd_callback(uint32 callback)
-{
-    game_failure("GTEND retired movie CD callback", callback);
 }

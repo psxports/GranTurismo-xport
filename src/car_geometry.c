@@ -1,6 +1,7 @@
 #include <string.h>
 
 #include "game_state.h"
+#include "hd.h"
 #include "game_services.h"
 #include "psx_gte.h"
 
@@ -128,6 +129,7 @@ sint32 model_transform_draw(const CAR_GEOMETRY *bundle, uint32 mode)
     distance = ax + ((sint32)ay >> 1) + ((sint32)az >> 2);
     extent = geometry_workspace.view.scale_squared << 4;
     const uint32 position[3] = {x, y, z};
+    sint32 preview = hd_preview_capture(bundle);
     selected = race_model_range_index(bundle->distance, 3, position, extent);
     if (selected == 0xFFFFFFFF)
         return -1;
@@ -194,6 +196,13 @@ sint32 model_transform_draw(const CAR_GEOMETRY *bundle, uint32 mode)
         gte_ctc2(geometry_workspace.reflection_y, 14);
         rotation_load(&geometry_workspace.reflection, 8);
     }
+    if (preview)
+    {
+        hd_preview_light();
+        return selected;
+    }
+    if (hd_course_active())
+        return selected;
     rotation_load(&geometry_workspace.transform, 0);
     geometry_workspace.draw_cursor = race_frame.cursor;
     if (bits >> 16 & 63)
@@ -381,6 +390,7 @@ void model_bundle_relocate(CAR_GEOMETRY *bundle, uint32 size, uint32 page)
 {
     if (size < 88 || size > sizeof(bundle->file) || size % 4 || memcmp(bundle->file, "@(#)GT-CAR", 11) || (uint16)bundle->file[15] != 3)
         game_failure("car geometry", size);
+    hd_preview_invalidate(bundle);
     memcpy(bundle->wheel, bundle->file + 4, 32);
     memcpy(bundle->axle, bundle->file + 12, 8);
     uint32 *cursor = bundle->file + 22;
@@ -539,7 +549,7 @@ uint32 model_wheel_draw(sint32 radius, uint32 detail)
     return wheel_faces_draw(&race_frame, detail);
 }
 
-static const uint32 wheel_faces[][8] = {
+const uint32 wheel_faces[][8] = {
     {0x00001050, 0x3805F800, 0x00000000, 0x381AF800, 0xF4770B89, 0x2A0CF800, 0xF9C20F12, 0x3007F800},
     {0xF4770B89, 0x2A0CF800, 0x00000000, 0x381AF800, 0xEFB00000, 0x231AF800, 0xF0EE063E, 0x2512F800},
     {0xEFB00000, 0x231AF800, 0x00000000, 0x381AF800, 0xF477F477, 0x2A28F800, 0xF0EEF9C2, 0x2522F800},

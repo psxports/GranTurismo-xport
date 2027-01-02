@@ -5,6 +5,7 @@
 #include "game_services.h"
 #include "game_state.h"
 #include "race_program.h"
+#include "hd.h"
 #include "archive.h"
 #include "car_catalog.h"
 #include "game_main.h"
@@ -24,28 +25,13 @@ uint32 race_program_run(void)
 /* GTMAIN.EXE 80019F10 */
 uint32 race_program_initialize(void)
 {
-    ResetCallbackPSX();
-    cd_init();
     race_sound_init();
-    /* Native startup does not install or patch the guest BIOS card driver */
-    pad_init();
+    pad_system_init();
     ResetGraph(3);
     InitGeom();
     frame_init(1);
-    frame_events_init();
-    {
-        PsxTimerState timers;
-        psx_root_counter_poll();
-        psx_timers_export(&timers);
-        timers.target[2] = 0xFFFF;
-        if (!psx_timers_import(&timers))
-        {
-            game_failure("native timer 2 target", 0x1F801128);
-        }
-    }
     program_status_read(&race_status);
-    race_frame.audio = (VBLANK_NODE){.invoke = race_audio_tick, .priority = 0xFFFFFFFF};
-    frame_callback_insert(&race_frame.audio);
+    race_frame.audio_tick = race_audio_tick;
     sequences_initialize();
     voice_rate_set(60);
     sequence_rate_set(60);
@@ -71,7 +57,6 @@ void race_run(void)
     race_menu = (RACE_MENU){0};
     license_panel = (LICENSE_PANEL){0};
     reward_panel = (REWARD_PANEL){0};
-    disc_mount();
     runtime_environment_reset();
     race_program_start();
 }
@@ -201,20 +186,8 @@ uint32 race_shutdown(void)
         race_sound_car_stop(&car_audio[i]);
     }
     program_status_upload(&race_status, race_frame.clock);
-    for (i = 0; i < 8; ++i)
-    {
-        sint32 handle = race_frame.card_handles[i];
-        DisableEvent(handle);
-        CloseEvent(handle);
-    }
-    /* Guest CD and card kernel teardown is unnecessary for native host services */
     sound_shutdown();
-    if (race_frame.registered)
-    {
-        race_frame.registered = 0;
-        VSyncCallback(NULL);
-    }
-    StopCallback();
+    frame_shutdown();
     return 0;
 }
 
@@ -383,6 +356,7 @@ sint32 race_track_load(uint32 track)
     resource = course_file_environment();
     ARCHIVE_TABLE table = archive_open(resource, directory, sizeof(directory));
     TEXTURE_SET textures = texture_records_load(resource, &table, track * 2);
+    hd_course_textures(&textures);
     if (textures.entries)
         temp_release(textures.entries);
     uint32 index = track * 2 + 1;

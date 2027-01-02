@@ -27,44 +27,11 @@
 
 GAME_STATUS arcade_status;
 
-static void arcade_vblank(void)
-{
-    arcade_vblank_run();
-}
-
 sint32 arcade_vblank_init(uint32 mode)
 {
     FUNCTION_MARKER(0x8003A6F0, "GTOS.EXE");
-    if (arcade_frame.registered)
-        return -1;
-    arcade_frame.registered = 1;
-    arcade_frame.clock = 0;
-    arcade_frame.elapsed = 0;
-    ResetGraph(mode);
-    arcade_frame.head = NULL;
-    VSyncCallback(arcade_vblank);
+    frame_clock_start(&arcade_frame, mode);
     return 0;
-}
-
-uint32 arcade_events_start(void)
-{
-    FUNCTION_MARKER(0x8003A874, "GTOS.EXE");
-    static const PsxEventCallback callbacks[8] = {arcade_card_hardware_complete, arcade_card_hardware_error, arcade_card_hardware_timeout, arcade_card_hardware_new, arcade_card_software_complete, arcade_card_software_error, arcade_card_software_timeout, arcade_card_software_new};
-    static const uint16 signals[4] = {4, 0x8000, 0x100, 0x2000};
-    for (uint32 i = 0; i < 8; ++i)
-    {
-        uint32 event_class = i < 4 ? 0xF0000011 : 0xF4000001;
-        arcade_frame.card_handles[i] = arcade_event_open(event_class, signals[i & 3], 0x1000, callbacks[i]);
-    }
-    return 16;
-}
-
-void arcade_vblank_insert(VBLANK_NODE *node)
-{
-    FUNCTION_MARKER(0x8003A8F8, "GTOS.EXE");
-    critical_enter();
-    vblank_insert(&arcade_frame, node);
-    critical_exit();
 }
 
 const ARCADE_TRACK *arcade_track(uint32 mode, uint32 index)
@@ -120,48 +87,24 @@ uint32 arcade_mode_music_poll(void)
     FUNCTION_MARKER(0x80019AB4, "GTOS.EXE");
     if ((sint8)arcade_selection.mode_resource != 1)
         return 1;
-    result = arcade_music_stop_state();
+    result = gt_xa_active(&arcade_stream);
     if (result)
         return result;
     arcade_music_restart();
     return printf("restart xa\n");
 }
 
-/* previews use prepared videos and only need the original base sector */
-sint32 arcade_video_location(void)
-{
-    const DISC_FILE *stream = disc_find_path("stream.dat");
-    if (!stream)
-    {
-        game_failure("stream.dat location", 0);
-    }
-    arcade_file_error = 0;
-    arcade_selection.video_sector = stream->sector;
-    return stream->sector;
-}
-
 /* native music metadata uses the existing configuration resolver */
 uint32 arcade_music_location(void)
 {
-    const char *path;
-    uint32 sector;
     spu_control_bit(1);
-    if (!system_catalog.music_count)
+    if (system_catalog.music_count)
     {
-        return 0;
+        arcade_stream.file = data_lookup(arcade_setting("music.file"), &arcade_file_error);
+        if (!arcade_stream.file)
+            game_failure("arcade music file", arcade_file_error);
     }
-    path = arcade_setting("music.file");
-    if (!path)
-    {
-        arcade_file_error = 2;
-    }
-    if (!path || file_location(path, &sector))
-    {
-        game_failure("music.file", 0x80029D78);
-        abort();
-    }
-    arcade_stream.music_sector = sector;
-    return sector;
+    return system_catalog.music_count;
 }
 
 /* keep the existing native bootstrap interface */
@@ -176,7 +119,6 @@ void arcade_resources_init(void)
     arcade_controls_initialize(&arcade_status.profile.options.controls[0]);
     arcade_controls_initialize(&arcade_status.profile.options.controls[1]);
     arcade_catalog_load();
-    arcade_video_location();
 }
 
 ARCADE_LISTS arcade_lists;
@@ -384,7 +326,7 @@ uint32 title_run(void)
         arcade_frame_interval(1);
         render_layers.arcade_title = (ORDERING_LAYER){.priority = 0, .count = 32};
         arcade_layer_insert(&render_layers.arcade_title);
-        VSync(0);
+        frame_wait(1);
         arcade_display_mask_set(0);
         title_menu.pixels = malloc(8 * sizeof(*title_menu.pixels));
         if (!title_menu.pixels)
@@ -673,13 +615,13 @@ sint32 arcade_read_part(sint32 index, uint8 *destination)
         if (!file)
             return -1;
         ARCHIVE_SECTION entry = archive_section(&arcade_selection.directory, index);
-        offset = entry.offset & 0xFFFFF800;
+        offset = entry.offset;
         bytes = entry.compressed_size + 3 & ~3;
         if (offset > LONG_MAX || fseek(file, offset, SEEK_SET))
             error = 1;
         else
         {
-            if (bytes > 16384 || entry.offset & 2047)
+            if (bytes > 16384)
                 game_failure("arcade packed car extent", index);
             received = xport_fread(destination, 1, bytes, file);
             memset(destination + bytes, 0, 4);
@@ -687,18 +629,14 @@ sint32 arcade_read_part(sint32 index, uint8 *destination)
                 error = 1;
         }
         fclose(file);
-        /* Native file completion replaces guest CD command execution */
-        arcade_stream.pending = (uint8)error;
-        arcade_stream.state = (uint8)0;
+        arcade_selection.read_error = (uint8)error;
         arcade_selection.read_state = 2;
         return 2;
     }
     if (state == 2)
     {
-        if (arcade_stream.state)
-            return 3;
         arcade_selection.read_state = 3;
-        if (arcade_stream.pending)
+        if (arcade_selection.read_error)
         {
             arcade_selection.read_state = 1;
             return 1;
@@ -1017,9 +955,9 @@ sint32 arcade_mode_run(void)
     arcade_bank_load();
     arcade_assets_load();
     arcade_music_location();
-    arcade_cd_stop_wait(1);
+    gt_xa_stop(&arcade_stream);
     arcade_selection_scene_run();
-    arcade_cd_stop_wait(1);
+    gt_xa_stop(&arcade_stream);
     printf("stoped music\n");
     command = (sint8)arcade_selection.command;
     if (command == 1)
@@ -1101,7 +1039,7 @@ void arcade_title_loop(void)
     if (arcade_status.language == 6)
     {
         arcade_display_init(1);
-        VSync(0);
+        frame_wait(1);
         arcade_display_mask_set(0);
         arcade_buffers_apply();
         arcade_status.language = 0;
@@ -1151,22 +1089,16 @@ void arcade_title_loop(void)
 
 static uint32 arcade_main(void)
 {
-    /* Resume native callbacks disabled by GTMAIN shutdown */
-    ResetCallbackPSX();
-    if (!CdInit())
-        game_failure("arcade CD initialization", 0);
     arcade_sound_init();
-    /* Guest BIOS card driver setup is skipped for the native build */
-    arcade_pad_start();
+    pad_system_init();
+    arcade_options = (ARCADE_OPTIONS){.calibration = 3};
     if (ResetGraph(0) < 0)
         game_failure("arcade graphics startup", 0x80046210);
     mdec_reset(0);
     InitGeom();
     arcade_vblank_init(1);
-    arcade_events_start();
     program_status_read(&arcade_status);
-    arcade_frame.audio = (VBLANK_NODE){.invoke = arcade_sound_tick, .priority = 0xFFFFFFFF};
-    arcade_vblank_insert(&arcade_frame.audio);
+    arcade_frame.audio_tick = arcade_sound_tick;
     sequences_initialize();
     voice_rate_set(60);
     sequence_rate_set(60);
@@ -1191,12 +1123,9 @@ static uint32 arcade_main(void)
 sint32 arcade_shutdown(void)
 {
     FUNCTION_MARKER(0x80010408, "GTOS.EXE");
-    arcade_events_close();
-    bios_card_stop();
-    arcade_controllers_stop();
     arcade_voices_shutdown();
     arcade_vblank_stop();
-    return StopCallback();
+    return 0;
 }
 
 uint32 arcade_program_exit(uint32 mode)

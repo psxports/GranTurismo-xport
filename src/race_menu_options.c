@@ -375,7 +375,7 @@ uint32 menu_asset_release(void)
 {
     FUNCTION_MARKER(0x8003A2DC, "GTMAIN.EXE");
     menu_effects.asset_active = 0;
-    return stream_stop_wait(1);
+    return gt_xa_stop(&race_stream);
 }
 
 uint32 menu_event_results_tick(void)
@@ -553,7 +553,7 @@ uint32 text_character_encode(uint16 character)
 
 uint32 playlist_shuffle(uint8 *output, sint32 count)
 {
-    uint32 seed = timer_random_next();
+    uint32 seed = frame_random_next();
     uint32 result = seed, candidate, index = 0, previous;
 
     if (count > 0)

@@ -3,6 +3,7 @@
 
 #include "game_services.h"
 #include "game_state.h"
+#include "hd.h"
 
 /* GTMAIN.EXE 800245A0 */
 void course_mesh_relocate(COURSE_READER *reader, COURSE_MESH *mesh)
@@ -47,6 +48,7 @@ const void *course_take(COURSE_READER *reader, uint32 count, uint32 stride)
 
 void course_release(void)
 {
+    hd_course_release();
     free(course_track.data);
     memset(&course_track, 0, sizeof(course_track));
     race_session.camera_interval = 0;

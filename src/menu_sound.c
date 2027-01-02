@@ -187,8 +187,8 @@ uint32 music_fade_in(sint32 milliseconds)
 uint32 sound_tick_register(void)
 {
     FUNCTION_MARKER(0x80011FDC, "GTMENU.EXE");
-    menu_frame.audio = (VBLANK_NODE){.invoke = sound_tick, .priority = 0xFFFFFFFF};
-    return menu_vblank_insert(&menu_frame.audio);
+    menu_frame.audio_tick = sound_tick;
+    return 0;
 }
 
 void sound_tick(void)

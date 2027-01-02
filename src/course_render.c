@@ -1,6 +1,7 @@
 #include <string.h>
 
 #include "game_state.h"
+#include "hd.h"
 #include "psx_gte.h"
 #include "game_services.h"
 
@@ -39,6 +40,11 @@ void course_segment_draw(const COURSE_SEGMENT *segment, uint32 mode)
     const COURSE_MESH *mesh = &segment->meshes[mode != 0];
     const COURSE_VERTEX *vertices = mesh->vertices;
     course_segment_transform(segment);
+    if (hd_course_active())
+    {
+        model_radial_draw(mesh->primitives[9], mesh->counts[9]);
+        return;
+    }
     for (uint32 group = 0; group < 8; ++group)
     {
         uint32 count = mesh->counts[group];
@@ -375,11 +381,14 @@ void course_objects_draw(const COURSE_OBJECT_LIST *objects)
         gte_ctc2(word1, 3);
         gte_ctc2(word0, 4);
         const COURSE_MESH *mesh = &model->mesh;
-        if (bits >> 16 & 63)
-            model_depth_cued_clipped_draw(mesh);
-        else
-            model_depth_cued_draw(mesh);
-        model_sprites_draw(mesh->primitives[8], mesh->counts[8]);
+        if (!hd_course_active() || geometry_workspace.reverse_facing)
+        {
+            if (bits >> 16 & 63)
+                model_depth_cued_clipped_draw(mesh);
+            else
+                model_depth_cued_draw(mesh);
+            model_sprites_draw(mesh->primitives[8], mesh->counts[8]);
+        }
         model_radial_effect_draw(mesh->primitives[9], mesh->counts[9]);
     }
 }
@@ -891,7 +900,10 @@ uint32 course_scene_draw(uint8 *ordering_base, uint32 mode)
     }
     for (index = 0; index < counts[1]; ++index)
     {
-        course_clipped_draw(buckets[1][index], mode);
+        if (hd_course_active())
+            course_segment_draw(buckets[1][index], mode);
+        else
+            course_clipped_draw(buckets[1][index], mode);
     }
     for (index = 0; index < counts[0]; ++index)
     {
@@ -922,6 +934,8 @@ static void radial_draw(const uint32 *records, uint32 count, uint32 scenery)
         return;
     uint32 rotation[3];
     psx_gte_snapshot(&initial);
+    // preserve the full 16.16 offsets while projecting lamp halos
+    uint32 ofx = xport_gte_read_control(24), ofy = xport_gte_read_control(25);
     memcpy(rotation, &initial.rotation, sizeof(rotation));
     scene_ctc(19, geometry_workspace.eye.xy);
     scene_ctc(20, geometry_workspace.eye.z);
@@ -1142,8 +1156,8 @@ static void radial_draw(const uint32 *records, uint32 count, uint32 scenery)
         packet = second_packet + 168;
         scene_ctc(27, 2048);
         scene_ctc(26, (sint16)initial.h);
-        scene_ctc(24, initial.ofx);
-        scene_ctc(25, initial.ofy);
+        scene_ctc(24, ofx);
+        scene_ctc(25, ofy);
         for (axis = 0; axis < 3; ++axis)
         {
             scene_ctc(5 + axis, initial.translation[axis]);

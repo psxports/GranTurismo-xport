@@ -27,7 +27,6 @@ uint32 pit_menu_textures_load(void)
     uint32 texture_x;
     sint32 texture_y;
     FUNCTION_MARKER(0x80039CA8, "GTMAIN.EXE");
-    stream_mode_set(128);
     path = environment_value_get("pitmenu.file");
     uint8 *archive = malloc(42168);
     if (!archive || !sections_read_retry(path, archive, 42168))
@@ -134,10 +133,10 @@ sint32 pit_menu_run(sint32 state)
     race_effect_target(state == 2 ? &race_pages.settings : &race_pages.pit);
     menu_panel_special_bind(&race_pages.begin);
     pit_menu_textures_load();
-    music_sector_init();
-    stream_stop_wait(1);
+    race_music_init();
+    gt_xa_stop(&race_stream);
     menu_frame_run();
-    stream_stop_wait(1);
+    gt_xa_stop(&race_stream);
     result = (sint8)parts_menu.result;
     printf("pit out stat = %d\n", result);
     return (sint8)parts_menu.result;

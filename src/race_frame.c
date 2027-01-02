@@ -7,6 +7,7 @@
 #include "game_runtime.h"
 #include "psx_gpu.h"
 #include "frame_run.h"
+#include "hd.h"
 #include "frame.h"
 #include "menu_frames.h"
 
@@ -34,12 +35,17 @@ FRAME_SCENE *race_frame_draw(void)
     }
     else if (mode == 1)
     {
+        ordering_select(&race_frame.ordering, 0, 0);
+        race_packet_buffer_select(0);
         race_session.view_camera = &race_session.cameras[1];
         race_view_draw(1);
+        // emit the shared menu once and submit it after both views
+        race_ordering_clear(1);
         race_overlay_draw(1);
+        ordering_select(&race_frame.ordering, 0, 0);
         DrawSync(0);
         race_ordering_submit(0);
-        race_ordering_clear(1);
+        ordering_select(&race_frame.ordering, 1, 0);
         race_packet_buffer_select(1);
         race_session.view_camera = &race_session.cameras[0];
         race_view_draw(2);
@@ -153,13 +159,7 @@ static void frame_wait_missing(void)
 /* GTMAIN.EXE 8006A21C */
 uint8 *resource_read_retry(const char *path, uint8 *buffer, uint32 capacity, uint32 decoded_bytes)
 {
-    for (;;)
-    {
-        uint8 *result = cd_file_load(path, buffer, capacity, capacity, decoded_bytes);
-        if (result || race_file_error == 12)
-            return result;
-        cd_file_retry_hook();
-    }
+    return data_file_load(path, buffer, capacity, capacity, decoded_bytes);
 }
 
 /* GTMAIN.EXE 80078914 */
@@ -191,18 +191,19 @@ uint32 race_ordering_clear(uint32 index)
     return ordering_clear(&race_frame.ordering, index, 0x80070240);
 }
 
+static uint32 ordering_tail[2][5] = {
+    {0x04000000, 0x80000000, 0, 0, 2},
+    {0x04FFFFFF, 0,          0, 0, 0},
+};
+
 uint32 ordering_clear(ORDERING_TABLE *table, uint32 index, uint32 owner)
 {
-    static uint32 tail[2][5] = {
-        {0x04000000, 0x80000000, 0, 0, 2},
-        {0x04FFFFFF, 0,          0, 0, 0},
-    };
-    if (index >= 2 || !table->capacity || table->capacity > 0x80000 || !gpu_register_packet_range(tail, sizeof(tail)))
+    if (index >= 2 || !table->capacity || table->capacity > 0x80000 || !gpu_register_packet_range(ordering_tail, sizeof(ordering_tail)))
         game_failure("ordering table extent", owner);
     uint32 *words = (uint32 *)table->base[index];
     ClearOTagR(words, table->capacity);
-    ((P_TAG *)tail[0])->addr = gpu_packet_link((uintptr)tail[1]);
-    ((P_TAG *)words)->addr = gpu_packet_link((uintptr)tail[0]);
+    ((P_TAG *)ordering_tail[0])->addr = gpu_packet_link((uintptr)ordering_tail[1]);
+    ((P_TAG *)words)->addr = gpu_packet_link((uintptr)ordering_tail[0]);
     return ordering_select(table, index, gpu_packet_link((uintptr)words));
 }
 
@@ -221,10 +222,112 @@ uint32 frame_tables_clear(sint32 selection)
     return selection == 2 ? 0 : selection < 2 ? 1 : 2;
 }
 
+static struct
+{
+    GpuRenderList *lists[4];
+    uint32 count;
+    sint32 race, recording;
+    const uint32 *swaps[ROSTER_CAPACITY * 2];
+    uint32 tiles[ROSTER_CAPACITY], brakes;
+} frozen;
+
+void race_pause_release(void)
+{
+    for (uint32 i = 0; i < 4; ++i)
+    {
+        if (frozen.lists[i])
+            gpu_render_list_free(frozen.lists[i]);
+    }
+    memset(&frozen, 0, sizeof(frozen));
+}
+
+void race_palette_swap(const uint8 *packet, uint32 tile, sint32 restore)
+{
+    if (!frozen.race || !race_session.paused || !gpu_get_raster())
+        return;
+    if (frozen.brakes >= ROSTER_CAPACITY)
+        game_failure("paused brake count", frozen.brakes);
+    frozen.swaps[2 * frozen.brakes + restore] = (const uint32 *)packet;
+    frozen.tiles[frozen.brakes] = tile + 194;
+    frozen.brakes += restore;
+}
+
+static void race_end_capture(void)
+{
+    if (!frozen.recording)
+        return;
+    GpuRenderList *list = frozen.lists[frozen.count++];
+    if (!gpu_render_list_end(list) || !gpu_render_list_replay(list))
+        game_failure("paused ordering completion", frozen.count);
+    for (uint32 i = 0; i < frozen.brakes; ++i)
+    {
+        for (uint32 j = 0; j < 2; ++j)
+        {
+            uint32 tile = frozen.tiles[i] + j;
+            if (!gpu_render_list_preserve_texture(list, (tile & 63) * 16, (tile >> 6) & ~15u))
+                game_failure("paused palette", tile);
+        }
+    }
+    frozen.recording = 0;
+}
+
+static void race_capture_tag(void *context, const uint32 *tag)
+{
+    if (tag == ordering_tail[0] || tag == ordering_tail[1])
+    {
+        race_end_capture();
+        return;
+    }
+    // the two swaps bracket the world and must execute only on the original submission
+    for (uint32 i = 0; i < frozen.brakes * 2; ++i)
+    {
+        if (tag == frozen.swaps[i])
+        {
+            race_end_capture();
+            return;
+        }
+    }
+    if (frozen.recording || !(*tag >> 24))
+        return;
+    if (frozen.count >= 4)
+        game_failure("paused views", frozen.count);
+    GpuRenderList **slot = frozen.lists + frozen.count;
+    if (!*slot)
+        *slot = gpu_render_list_create();
+    if (!gpu_render_list_suspend(*slot))
+        game_failure("paused ordering capture", frozen.count);
+    frozen.recording = 1;
+}
+
+static void race_redraw(void)
+{
+    for (uint32 i = 0; i < frozen.count; ++i)
+    {
+        if (!gpu_render_list_replay(frozen.lists[i]))
+            game_failure("paused ordering replay", i);
+    }
+}
+
 /* GTMAIN.EXE 800702F8 */
 void race_ordering_submit(uint32 index)
 {
+    sint32 paused = frozen.race && race_session.paused;
+    sint32 capture = paused && gpu_get_raster();
+    // pause can start after ordering_clear, skip the VRAM self-copy on this submission
+    uint32 tail = ordering_tail[0][0];
+    if (paused)
+        ordering_tail[0][0] &= 0x00FFFFFFu;
+    if (capture)
+        gpu_set_linked_tag_observer(race_capture_tag, NULL);
     DrawOTag((uint32 *)race_ordering_end(index));
+    if (paused)
+        ordering_tail[0][0] = tail;
+    if (capture)
+    {
+        gpu_set_linked_tag_observer(NULL, NULL);
+        race_end_capture();
+        frozen.brakes = 0;
+    }
 }
 
 /* GTMAIN.EXE 80078B60 */
@@ -290,48 +393,80 @@ static void main_frame_submit(void)
     race_frame_submit(1);
 }
 
-static const GT_FRAME_RUN_PROFILE main_frame_profile = {&race_frame, frame_vblank, frame_callback_insert, frame_callback_remove, main_frame_begin, main_frame_prepare, main_frame_swap, main_frame_submit};
+static const GT_FRAME_RUN_PROFILE main_frame_profile = {&race_frame, main_frame_begin, main_frame_prepare, main_frame_swap, main_frame_submit};
 
 sint32 frame_profile_run(FRAME_SCENE *scene, const GT_FRAME_RUN_PROFILE *profile)
 {
     FRAME_BUFFERS *buffers = profile->buffers;
-    VBLANK_NODE node = {.invoke = profile->vblank};
     sint32 result;
     buffers->scene = scene;
-    buffers->frames = 0;
-    buffers->ticks = 0;
-    profile->insert(&node);
-    VSync(0);
+    HD_CLOCK clock = {0};
+    sint32 previous_mode = xport_hd;
+    frozen.race = scene->after_swap == race_frame_finish;
     profile->begin();
     for (;;)
     {
-        if (scene->before_prepare)
-            scene->before_prepare();
-        if (!scene->manual_submit)
-            profile->prepare();
-        result = scene->step();
+        gpu_frame_begin();
+        uint32 steps = hd_clock_steps(&clock, frame_poll(), buffers->interval);
+        sint32 active = xport_hd;
+        result = 0;
+        if (!steps && frozen.count)
+            race_redraw();
+        for (uint32 step = 0; step < steps; ++step)
+        {
+            frozen.count = 0;
+            uint8 paused = race_session.paused;
+            hd_begin_step(active);
+            if (scene->before_prepare)
+                scene->before_prepare();
+            if (!scene->manual_submit)
+                profile->prepare();
+            result = scene->step();
+            if (result)
+            {
+                hd_end_step(buffers);
+                break;
+            }
+            if (!scene->reset_graph)
+                DrawSync(0);
+            if (scene->reset_graph)
+                ResetGraph(1);
+            if (scene->before_swap)
+                scene->before_swap();
+            profile->swap();
+            if (scene->after_swap)
+                scene->after_swap();
+            if (!scene->manual_submit)
+                profile->submit();
+            hd_end_step(buffers);
+            clock.cursor += clock.advance;
+            if (previous_mode != active || (frozen.race && paused != race_session.paused))
+            {
+                previous_mode = active;
+                clock.cursor = xport_frame();
+                break;
+            }
+            if (buffers->interval && buffers->interval != clock.fields)
+                break;
+        }
+        gpu_frame_end();
         if (result)
             break;
-        if (!scene->reset_graph)
-            DrawSync(0);
-        sint32 required = buffers->interval;
-        while ((sint32)buffers->ticks < required)
-        {
-            VSync(-1);
-        }
-        buffers->ticks = 0;
-        if (scene->reset_graph)
-            ResetGraph(1);
-        if (scene->before_swap)
-            scene->before_swap();
-        profile->swap();
-        if (scene->after_swap)
-            scene->after_swap();
-        if (!scene->manual_submit)
-            profile->submit();
+        // present the completed race page even on the first frame after HD
+        sint32 show_draw = frozen.race && gpu_get_raster();
+        if (show_draw)
+            frame_display_apply(1);
+        hd_present(hd_clock_phase(&clock));
+        if (show_draw)
+            frame_display_apply(0);
+    }
+    gpu_set_raster(1);
+    if (frozen.race)
+    {
+        race_pause_release();
+        hd_course_release();
     }
     DrawSync(0);
-    profile->remove(&node);
     buffers->scene = NULL;
     return result;
 }
@@ -396,7 +531,15 @@ static sint32 loading_step(void)
     race_loading_tick();
     sint32 result = race_loading_done();
     if (!result)
+    {
+#if 0
+        // legacy loading caption before the opening movie
         race_loading_draw();
+#else
+        if (race_status.initialized)
+            race_loading_draw();
+#endif
+    }
     return result;
 }
 
@@ -410,59 +553,19 @@ sint32 race_loading_screen(void)
     race_display_mode_init(1);
     frame_enabled(1);
     race_background_draw(1, 0, 0, 0);
-    VSync(0);
+    frame_wait(1);
     race_display_mask_set(0);
-    VSync(0);
+    frame_wait(1);
     race_frame_reset(5);
     loading_frames = 4;
     return frame_run(&scene);
 }
 
-/* GTMAIN.EXE 8007B650 */
-static uint32 race_vblank(void)
-{
-    return frame_callbacks_run(&race_frame);
-}
-
-/* Native VSync callbacks have a void ABI */
-static void race_vblank_callback(void)
-{
-    race_vblank();
-}
-
 /* GTMAIN.EXE 8007A400 */
 sint32 frame_init(uint32 mode)
 {
-    if (race_frame.registered)
-        return -1;
-    race_frame.registered = 1;
-    race_frame.clock = 0;
-    race_frame.elapsed = 0;
-    ResetGraph(mode);
-    race_frame.head = NULL;
-    VSyncCallback(race_vblank_callback);
+    frame_clock_start(&race_frame, mode);
     return 0;
-}
-
-/* GTMAIN.EXE 8007A584 */
-uint32 frame_events_init(void)
-{
-    static const PsxEventCallback callbacks[8] = {race_card_hardware_complete, race_card_hardware_error, race_card_hardware_timeout, race_card_hardware_new, race_card_software_complete, race_card_software_error, race_card_software_timeout, race_card_software_new};
-    static const uint16 signals[4] = {4, 0x8000, 0x100, 0x2000};
-    for (uint32 i = 0; i < 8; ++i)
-    {
-        uint32 event_class = i < 4 ? 0xF0000011 : 0xF4000001;
-        race_frame.card_handles[i] = race_frame_event_open(event_class, signals[i & 3], 0x1000, callbacks[i]);
-    }
-    return 16;
-}
-
-/* GTMAIN.EXE 8007A608 */
-void frame_callback_insert(VBLANK_NODE *node)
-{
-    EnterCriticalSectionPSX();
-    vblank_insert(&race_frame, node);
-    ExitCriticalSection();
 }
 
 uint32 display_init(uint32 flags)
@@ -485,10 +588,10 @@ uint32 initial_frame(void)
     display_init(1);
     race_frame.interval = 1;
     frame_background_draw(&race_frame, 1, 0, 0, 0);
-    VSync(0);
+    frame_wait(1);
     race_frame.visible = 0;
     SetDispMask(0);
-    VSync(0);
+    frame_wait(1);
     font_init(5);
     loading_frames = 4;
     return frame_engine();
@@ -520,20 +623,6 @@ static void initial_text_draw(void)
     race_frame.cursor = packet;
 }
 
-void frame_counter_tick(FRAME_BUFFERS *buffers)
-{
-    ++buffers->ticks;
-    ++buffers->frames;
-    runtime_noop();
-}
-
-/* GTMAIN.EXE 8006F124 */
-void frame_vblank(void)
-{
-    FUNCTION_MARKER(0x8006F124, "GTMAIN.EXE");
-    frame_counter_tick(&race_frame);
-}
-
 static void frame_environments(void)
 {
     uint32 display = race_frame.display;
@@ -549,47 +638,37 @@ static void frame_buffers(void)
     packet_buffer_select(&race_frame, index);
 }
 
-uint32 frame_engine(void)
+static void initial_begin(void)
 {
-    uint32 result;
-    race_frame.frames = 0;
-    race_frame.ticks = 0;
-    VBLANK_NODE node = {.invoke = frame_vblank};
-    frame_callback_insert(&node);
-    VSync(0);
     DrawSync(1);
     frame_environments();
-    for (;;)
-    {
-        frame_buffers();
-        race_loading_tick();
-        result = race_loading_done();
-        if (result)
-            break;
+}
+
+static sint32 initial_step(void)
+{
+    race_loading_tick();
+    sint32 result = race_loading_done();
+    if (!result)
         initial_text_draw();
-        DrawSync(0);
-        while ((sint32)race_frame.ticks < (sint32)race_frame.interval)
-        {
-            VSync(0);
-        }
-        race_frame.ticks = 0;
-        {
-            uint32 index = race_frame.display;
-            race_frame.display = race_frame.draw;
-            race_frame.draw = index;
-        }
-        frame_environments();
-        if (!race_frame.visible)
-        {
-            race_frame.visible = 1;
-            SetDispMask(1);
-        }
-        {
-            uint32 index = race_frame.draw;
-            DrawOTag((uint32 *)race_ordering_end(index));
-        }
-    }
-    DrawSync(0);
-    vblank_remove(&race_frame, &node);
     return result;
+}
+
+static void initial_swap(void)
+{
+    uint32 index = race_frame.display;
+    race_frame.display = race_frame.draw;
+    race_frame.draw = index;
+    frame_environments();
+    if (!race_frame.visible)
+    {
+        race_frame.visible = 1;
+        SetDispMask(1);
+    }
+}
+
+uint32 frame_engine(void)
+{
+    static const GT_FRAME_RUN_PROFILE profile = {&race_frame, initial_begin, frame_buffers, initial_swap, main_frame_submit};
+    FRAME_SCENE scene = {.step = initial_step};
+    return frame_profile_run(&scene, &profile);
 }

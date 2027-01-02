@@ -333,55 +333,24 @@ uint32 boot_tables_bind(void)
     return boot_tables_clear(2);
 }
 
-static void boot_vblank_callback(void)
-{
-    boot_vblank_run();
-}
-
 sint32 boot_vblank_init(uint32 mode)
 {
     FUNCTION_MARKER(0x80012EC4, "SCUS_941.94");
-    if (boot_frame.registered)
-        return -1;
-    boot_frame.registered = 1;
-    boot_frame.clock = 0;
-    boot_frame.elapsed = 0;
-    ResetGraph(mode);
-    boot_frame.head = NULL;
-    VSyncCallback(boot_vblank_callback);
+    frame_clock_start(&boot_frame, mode);
     return 0;
 }
 
 sint32 boot_vblank_stop(void)
 {
     FUNCTION_MARKER(0x80012FF4, "SCUS_941.94");
-    if (!boot_frame.registered)
-        return -1;
-    boot_frame.registered = 0;
-    VSyncCallback(NULL);
+    frame_clock_stop(&boot_frame);
     return 0;
-}
-
-void boot_vblank_insert(VBLANK_NODE *node)
-{
-    FUNCTION_MARKER(0x80013340, "SCUS_941.94");
-    critical_enter();
-    vblank_insert(&boot_frame, node);
-    critical_exit();
-}
-
-void boot_vblank_remove(VBLANK_NODE *node)
-{
-    FUNCTION_MARKER(0x800133CC, "SCUS_941.94");
-    critical_enter();
-    vblank_remove(&boot_frame, node);
-    critical_exit();
 }
 
 uint32 boot_wait_vblank(void)
 {
     FUNCTION_MARKER(0x80010A18, "SCUS_941.94");
-    return VSync(0);
+    return frame_wait(1);
 }
 
 /* reset the GPU before applying the SCUS environments */

@@ -1,6 +1,7 @@
 #include <string.h>
 
 #include "game_state.h"
+#include "hd.h"
 #include "psx_gte.h"
 #include "game_services.h"
 
@@ -367,7 +368,7 @@ sint32 stream_name_find(const char *name)
         return -1;
     for (index = 0; index < count; ++index)
     {
-        const char *candidate = cd_directory_name_get(index);
+        const char *candidate = music_code_get(index);
         if (!strcmp(name, candidate))
             return index;
     }
@@ -399,6 +400,7 @@ void texture_page_upload(const CAR_TEXTURE *image, sint32 page)
     rectangle.w = 64;
     rectangle.h = 256;
     DrawSync(0);
+    hd_car_texture(image, page);
     LoadImagePSX(&rectangle, image->pixels);
     DrawSync(0);
 }

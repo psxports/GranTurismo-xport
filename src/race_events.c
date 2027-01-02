@@ -279,7 +279,7 @@ uint32 race_record_context_check(void)
         if (((sint16)race_session.laps) != race_status.records[1].config.laps)
             goto clear_record;
     }
-    if (race_session.frame_interval != 1)
+    if (!race_is_hifi() && race_status.records[1].config.frame_interval == race_session.frame_interval)
         return result;
 clear_record:
     race_status.records[1].config.car_count = 0;
@@ -434,7 +434,7 @@ uint32 event_championship_award(void)
         flags |= 1;
         if (series->award_count)
         {
-            uint32 random = timer_random_next();
+            uint32 random = frame_random_next();
             const char *car = series->awards[random % series->award_count];
             if (garage_award_car(car))
                 flags |= 2;

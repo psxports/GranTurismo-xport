@@ -3,6 +3,7 @@
 #include <stdlib.h>
 
 #include "game_state.h"
+#include "hd.h"
 #include "game_services.h"
 #include "psx_gte.h"
 
@@ -23,11 +24,11 @@ void race_stream_transition(sint32 previous, sint32 current)
         }
         else
         {
-            stream_stop_wait(0);
+            gt_xa_pause(&race_stream);
             race_sound_callbacks_stopped();
         }
     }
-    if (!stream_stop_async())
+    if (!gt_xa_active(&race_stream))
     {
         if (current)
             return;
@@ -57,7 +58,6 @@ void race_frame_tick(void)
     }
     race_countdown_tick();
     race_mode_tick();
-    race_effects_tick();
     race_cars_tick();
     race_hud_tick();
     race_camera_tick(&race_session.cameras[0], &driver_pads[0]);
@@ -244,8 +244,6 @@ void race_overlay_draw(sint32 player)
         race_hud_draw();
     race_menu_draw();
     y = race_frame.display ? 240 : 0;
-    if (player)
-        y ^= 240;
     packet_draw_area_set(render_layers.race_hud.current, y << 11, y << 10, (y + 239) << 10 | 319);
 }
 
@@ -261,15 +259,21 @@ void race_view_draw(sint32 view_index)
     vertical = (uint32)(uint16)view->pose.center_y << 16;
     gte_ctc2(horizontal, 24);
     gte_ctc2(vertical, 25);
+    hd_race_view(view_index);
     background_draw(render_layers.race_viewport.current, view_index);
-    course_scenery_draw(course_scene_draw(render_layers.race_course.current, 0));
+    uint8 *radial = race_frame.cursor;
+    uint32 visible = course_scene_draw(render_layers.race_course.current, 0);
+    hd_replaced_packets(radial);
+    course_scenery_draw(visible);
     race_cars_draw();
+    uint8 *effects = race_frame.cursor;
     race_effects_draw();
+    hd_replaced_packets(effects);
     if (view_index)
     {
         if (!view->hide_hud)
             race_player_hud_draw(view_index - 1u, view->car);
-        y = race_frame.display == view_index - 1u ? 240 : 0;
+        y = race_frame.display ? 240 : 0;
         if (view_index == 1)
             y += 120;
         packet_draw_area_set(render_layers.race_viewport.current + 4, y << 11, y << 10, (y + 119 & 511) << 10 | 319);
@@ -350,10 +354,14 @@ uint32 race_labels_draw(uint8 *ordering, sint32 y, uint32 mode, uint32 second_li
 /* GTMAIN.EXE 80030198 */
 void race_times_draw(uint8 *ordering)
 {
+    const uint8 *first = race_frame.cursor;
     race_current_time_draw(ordering, 16, 48);
     race_lap_times_draw(ordering, 16, 70);
+    hd_hud_edge(first, -1);
+    first = race_frame.cursor;
     race_best_time_draw(ordering, 224, 16);
     race_record_time_draw(ordering, 224, 38);
+    hd_hud_edge(first, 1);
 }
 
 /* GTMAIN.EXE 8002E32C */
@@ -368,11 +376,16 @@ uint32 race_record_label_draw(void)
 /* GTMAIN.EXE 80030424 */
 uint32 race_driver_hud_draw(uint8 *ordering)
 {
+    const uint8 *first = race_frame.cursor;
     race_instruments_draw(ordering, 238, 150, race_session.vehicles);
+    hd_hud_edge(first, 1);
     race_status_draw(ordering, 68, race_session.vehicles);
+    first = race_frame.cursor;
     race_lap_counter_draw(ordering, 16, 16, race_session.vehicles);
     race_position_hud_draw(ordering, race_session.vehicles);
-    return race_minimap_draw(ordering, 16, 144);
+    uint32 result = race_minimap_draw(ordering, 16, 144);
+    hd_hud_edge(first, -1);
+    return result;
 }
 
 /* GTMAIN.EXE 8003061C */

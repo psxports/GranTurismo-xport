@@ -1,7 +1,7 @@
 PROJECT_ROOT := $(abspath ../../..)
 SHORT_NAME := GT
 FULL_NAME := Gran Turismo
-APP_DEFINES := -DXPORT_NATIVE_CD=1 -DXPORT_GPU_RESET_PSYQ43=1 -DFIELD_RATE=60 -DWND_WIDTH=960 -DWND_HEIGHT=720 -DWND_TITLE='"Gran Turismo (xport)"' -DFULL_NAME='"Gran Turismo"'
+APP_DEFINES := -DXPORT_NATIVE_CD=1 -DXPORT_PAD_DEFAULT_ANALOG=1 -DXPORT_PAD_HACK=1 -DXPORT_GPU_RESET_PSYQ43=1 -DFIELD_RATE=60 -DWND_WIDTH=960 -DWND_HEIGHT=720 -DWND_TITLE='"Gran Turismo (xport)"' -DFULL_NAME='"Gran Turismo"'
 APP_C_FLAGS := -std=c17
 # keep typed callbacks intact through Binaryen post-emscripten
 APP_LINK_FLAGS += -sEMULATE_FUNCTION_POINTER_CASTS=0 -Wl,--export=g_xport_audio_submitted_buffers \
@@ -86,6 +86,7 @@ APP_SOURCES := \
 	$(PROJECT_ROOT)/src/race_audio.c \
 	$(PROJECT_ROOT)/src/race_balance.c \
 	$(PROJECT_ROOT)/src/race_flow.c \
+	$(PROJECT_ROOT)/src/hd.c \
 	$(PROJECT_ROOT)/src/race_frame.c \
 	$(PROJECT_ROOT)/src/race_input.c \
 	$(PROJECT_ROOT)/src/race_menu_main.c \

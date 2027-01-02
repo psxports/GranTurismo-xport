@@ -2,6 +2,7 @@
 #include <stdlib.h>
 
 #include "game_state.h"
+#include "hd.h"
 #include "menu_models.h"
 #include "menu_resources.h"
 #include "game_runtime.h"
@@ -147,6 +148,7 @@ sint32 preview_geometry_transform(const CAR_GEOMETRY *bundle, uint32 mode)
     distance = ax + ((sint32)ay >> 1) + ((sint32)az >> 2);
     extent = geometry_workspace.view.scale_squared << 4;
     const uint32 position[3] = {x, y, z};
+    sint32 preview = hd_preview_capture(bundle);
     selected = menu_model_range_index(bundle, position, extent);
     if (selected == 0xFFFFFFFF)
         return -1;
@@ -231,6 +233,11 @@ sint32 preview_geometry_transform(const CAR_GEOMETRY *bundle, uint32 mode)
         a = geometry_workspace.reflection.word[4];
         gte_ctc2(b, 11);
         gte_ctc2(a, 12);
+    }
+    if (preview)
+    {
+        hd_preview_light();
+        return selected;
     }
     b = geometry_workspace.transform.word[1];
     gte_ctc2(geometry_workspace.transform.word[0], 0);
@@ -319,7 +326,8 @@ uint32 preview_geometry_draw(const CAR_GEOMETRY *model, sint16 roll, sint16 yaw,
         model_rotation(&geometry_workspace.wheel_rotation, (sint16)angle, pitch, (sint16)direction);
         preview_wheel_matrix_scale(scale);
         preview_wheel_position_set((uint32)model->wheel[index][0] + (index & 1 ? -width >> 1 : width >> 1), model->wheel[index][1], model->wheel[index][2]);
-        preview_wheel_draw((uint32)height << 4, 0);
+        if (!hd_preview_wheel(index, height, scale))
+            preview_wheel_draw((uint32)height << 4, 0);
     }
     return 0;
 }

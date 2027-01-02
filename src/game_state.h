@@ -855,8 +855,6 @@ sint32 input_decode(PAD_STATE *state, const uint8 *packet);
 void input_buttons_reset(PAD_STATE *state);
 uint32 input_buttons_update(PAD_STATE *state, uint32 buttons);
 sint32 input_button_repeat(BUTTON_REPEAT *counter, uint32 held);
-sint32 input_connected(uint32 port);
-void input_stop_when_ready(void);
 uint32 input_rumble(uint32 slot, uint8 small, uint8 large);
 uint32 model_translation(const uint32 *vector_nullable);
 uint32 fixed_sqrt(uint32 value, uint32 fractional_bits);
@@ -1080,27 +1078,12 @@ void font_texture_reset(FONT_STATE *state, uint32 page);
 uint32 font_glyph_width_measure(const FONT_GLYPH *glyph, uint8 next);
 uint8 *font_emit_glyph(const FONT_STATE *state, uint8 *link, uint8 *packet, const FONT_GLYPH *glyph, uint32 x, uint32 y);
 uint8 *primitive_texture_page(uint8 *ordering_link);
-sint32 cd_stream_can_read(uint32 state);
-sint32 cd_command(uint8 command, uint8 *parameter);
 
 extern const sint16 circle_height[4097];
 sint32 matrix_angles(sint16 output[3], const ROTATION *matrix);
 sint32 angle_asin(sint16 value);
 sint32 angle_atan(sint16 x, sint16 y);
 sint32 model_orientation(SCENE_VIEW *view, const ROTATION *reference);
-sint32 cd_pending_command(void);
-void race_cd_default_sync(uint8 status, const uint8 *result);
-void race_cd_init_sync_filtered(uint8 status, const uint8 *result);
-sint32 cd_stop_update(uint32 stop);
-uint32 cd_sector_end(uint32 sector, uint32 size);
-void cd_mode(uint8 mode);
-void cd_filter(uint8 file, uint8 channel);
-void cd_parameter(uint16 parameter);
-void cd_buffers(uint32 first, uint32 second, uint32 mode);
-sint32 cd_stop(void);
-uint32 race_bcd_decode(uint32 value);
-uint32 race_bcd_encode(uint32 value);
-sint32 race_cd_directory_reset(void);
 
 typedef struct
 {
@@ -2227,12 +2210,12 @@ typedef struct
     uint8 autoload_complete, language;
     ARCHIVE_TABLE archive, directory;
     ARCADE_PAGE *next_page;
-    uint32 preview_phase, preview_slot, preview_frames, video_sector, intro_frames;
+    uint32 preview_phase, preview_slot, preview_frames, preview_index, intro_frames;
     uint8 preview_active, preview_ready, preview_delay, preview_warmup, sequence_active;
     uint8 variant_counts[10][4], alternate_logos;
     uint8 command, mode, level, track, previous_mode, save_profile;
     uint8 transition_ticks, timed_transition, resource_active, mode_resource;
-    uint8 read_state, pair, part, busy, owner;
+    uint8 read_state, pair, part, busy, owner, read_error;
 } ARCADE_SELECTION;
 
 extern ARCADE_SELECTION arcade_selection;
@@ -3112,9 +3095,6 @@ uint8 *archive_load(const char *path, const ARCHIVE_TABLE *table, uint32 index, 
 
 void race_instrument_load(SOUND_BANK *bank, uint32 spu_base, uint32 mode);
 const char *race_sound_path_get(void);
-sint32 cd_file_query(const char *guest_path, uint8 descriptor[24]);
-sint32 cd_file_read(uint8 *destination, uint32 capacity, uint32 sector, uint32 bytes);
-sint32 cd_file_decode(uint8 *destination, uint32 capacity, uint32 byte_offset, uint32 compressed_bytes, uint32 output_bytes);
 
 const char *race_car_name_get(uint32 index);
 sint32 race_car_record_find(const char *name, uint32 section, uint32 require_alternate);
@@ -3178,7 +3158,6 @@ uint32 menu_input_context_initialize(void);
 sint32 menu_frame_run(void);
 uint32 menu_result_mode4_run(uint32 extra, sint16 index, DRIVER_TIME *first);
 uint32 menu_result_mode4_alternate_run(uint32 extra, sint16 index, DRIVER_TIME *first);
-void frame_vblank(void);
 uint32 race_frame_prepare(uint32 alternate);
 void frame_display_begin(void);
 void race_frame_swap(uint32 wait_mode);
@@ -3186,12 +3165,9 @@ void race_frame_submit(uint32 alternate);
 void race_ordering_submit(uint32 index);
 uint32 frame_links_reset(uint32 alternate);
 
-void frame_events_disable(void);
-void frame_callback_remove(VBLANK_NODE *node);
 FRAME_SCENE *frame_context_get(void);
-sint32 race_frame_event_open(uint32 event_class, uint32 specification, uint32 mode, PsxEventCallback callback);
 sint32 frame_shutdown(void);
-uint8 *cd_file_load(const char *filename, uint8 *destination, uint32 capacity, uint32 requested_bytes, uint32 decoded_bytes);
+uint8 *data_file_load(const char *filename, uint8 *destination, uint32 capacity, uint32 requested_bytes, uint32 decoded_bytes);
 
 sint32 course_start_segment(void);
 const uint32 *course_start_position(void);
@@ -3230,8 +3206,6 @@ uint32 car_saved_selection_load(uint32 index, uint32 saved_index);
 uint32 player_configuration_build(void);
 
 sint32 frame_init(uint32 mode);
-uint32 frame_events_init(void);
-void frame_callback_insert(VBLANK_NODE *node);
 
 void frame_environments_apply(void);
 void frame_display_apply(uint32 alternate);
@@ -3239,12 +3213,8 @@ void race_frame_draw_apply(uint32 alternate);
 sint32 race_ordering_node_insert(ORDERING_LAYER *node);
 sint32 projection_horizontal(SCENE_VIEW *context);
 sint32 projection_vertical(SCENE_VIEW *context);
-const char *cd_directory_name_get(uint32 entry);
+const char *music_code_get(uint32 entry);
 void pad_system_init(void);
-void race_stream_callbacks_install(void);
-sint32 race_stream_callbacks_restore(void);
-sint32 race_stream_pause(void);
-sint32 race_stream_filter_apply(void);
 
 typedef struct
 {
@@ -3279,14 +3249,6 @@ void race_sound_car(const CAR_VISIBILITY *view, uint32 priority_base);
 void race_sound_update(void);
 uint32 race_sound_volume_apply(void);
 
-sint32 cd_command_send(uint8 command, uint8 *parameter);
-
-void race_stream_alternate_sync(uint8 status, const uint8 *response);
-sint32 race_stream_position_update(const uint8 *position);
-sint32 stream_stop_request(void);
-sint32 stream_restart_request(void);
-sint32 stream_state_active(uint32 state);
-sint32 stream_begin(void);
 uint32 vector_normalize_xy(sint16 vector[2]);
 
 sint32 race_sound_instrument(const SOUND_SAMPLE *instrument, sint32 volume, sint32 pan, sint32 priority);
@@ -3315,10 +3277,6 @@ sint32 stream_entry_find(uint32 index);
 sint32 stream_entry_prepare(uint32 entry, uint32 parameter);
 sint32 stream_begin_if_loaded(void);
 uint32 stream_playlist_next(PLAYLIST *playlist);
-sint32 stream_mode_set(uint8 mode);
-sint32 stream_stop_wait(uint32 wait);
-sint32 stream_stop_async(void);
-sint32 race_stream_pause_state(void);
 sint32 stream_pause_if_loaded(void);
 
 typedef struct
@@ -3627,12 +3585,6 @@ uint32 race_lap_car_tick(VEHICLE_DYNAMICS *car, sint32 rank);
 
 uint32 race_lap_difference_show(sint32 car_index, sint32 difference);
 
-void bios_cd_remove(void);
-
-void bios_exception_reset(void);
-
-void bios_exception_return(void);
-
 uint32 menu_phase_tick(void);
 
 uint32 menu_counters_tick(void);
@@ -3646,7 +3598,7 @@ sint32 roster_decode_models(const ARCHIVE_TABLE *table, sint32 count, CAR_GEOMET
 
 uint16 color555_blend(uint16 first, uint16 second, sint16 weight);
 
-uint32 timer_random_next(void);
+uint32 frame_random_next(void);
 
 sint32 text_format(uint8 *ordering, sint16 x, sint16 y, const char *format, FORMAT_ARGUMENTS *arguments);
 
@@ -3710,13 +3662,9 @@ uint32 menu_wave_select(const char *text);
 
 uint32 font_spaced_draw(uint8 *ordering_link, sint32 x, sint32 y, const char *text, sint32 spacing);
 
-sint32 music_sector_init(void);
-
-#define cd_file_retry_hook runtime_noop
+void race_music_init(void);
 
 #define loading_callback_noop runtime_noop
-
-sint32 cd_descriptor_sector(const uint8 *descriptor);
 
 sint32 race_suspension_angle(uint16 *output, sint32 first, sint32 second);
 
@@ -3956,14 +3904,6 @@ sint32 race_aero_force(VEHICLE_PARAMETERS *car, sint32 speed);
 
 sint32 race_aero_components(VEHICLE_PARAMETERS *car, sint32 speed, sint32 *first, sint32 *second);
 
-void card_absent_init(uint32 mode);
-
-void bios_card_init(uint32 mode);
-
-void bios_card_start(void);
-
-void bios_card_stop(void);
-
 void race_engine_curve_initialize(CAR_SPECIFICATION *specification, ENGINE_PARAMETERS *curve, uint32 enabled);
 
 void race_transmission_initialize(CAR_SPECIFICATION *specification, GEARBOX *transmission, ENGINE_PARAMETERS *engine_curve);
@@ -4143,9 +4083,6 @@ sint32 menu_resource_status(const PAD_STATE *mode);
 void race_replay_set_entry(REPLAY_DIRECTORY *directory, uint32 index, const REPLAY_ENTRY *entry);
 
 void race_suspension_step(RACE_VEHICLE *cars, sint32 count);
-
-void cd_poll(void);
-sint32 cd_sector(void *destination, sint32 words);
 
 sint32 menu_angle_tick(void);
 uint32 race_records_size(void);
@@ -4366,9 +4303,6 @@ uint32 menu_roster_panel_draw(uint8 *ordering, sint32 x, sint32 y, sint32 intens
 
 uint32 menu_progress_draw(uint8 *ordering, sint32 x, sint32 y, sint32 intensity, sint32 selection, uint32 show_pending);
 
-uint32 bios_critical_enter(void);
-uint32 bios_critical_exit_result(void);
-
 uint32 race_meter_panel_draw(uint8 *ordering, uint32 x, uint32 y, RACE_VEHICLE *source);
 
 uint32 choice_enter_right(MENU_CHOICE *descriptor);
@@ -4478,6 +4412,7 @@ void course_segment_radial_draw(const COURSE_SEGMENT *segment);
 void scene_resources_invalidate(void);
 sint32 two_player_course_select(void);
 sint32 arcade_course_index(uint32 course);
+sint32 race_is_hifi(void);
 sint32 championship_continue(uint8 disabled, uint8 has_next);
 uint32 championship_run(void);
 sint32 trial_course_options(void);
@@ -4720,8 +4655,6 @@ uint32 menu_dropdown_list_row(uint8 *ordering, const PIT_ROW *record, sint32 x, 
 uint32 menu_dropdown_text_row(uint8 *ordering, const PIT_ROW *record, sint32 x, sint32 y, uint32 border);
 uint32 menu_dropdown_draw(uint8 *ordering, const PIT_DROPDOWN *selector, sint32 x, sint32 y, sint32 selection_style, sint32 intensity, uint32 active);
 uint32 menu_category_draw(uint8 *ordering, PIT_CATEGORIES *selector, sint32 x, sint32 y, sint32 selection_style, sint32 intensity, uint32 active);
-/* TODO Bind guest finalizer tokens to native void callbacks */
-/* TODO Bind BIOS A0:06 Exit at the native integration boundary */
 sint32 record_count_get(void);
 CAR_SETUP *record_address(sint32 index);
 sint32 record_counters_decrement(void);

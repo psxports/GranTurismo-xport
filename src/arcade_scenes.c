@@ -168,7 +168,7 @@ uint32 title_finished(void)
 void arcade_display_hide(void)
 {
     FUNCTION_MARKER(0x80011780, "GTOS.EXE");
-    VSync(0);
+    frame_wait(1);
     arcade_display_mask_set(0);
 }
 
@@ -286,7 +286,7 @@ uint32 arcade_page_music_stop(void)
 {
     FUNCTION_MARKER(0x80017BF4, "GTOS.EXE");
     arcade_selection.resource_active = 0;
-    return arcade_cd_stop_wait(1);
+    return gt_xa_stop(&arcade_stream);
 }
 
 uint32 arcade_page_music_select(uint32 selection)
@@ -306,7 +306,7 @@ uint32 arcade_page_music_poll(void)
     FUNCTION_MARKER(0x80017C1C, "GTOS.EXE");
     if ((sint8)arcade_selection.resource_active != 1)
         return 1;
-    result = arcade_music_stop_state();
+    result = gt_xa_active(&arcade_stream);
     if (result)
         return result;
     return arcade_music_restart();
@@ -589,26 +589,9 @@ uint32 arcade_intro_vram_clear(void)
 uint32 arcade_intro_blank(void)
 {
     FUNCTION_MARKER(0x80010928, "GTOS.EXE");
-    VSync(0);
+    frame_wait(1);
     arcade_display_mask_set(0);
     return arcade_intro_vram_clear();
-}
-
-static struct
-{
-    PSX_RECT area;
-    uint32 *pixels;
-    uint32 words, remaining;
-} title_strip;
-
-void title_strip_ready(void)
-{
-    FUNCTION_MARKER(0x80011044, "GTOS.EXE");
-    LoadImagePSX(&title_strip.area, title_strip.pixels);
-    title_strip.area.x += 24;
-    DrawSync(0);
-    if (--title_strip.remaining)
-        DecDCTout(title_strip.pixels, title_strip.words);
 }
 
 void title_upload(const ARCHIVE_TABLE *table, uint32 index, const PSX_RECT *rectangle)
@@ -621,25 +604,27 @@ void title_upload(const ARCHIVE_TABLE *table, uint32 index, const PSX_RECT *rect
     if ((image[1] & 65535) != (uint32)rectangle->w || image[1] >> 16 != (uint32)rectangle->h)
         game_failure("title image dimensions", index);
     uint32 words = 1 + (image[0] & 65535);
-    title_strip.area = *rectangle;
-    title_strip.area.w = 24;
-    title_strip.words = (rectangle->h + 15 & ~15) * 12;
-    title_strip.remaining = (rectangle->w + 15) >> 4;
-    title_strip.pixels = temp_acquire(title_strip.words * 4);
+    PSX_RECT strip = *rectangle;
+    strip.w = 24;
+    uint32 strip_words = (rectangle->h + 15 & ~15) * 12;
+    uint32 count = (rectangle->w + 15) >> 4;
+    uint32 *pixels = temp_acquire(strip_words * 4);
     uint32 *input = temp_acquire(words * 4);
     if (title_image_decode(image, section.size, input, words) < 0)
         game_failure("title MDEC stream", index);
     DecDCTReset(1);
-    DecDCToutCallback(title_strip_ready);
     DecDCTin(input, 1);
-    DecDCTout(title_strip.pixels, title_strip.words);
-    while (title_strip.remaining)
+    for (uint32 i = 0; i < count; ++i)
     {
+        DecDCTout(pixels, strip_words);
+        if (DecDCToutSync(0))
+            game_failure("title strip decode", index);
+        LoadImagePSX(&strip, pixels);
+        strip.x += 24;
+        DrawSync(0);
     }
-    DecDCToutCallback(0);
     temp_release(input);
-    temp_release(title_strip.pixels);
-    title_strip.pixels = NULL;
+    temp_release(pixels);
 }
 
 uint32 arcade_replay_launch(void)
@@ -649,12 +634,6 @@ uint32 arcade_replay_launch(void)
     return arcade_program_exit(2);
 }
 
-uint32 intro_wait_vblank(void)
-{
-    FUNCTION_MARKER(0x80010680, "GTOS.EXE");
-    return VSync(0);
-}
-
 sint32 language_select(uint8 restore)
 {
     FUNCTION_MARKER(0x80012504, "GTOS.EXE");
@@ -662,13 +641,13 @@ sint32 language_select(uint8 restore)
     arcade_menu_bind_full(&arcade_pages.begin);
     language_assets_load();
     arcade_music_location();
-    arcade_cd_stop_wait(1);
+    gt_xa_stop(&arcade_stream);
     autoload_begin(restore);
     if (restore)
         goto finish_autoload;
     arcade_selection_scene_run();
 finish_autoload:
-    arcade_cd_stop_wait(1);
+    gt_xa_stop(&arcade_stream);
     printf("language select : %d\n", (sint8)arcade_selection.language);
     return (sint8)arcade_selection.language;
 }
@@ -691,9 +670,9 @@ uint32 arcade_options_run(void)
     arcade_menu_bind_full(&arcade_pages.begin);
     arcade_options_load(0);
     arcade_music_location();
-    arcade_cd_stop_wait(1);
+    gt_xa_stop(&arcade_stream);
     arcade_selection_scene_run();
-    return arcade_cd_stop_wait(1);
+    return gt_xa_stop(&arcade_stream);
 }
 
 uint32 arcade_replay_run(void)
@@ -703,9 +682,9 @@ uint32 arcade_replay_run(void)
     arcade_menu_bind_full(&arcade_pages.begin);
     arcade_options_load(1);
     arcade_music_location();
-    arcade_cd_stop_wait(1);
+    gt_xa_stop(&arcade_stream);
     arcade_selection_scene_run();
-    arcade_cd_stop_wait(1);
+    gt_xa_stop(&arcade_stream);
     if ((sint8)arcade_replays.delay_started == 1)
     {
         printf("goto replay\n");
@@ -744,7 +723,7 @@ uint32 arcade_mode_music_stop(void)
 {
     FUNCTION_MARKER(0x80019A80, "GTOS.EXE");
     arcade_selection.mode_resource = 0;
-    arcade_cd_stop_wait(0);
+    gt_xa_stop(&arcade_stream);
     return printf("stop xa\n");
 }
 

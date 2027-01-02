@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "game_state.h"
+#include "hd.h"
 #include "game_services.h"
 #include "psx_gte.h"
 #include "game_format.h"
@@ -382,10 +383,17 @@ uint32 race_player_hud_draw(sint32 player, RACE_VEHICLE *source)
     uint32 top = player == 0 ? 12 : 0, lower = top ^ 12;
     uint8 *link = render_layers.race_hud.current + 4;
     race_status_draw(link, player ? 20 : 8, source);
+    const uint8 *first = race_frame.cursor;
     race_lap_counter_draw(link, 16, 16 - top, source);
     race_position_draw(link, 64, 16 - top, player ? upper_rank : lower_rank, source);
+    hd_hud_edge(first, -1);
+    first = race_frame.cursor;
     race_instruments_draw(link, 238, lower + 30, source);
-    return race_meter_panel_draw(link, 16, lower + 72, source);
+    hd_hud_edge(first, 1);
+    first = race_frame.cursor;
+    uint32 result = race_meter_panel_draw(link, 16, lower + 72, source);
+    hd_hud_edge(first, -1);
+    return result;
 }
 
 /* GTMAIN.EXE 8002B6CC */
@@ -416,6 +424,7 @@ uint32 race_demo_view_draw(void)
     packet_draw_area_set(render_layers.race_secondary.current, y << 11, y << 10, (y + 239) << 10 | 319);
     geometry_workspace.background_ordering = render_layers.race_secondary.current + 16768;
     background_plane_draw();
+    hd_rear_view(&storage);
     course_scene_draw(render_layers.race_secondary.current, 1);
     race_cars_secondary_draw(render_layers.race_secondary.current);
     packet_outline_draw(render_layers.race_secondary.current, outer_border, 0);

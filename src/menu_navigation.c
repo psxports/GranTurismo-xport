@@ -3,6 +3,8 @@
 #include <string.h>
 
 #include "game_state.h"
+#include "hd.h"
+#include "psx_gpu.h"
 #include "menu_catalog.h"
 #include "menu_frames.h"
 #include "menu_resources.h"
@@ -321,26 +323,49 @@ void ordering_draw_current(void)
 uint32 menu_frame_loop(void)
 {
     FUNCTION_MARKER(0x8001781C, "GTMENU.EXE");
-    menu_frame_begin(1);
-    menu_frame_send(1);
-    DrawSync(0);
-    VSync(0);
-    ordering_draw_current();
-    menu_frame_send(1);
-    DrawSync(0);
-    if ((sint32)menu_page.exit_flags >= 0)
+    HD_CLOCK clock = {0};
+    sint32 previous_mode = xport_hd;
+    sint32 first = 1;
+    do
     {
-        do
+        gpu_frame_begin();
+        uint32 steps = hd_clock_steps(&clock, frame_poll(), 1);
+        sint32 active = xport_hd;
+        for (uint32 step = 0; step < steps; ++step)
         {
-            pad_poll_ports();
-            menu_frame_begin(0);
-            VSync(0);
-            menu_frame_swap(0);
-            menu_display_mask_set(1);
+            hd_begin_step(active);
+            if (first)
+            {
+                menu_frame_begin(1);
+                menu_frame_send(1);
+                DrawSync(0);
+                first = 0;
+            }
+            else
+            {
+                pad_poll_ports();
+                menu_frame_begin(0);
+                menu_frame_swap(0);
+                menu_display_mask_set(1);
+            }
             ordering_draw_current();
             menu_frame_send(1);
-        } while (!(menu_page.exit_flags & 0x80000000));
-    }
+            DrawSync(0);
+            hd_end_step(&menu_frame);
+            clock.cursor += clock.advance;
+            if (previous_mode != active)
+            {
+                previous_mode = active;
+                clock.cursor = xport_frame();
+                break;
+            }
+            if (menu_page.exit_flags & 0x80000000)
+                break;
+        }
+        gpu_frame_end();
+        hd_present(hd_clock_phase(&clock));
+    } while (!(menu_page.exit_flags & 0x80000000));
+    gpu_set_raster(1);
     frames_flush();
     DrawSync(0);
     return 0;
@@ -411,7 +436,7 @@ uint32 frames_flush(void)
     {
         DrawSync(0);
         ordering_draw_current();
-        VSync(0);
+        frame_wait(1);
         menu_frame_send(1);
     }
     return 0;

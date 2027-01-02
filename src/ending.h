@@ -8,7 +8,7 @@
 
 typedef struct
 {
-    uint32 display, upload, frame_count, last_vblank;
+    uint32 display, upload, frame_count, last_frame;
     uint8 warmup, ready, enabled, delay;
 } ENDING_MOVIE;
 
@@ -39,17 +39,10 @@ sint32 pad_decode(PAD_STATE *state, const uint8 *packet, void (*clear)(PAD_STATE
 
 __declspec(noreturn) void game_failure(const char *boundary, uint32 address);
 void text_command(uint8 flags);
-sint32 music_enabled(void);
-const char *music_path_get(void);
 const char *ending_sound_path_get(void);
-void sprite_command(uint8 flags);
-void sprite_uv(uint8 u, uint8 v);
-void sprite_tpage(uint16 page);
-SECTOR_HANDLER ending_sector_exchange(SECTOR_HANDLER handler);
 void ordering_initialize(void);
 uint32 ending_ordering_reset(sint32 mode);
 uint32 ending_ordering_clear(uint32 slot);
-uint32 ending_bcd_encode(uint32 value);
 uint8 *font_draw_mode(uint8 *ordering);
 void ending_ordering_partition(void);
 void ending_ordering_submit(uint32 slot);
@@ -69,14 +62,6 @@ void ending_display_mask_set(uint32 mode);
 
 uint32 sound_play_gain(const SOUND_SAMPLE *entry, uint32 scale, uint32 pan, sint32 priority, uint32 gain);
 void ending_sound_sample_upload(uint32 spu_address, const uint8 *source, uint32 size);
-uint32 ending_controller_ready(uint32 port);
-uint32 bios_critical_exit_result(void);
-uint32 callback_remove(VBLANK_NODE *node);
-uint32 frame_callbacks(void);
-void scene_vblank(void);
-uint32 scene_tick(uint32 phase, uint32 pending);
-uint32 scene_timer_start(void);
-uint32 scene_timer_event(void);
 
 void file_retry_hook(void);
 void runtime_noop(void);
@@ -91,14 +76,9 @@ uint32 ending_glyph_string_draw(uint8 *ordering, sint32 x, sint32 y, const char 
 uint32 ending_main(void);
 uint32 return_to_menu(void);
 void sound_resources_initialize(void);
-void ending_noop(void);
 uint32 ending_catalog_load(void);
-uint32 ending_music_location(void);
-void ending_pad_start(void);
 sint32 ending_vblank_init(uint32 mode);
-uint32 ending_vblank_insert(VBLANK_NODE *node);
 uint32 ending_cd_mix_enable(uint32 enabled);
-void ending_controllers_stop(void);
 sint32 ending_vblank_stop(void);
 uint32 ending_text_draw(const ORDERING_LAYER *state);
 uint32 ending_shapes_draw(const ORDERING_LAYER *state);
@@ -129,13 +109,10 @@ void controller_buttons_clear(PAD_STATE *state);
 uint32 controller_buttons_update(PAD_STATE *state, uint32 buttons);
 sint32 controller_repeat(BUTTON_REPEAT *state, uint32 pressed);
 
-uint32 ending_bcd_decode(uint32 packed);
 uint32 gpu_draw_mode(uint32 dither, uint32 display, uint16 texture_page);
 uint32 gpu_draw_offset(sint16 x, sint16 y);
 sint32 ending_path_separator(sint8 character);
 
-extern uint32 ending_pending;
-void ending_timer_stop(void);
 uint32 ending_font_upload(uint32 page);
 uint32 ending_tables_bind(void);
 void ending_packets_bind(void);
@@ -146,10 +123,7 @@ const char *ending_setting_find(const char *name, uint32 length);
 const char *ending_setting(const char *name);
 uint32 ending_run(void);
 void ending_voices_stop_if_enabled(uint32 enabled);
-uint32 reject_movie_cd_callback(uint32 callback);
-uint32 controller_ready(uint32 port);
 void ending_instrument_load(void);
-sint32 ending_event_open(uint32 event_class, uint32 specification, uint32 mode, PsxEventCallback callback);
 const char *arcade_music_path_get(void);
 
 #endif

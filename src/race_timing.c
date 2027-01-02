@@ -1,6 +1,7 @@
 #include <string.h>
 #include <stdio.h>
 
+#include "hd.h"
 #include "race_transitions.h"
 #include "game_state.h"
 #include "game_services.h"
@@ -164,8 +165,6 @@ sint32 race_sound_callbacks_apply(CAR_SOUND_CALLBACK primary, CAR_SOUND_CALLBACK
 WHEEL_EFFECT *race_effect_alloc(void)
 {
     uint32 group, bit;
-    if ((sint32)race_session.frame_interval < 2)
-        return 0;
     for (group = 0; group < 4; ++group)
     {
         uint32 mask = race_session.wheel_effect_mask[group];
@@ -174,6 +173,7 @@ WHEEL_EFFECT *race_effect_alloc(void)
             if (!(mask >> bit & 1u))
             {
                 race_session.wheel_effect_mask[group] = mask | 1u << bit;
+                hd_smoke_spawn(group, bit);
                 return &race_session.wheel_effects[group][bit];
             }
         }
@@ -745,6 +745,11 @@ void race_cars_tick(void)
 {
     RACE_VEHICLE *car = race_session.vehicles;
     sint32 index = 0;
+    // keep smoke growth, decay and emission on the original 30 Hz cadence
+    uint32 phase = race_session.countdown_seconds ? race_session.countdown_ticks : race_session.elapsed_ticks / 50;
+    sint32 effects = race_session.frame_interval != 1 || (!(phase & 1) && !race_is_hifi());
+    if (effects)
+        race_effects_tick();
     race_physics_tick();
     if (race_session.phase)
         race_rank_list_sort();
@@ -755,7 +760,7 @@ void race_cars_tick(void)
         for (wheel = 0; wheel < 4; ++wheel)
         {
             uint32 strength = car->dynamics.wheels[wheel].effect;
-            if (strength >= 128)
+            if (effects && strength >= 128)
             {
                 WHEEL_EFFECT *effect = race_effect_alloc();
                 if (effect)

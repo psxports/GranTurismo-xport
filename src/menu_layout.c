@@ -4,6 +4,7 @@
 #include <ctype.h>
 
 #include "game_state.h"
+#include "hd.h"
 #include "menu_catalog.h"
 #include "menu_resources.h"
 #include "menu_session.h"
@@ -159,6 +160,7 @@ uint32 menu_background_draw(uint32 vertical_offset)
     FUNCTION_MARKER(0x800252D0, "GTMENU.EXE");
     ordering = menu_background_ordering();
     position = vertical_offset << 16;
+    uint8 *start = menu_frame.cursor;
     background_tile_draw(ordering, 10, position, 0x01000100);
     background_tile_draw(ordering, 11, position | 256, 0x01000100);
     background_tile_draw(ordering, 12, position | 512, 0x01000080);
@@ -166,6 +168,7 @@ uint32 menu_background_draw(uint32 vertical_offset)
     background_tile_draw(ordering, 26, position, 0x00E00100);
     background_tile_draw(ordering, 27, position | 256, 0x00E00100);
     background_tile_draw(ordering, 28, position | 512, 0x00E00080);
+    hd_background_tiles(start, menu_frame.cursor);
     if (menu_background.mode == 1)
     {
         countdown = menu_background.countdown - 1;

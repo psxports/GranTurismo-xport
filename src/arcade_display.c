@@ -11,6 +11,7 @@
 #include "cd.h"
 #include "game_services.h"
 #include "game_state.h"
+#include "hd.h"
 #include "polygon_clipping.h"
 #include "psx_spu.h"
 #include "psx_gte.h"
@@ -39,7 +40,8 @@ uint32 arcade_wheels_draw(const CAR_GEOMETRY *model, sint32 roll, sint32 steerin
         model_rotation(&geometry_workspace.wheel_rotation, (sint16)angle, (sint16)yaw, (sint16)spin);
         arcade_wheel_matrix_scale(scale);
         arcade_wheel_position_set(model->wheel[index][0] + ((index & 1) ? -width >> 1 : width >> 1), model->wheel[index][1], model->wheel[index][2]);
-        arcade_wheel_draw((uint32)radius << 4, 0);
+        if (!hd_preview_wheel(index, radius, scale))
+            arcade_wheel_draw((uint32)radius << 4, 0);
     }
     return 0;
 }
@@ -145,6 +147,7 @@ sint32 arcade_model_transform(const CAR_GEOMETRY *bundle, uint32 mode)
     metric = ax + ((sint32)ay >> 1) + ((sint32)az >> 2);
     range = geometry_workspace.view.scale_squared << 4;
     const uint32 position[3] = {dx, dy, dz};
+    sint32 preview = hd_preview_capture(bundle);
     detail = race_model_range_index(bundle->distance, 3, position, range);
     if (detail == -1)
         return -1;
@@ -228,6 +231,11 @@ sint32 arcade_model_transform(const CAR_GEOMETRY *bundle, uint32 mode)
         a = geometry_workspace.reflection.word[4];
         gte_ctc2(b, 11);
         gte_ctc2(a, 12);
+    }
+    if (preview)
+    {
+        hd_preview_light();
+        return detail;
     }
     b = geometry_workspace.transform.word[1];
     gte_ctc2(geometry_workspace.transform.word[0], 0);
@@ -1568,7 +1576,6 @@ uint32 arcade_assets_load(void)
     uint32 row, i, column, px, py, packed;
     uint32 language, record, car;
     FUNCTION_MARKER(0x800127A8, "GTOS.EXE");
-    arcade_cd_mode_set(128);
     arcade_car_directory();
     arcade_selection.archive = arcade_assets_open(arcade_setting("arcade.file"), 241272);
     arcade_texture_upload(&arcade_selection.archive, 72, 0x00F003C0, 0x006003C0);

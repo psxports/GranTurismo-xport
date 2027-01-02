@@ -72,7 +72,6 @@ uint32 language_assets_load(void)
 {
     FUNCTION_MARKER(0x800123D4, "GTOS.EXE");
     uint8 directory[4096];
-    arcade_cd_mode_set(128);
     const char *name = arcade_setting("arcade2.file");
     ARCHIVE_TABLE table = arcade_archive_open(name, directory, sizeof(directory));
     uint32 bytes = archive_section(&table, 22).size;
@@ -89,7 +88,6 @@ uint32 language_assets_load(void)
 uint32 arcade_options_load(uint32 replay)
 {
     FUNCTION_MARKER(0x80013170, "GTOS.EXE");
-    arcade_cd_mode_set(128);
     ARCHIVE_TABLE table = arcade_assets_open(arcade_setting("arcade2.file"), 197658);
     arcade_selection.archive = table;
     arcade_texture_upload(&table, replay ? 5 : 4, 0x00FF0300, 0x300);
@@ -177,7 +175,7 @@ static sint32 intro_step(void)
 
 uint32 arcade_intro_delay(void)
 {
-    FRAME_SCENE scene = {.step = intro_step, .before_swap = intro_wait_vblank};
+    FRAME_SCENE scene = {.step = intro_step};
     FUNCTION_MARKER(0x800106A0, "GTOS.EXE");
     arcade_tables_bind();
     arcade_packets_bind();
@@ -202,8 +200,6 @@ void mdec_reset(uint32 mode)
         game_failure("MDEC reset mode", mode);
         return;
     }
-    if (!mode)
-        ResetCallback();
     DecDCTReset(mode);
 }
 
@@ -389,11 +385,11 @@ void arcade_intro_play(void)
     presentation.skip_buttons = PADstart | PADRdown;
     playback.presentation = &presentation;
     playback.preserve_volume = 1;
-    playback.preserve_vsync = 1;
     arcade_input_reset();
     arcade_intro_blank();
+    gt_xa_close();
     result = xport_fmv_play_decoded("DATA/VIDEO_SOURCE/GT_10.STR", 0, 0, &playback, arcade_movie_decode);
-    disc_mount();
+    frame_after_movie();
     arcade_intro_blank();
     if (result != 1 && result != 2)
         game_failure("GTOS intro playback", 0x800109A0);
@@ -403,16 +399,7 @@ static const char *const preview_paths[] = {"DATA/VIDEO_SOURCE/GT_00.STR", "DATA
 
 static void preview_restart(void)
 {
-    uint32 index, base = arcade_selection.video_sector;
-    uint32 selected = arcade_stream.base;
-    for (index = 0; index < 9; ++index)
-    {
-        const STREAM_EXTENT *entry = &system_catalog.videos[index];
-        if (entry->sector + base == selected && selected + entry->sectors - 1 == arcade_stream.end)
-            break;
-    }
-    if (index == 9)
-        game_failure("GTOS track movie source", selected);
+    uint32 index = arcade_selection.preview_index;
     arcade_selection.preview_phase = 0;
     arcade_selection.preview_slot = 1;
     arcade_selection.preview_frames = 1;
@@ -429,18 +416,15 @@ void arcade_track_preview_initialize(void)
 
 void arcade_track_preview_request(uint32 track)
 {
-    uint32 start;
     track &= 255;
-    if (track >= 9)
+    if (track >= 9 || track >= system_catalog.video_count)
         game_failure("GTOS track movie index", track);
-    const STREAM_EXTENT *entry = &system_catalog.videos[track];
-    start = entry->sector + arcade_selection.video_sector;
+    arcade_selection.preview_index = track;
+    gt_xa_close();
     arcade_selection.preview_active = 1;
     arcade_selection.preview_delay = 15;
     arcade_selection.preview_ready = 0;
     arcade_selection.preview_warmup = 2;
-    arcade_stream.base = start;
-    arcade_stream.end = start + entry->sectors - 1;
 }
 
 void arcade_track_preview_tick(void)
@@ -488,6 +472,5 @@ void arcade_track_preview_stop(void)
 {
     arcade_selection.preview_active = 0;
     xport_fmv_close();
-    disc_mount();
     printf("movie stop\n");
 }

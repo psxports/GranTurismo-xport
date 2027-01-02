@@ -12,8 +12,6 @@
 
 #if defined(AP_WIN)
     #include <windows.h>
-    /* keep the PsyQ event API */
-    #undef OpenEvent
 #endif
 
 typedef struct
@@ -75,136 +73,11 @@ void temp_require_empty(void)
         game_failure("temporary pool overlay lifetime", gt_temp_used);
 }
 
-uint32 critical_enter(void)
-{
-    /* Dummy entry reports available serialization without changing IRQ state */
-    return 1;
-}
-
-void critical_exit(void)
-{
-    /* User-authorized no-op without pending callback dispatch */
-}
-
-/* GTMAIN.EXE 8008AF08 */
-uint32 bios_critical_enter(void)
-{
-    return (uint32)EnterCriticalSectionPSX();
-}
-
-/* GTMAIN.EXE 8008AF28 */
-uint32 bios_critical_exit_result(void)
-{
-    /* Native dummy exit uses a neutral result, not a BIOS result claim */
-    critical_exit();
-    return 0;
-}
-
-void bios_cd_remove(void)
-{
-    /* The native fixed-disc path has no BIOS CD handler to remove */
-}
-
-void bios_exception_return(void)
-{
-    /* Native callbacks finish through the ordinary C calling convention */
-}
-
-void bios_exception_reset(void)
-{
-    psx_bios_reset_entry_interrupt();
-}
-
-void card_absent_init(uint32 mode)
-{
-    MemCardInit(mode);
-    if (!psx_memcard_mount(0, NULL, 0) || !psx_memcard_mount(16, NULL, 0))
-        game_failure("Native empty memory card sockets", 0x80082698);
-}
-
-/* GTMAIN.EXE 80082698 */
-void bios_card_init(uint32 mode)
-{
-    /* User-authorized native configuration has two empty card sockets */
-    card_absent_init(mode);
-    xport_bios_init_card(mode);
-}
-
-/* GTMAIN.EXE 80082878 */
-void bios_card_start(void)
-{
-    MemCardStart();
-    xport_bios_start_card();
-}
-
-/* GTMAIN.EXE 80082888 */
-void bios_card_stop(void)
-{
-    MemCardStop();
-}
-
-/* GTMAIN.EXE 8007A694 */
-void frame_events_disable(void)
-{
-    uint32 index;
-    EnterCriticalSectionPSX();
-    for (index = 0; index < 8; ++index)
-    {
-        DisableEvent(race_frame.card_handles[index]);
-    }
-    ExitCriticalSection();
-}
-
-/* GTMAIN.EXE 8007B6E4 */
-void frame_callback_remove(VBLANK_NODE *node)
-{
-    EnterCriticalSectionPSX();
-    vblank_remove(&race_frame, node);
-    ExitCriticalSection();
-}
-
-/* GTMAIN.EXE 8007B734 */
-sint32 race_frame_event_open(uint32 event_class, uint32 specification, uint32 mode, PsxEventCallback callback)
-{
-    FUNCTION_MARKER(0x8007B734, "GTMAIN.EXE");
-    return frame_event_open(event_class, specification, mode, callback);
-}
-
 /* GTMAIN.EXE 8007A7B8 */
 sint32 frame_shutdown(void)
 {
-    if (!race_frame.registered)
-        return -1;
-    race_frame.registered = 0;
-    VSyncCallback(NULL);
+    frame_clock_stop(&race_frame);
     return 0;
-}
-
-sint32 frame_event_open(uint32 event_class, uint32 specification, uint32 mode, PsxEventCallback callback)
-{
-    sint32 result;
-    EnterCriticalSectionPSX();
-    result = OpenEvent(event_class, specification, mode, callback);
-    if (result != -1)
-        EnableEvent(result);
-    ExitCriticalSection();
-    return result;
-}
-
-/* GTMAIN.EXE 8007A754 */
-void input_stop_when_ready(void)
-{
-    uint32 port;
-    do
-    {
-        VSync(0);
-        for (port = 0; port < 8; ++port)
-        {
-            if (!input_connected(port))
-                break;
-        }
-    } while (port != 8);
-    PadStopCom();
 }
 
 __declspec(noreturn) void game_failure(const char *boundary, uint32 address)
@@ -254,7 +127,5 @@ void spu_shutdown(void)
 {
     if (SpuIsTransferCompleted(1) != 1)
         game_failure("SPU shutdown transfer", 0x80049B60);
-    SpuSetTransferCallback(NULL);
-    DMACallback(4, NULL);
     /* keep sample RAM for the next program */
 }

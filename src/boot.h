@@ -40,8 +40,6 @@ void boot_ordering_init(void);
 uint32 boot_tables_bind(void);
 sint32 boot_vblank_init(uint32 mode);
 sint32 boot_vblank_stop(void);
-void boot_vblank_insert(VBLANK_NODE *node);
-void boot_vblank_remove(VBLANK_NODE *node);
 void boot_pad_start(void);
 uint32 boot_wait_vblank(void);
 void boot_graph_reset(void);

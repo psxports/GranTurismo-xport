@@ -37,13 +37,6 @@ sint32 input_decode(PAD_STATE *state, const uint8 *packet)
     return pad_decode(state, packet, input_buttons_reset, input_buttons_update, input_button_repeat);
 }
 
-/* GTMAIN.EXE 8007A6F0 */
-sint32 input_connected(uint32 port)
-{
-    sint32 state = PadGetState(port ^ port & 4 | (port & 4) << 2);
-    return state == 0 || state == 2 || state == 6;
-}
-
 /* GTMAIN.EXE 8007A7F8 */
 uint32 input_rumble(uint32 slot, uint8 small, uint8 large)
 {
@@ -797,10 +790,3 @@ uint32 race_controls_commit(VEHICLE_DYNAMICS *car, CAR_MOTION *motion, uint32 ou
 }
 
 PAD_BUS pad_bus;
-
-void pad_init(void)
-{
-    pad_bus = (PAD_BUS){0};
-    if (!InitPADNative(pad_bus.live[0], 64, pad_bus.live[1], 64) || !StartPAD())
-        game_failure("race controller initialization", 0x80080804);
-}
